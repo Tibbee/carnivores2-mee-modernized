@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <iostream>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -932,4 +934,116 @@ TEST(ScriptParserReaders, WipeHelpersClearAndResetCounts)
     EXPECT_EQ(DinoInfo[0].killTypeCount, 0);
     EXPECT_EQ(DinoInfo[0].killType[0].hunteranim, 0);
     EXPECT_EQ(DinoInfo[0].killType[1].offset, 0);
+}
+
+namespace {
+
+namespace fs = std::filesystem;
+
+// Creates a disposable game directory containing only HUNTDAT/_res.txt and
+// makes it the process working directory. LoadResourcesScript() reads that
+// relative path, so this exercises the production file-open and parse path
+// without the deployed game assets.
+class ScopedSyntheticHuntdat final
+{
+public:
+    explicit ScopedSyntheticHuntdat(const std::string& resourceText)
+    {
+        std::error_code ec;
+        root = fs::temp_directory_path() /
+               ("c2_huntdat_fixture_" + std::to_string(GetCurrentProcessId()));
+        fs::remove_all(root, ec);
+        fs::create_directories(root / "HUNTDAT", ec);
+        std::ofstream out(root / "HUNTDAT" / "_res.txt", std::ios::binary);
+        out << resourceText;
+        out.close();
+        previous = fs::current_path(ec);
+        fs::current_path(root, ec);
+        // The production parser starts from ProjectName and then re-reads argv.
+        // The test runner's argv is not a game launch, so pin it empty for the
+        // duration of the fixture; ProjectName below is the stable session input.
+        savedArgc = __argc;
+        savedArgv = __argv;
+        __argc = 0;
+        __argv = nullptr;
+    }
+
+    ~ScopedSyntheticHuntdat()
+    {
+        std::error_code ec;
+        __argc = savedArgc;
+        __argv = savedArgv;
+        fs::current_path(previous, ec);
+        fs::remove_all(root, ec);
+    }
+
+    ScopedSyntheticHuntdat(const ScopedSyntheticHuntdat&) = delete;
+    ScopedSyntheticHuntdat& operator=(const ScopedSyntheticHuntdat&) = delete;
+
+private:
+    std::filesystem::path root;
+    std::filesystem::path previous;
+    int savedArgc = 0;
+    char** savedArgv = nullptr;
+};
+
+void ResetProductionParserState()
+{
+    g_CharacterRoster.Reset();
+    TotalW = 0;
+    TotalC = 0;
+    strcpy_s(ProjectName, "huntdat/areas/area1");
+    g_GameMode = GameMode::Normal;
+    ObservMode = 0;
+    OptDayNight = 0;
+    WeaponPres = 1;
+    LoadDiagnostics::Instance().Clear();
+    LoadDiagnostics::Instance().SetMode(LoadMode::Lenient);
+}
+
+}  // namespace
+
+TEST(SyntheticHuntdatFixture, ProductionParserLoadsMinimalRoster)
+{
+    ScopedSyntheticHuntdat fixture(
+        "weapons {\n"
+        "{\n"
+        " name = 'Synthetic Rifle'\n"
+        "}\n"
+        "}\n"
+        "characters {\n"
+        "{\n"
+        " name = 'Synthetic Test Dino'\n"
+        "}\n"
+        "}\n");
+
+    ResetProductionParserState();
+    ASSERT_NO_THROW(LoadResourcesScript());
+
+    EXPECT_EQ(TotalW, 1);
+    EXPECT_EQ(TotalC, 1);
+    EXPECT_STREQ(WeapInfo[0].Name, "Synthetic Rifle");
+    EXPECT_STREQ(DinoInfo[0].Name, "Synthetic Test Dino");
+    EXPECT_TRUE(g_CharacterRoster.Frozen());
+    EXPECT_EQ(LoadDiagnostics::Instance().Count(), 0u);
+}
+
+TEST(SyntheticHuntdatFixture, ProductionParserRejectsOutOfRangeAiFamily)
+{
+    ScopedSyntheticHuntdat fixture(
+        "weapons {\n"
+        "{\n"
+        " name = 'Synthetic Rifle'\n"
+        "}\n"
+        "}\n"
+        "characters {\n"
+        "{\n"
+        " name = 'Bad Family'\n"
+        " ai = 999\n"
+        "}\n"
+        "}\n");
+
+    ResetProductionParserState();
+    EXPECT_THROW(LoadResourcesScript(), std::runtime_error);
+    EXPECT_FALSE(g_CharacterRoster.Frozen());
 }
