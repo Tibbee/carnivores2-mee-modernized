@@ -9,6 +9,7 @@ param(
     [string]$Renderer = "GL",
     [string]$GameDir = "",
     [switch]$SkipFrameCheck,
+    [switch]$SkipReload,
     [string]$FrameDir = "",
     [ValidateRange(0, 255)]
     [double]$MinMeanLuminance = 1.0,
@@ -218,7 +219,7 @@ function Wait-ForLogCount {
 function Invoke-FrameChecks {
     <#
       Boot, then a full renderer teardown/recreate, asserting non-black
-      pixels after each.
+      pixels after each. Pass -SkipReload for boot-only runs.
 
       The restart is driven by the window losing and regaining activation:
       MainWndProc recomputes `A = (GetActiveWindow() == hWnd)` on every
@@ -237,6 +238,11 @@ function Invoke-FrameChecks {
     # Let the first world frame land before judging it.
     Start-Sleep -Seconds 2
     $null = Assert-FrameNotBlack $window 'boot' $OutDir $Threshold
+
+    if ($SkipReload) {
+        Write-Host "  Reload check skipped (-SkipReload)"
+        return
+    }
 
     $before = Wait-ForLogCount $LogPath 'Activate3DHardware' 1 10 $Process
     Write-Host "  Driving a renderer restart (minimize/restore)..."

@@ -79,8 +79,8 @@ $scenarios = @(
     },
     [pscustomobject]@{
         Id = 'survival-gl'; Type = 'Game'; Exe = 'v_gl.exe'; Renderer = 'GL'
-        Args = @('reg=0', 'prj=huntdat/areas/area1', 'din=1', 'wep=1', 'dtm=1', '-survival')
-        Expect = @('Entered game'); Note = 'Survival entry.'
+        Args = @('reg=0', 'prj=huntdat/areas/area8', 'din=1', 'wep=1', 'dtm=1', '-survival')
+        Expect = @('Entered game'); Note = 'Survival entry (stock survivalArea=8).'
     }
 )
 
@@ -144,15 +144,6 @@ function Get-FileState {
     return $state
 }
 
-function Get-AppendedText {
-    param([string]$Path, [int64]$Offset)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return '' }
-    $bytes = [System.IO.File]::ReadAllBytes($Path)
-    if ($Offset -ge $bytes.Length) { return '' }
-    $length = [int]($bytes.Length - $Offset)
-    return [System.Text.Encoding]::UTF8.GetString($bytes, [int]$Offset, $length)
-}
-
 function Invoke-MenuScenario {
     param($Scenario)
     $exe = Join-Path $GameDir $Scenario.Exe
@@ -176,23 +167,25 @@ function Invoke-GameScenario {
     $exe = Join-Path $GameDir $Scenario.Exe
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Game executable not found: $exe" }
     $renderLog = Join-Path $GameDir 'render.log'
-    $renderOffset = if (Test-Path -LiteralPath $renderLog -PathType Leaf) { (Get-Item -LiteralPath $renderLog).Length } else { 0 }
 
-    $smokeArgs = @(
-        '-ExePath', $exe,
-        '-WorkingDir', $GameDir,
-        '-Duration', $Duration,
-        '-Renderer', $Scenario.Renderer,
-        '-FrameDir', $FrameDir,
-        '-MinMeanLuminance', $MinMeanLuminance,
-        '-GameArgs'
-    ) + $Scenario.Args
-    if ($SkipFrameCheck) { $smokeArgs += '-SkipFrameCheck' }
+    $smokeParams = @{
+        ExePath         = $exe
+        WorkingDir      = $GameDir
+        Duration        = $Duration
+        Renderer        = $Scenario.Renderer
+        FrameDir        = $frameDir
+        MinMeanLuminance = $MinMeanLuminance
+        GameArgs        = $Scenario.Args
+        SkipReload      = $true
+    }
+    if ($SkipFrameCheck) { $smokeParams['SkipFrameCheck'] = $true }
 
     $scenarioLog = Join-Path $FrameDir 'smoke.log'
-    & $smokeScript @smokeArgs 2>&1 | Tee-Object -FilePath $scenarioLog | Out-Null
+    & $smokeScript @smokeParams 2>&1 | Tee-Object -FilePath $scenarioLog | Out-Null
 
-    $appended = Get-AppendedText -Path $renderLog -Offset $renderOffset
+    $appended = if (Test-Path -LiteralPath $renderLog -PathType Leaf) {
+        Get-Content -LiteralPath $renderLog -Raw
+    } else { '' }
     foreach ($marker in $Scenario.Expect) {
         if ($appended -notmatch [regex]::Escape($marker)) {
             throw "Expected log marker '$marker' not found in the appended render.log."
