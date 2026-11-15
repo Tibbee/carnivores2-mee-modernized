@@ -236,8 +236,8 @@ TEST(SourceContracts, DrawPassAndShaderWiring) {
 
 TEST(SourceContracts, UnarmedSessionPolicyRunsBeforeMissingHuntWeaponGuard) {
     const auto loader = Source("Hunt/Loaders/CharacterLoader.cpp");
-    const auto resolve = loader.find("CurrentWeapon = ResolveInitialWeaponIndex(TargetWeapon, InTrophyRoom(), ObservMode != 0);");
-    const auto guard = loader.find("if (CurrentWeapon < 0)");
+    const auto resolve = loader.find("CurrentWeapon = ResolveInitialWeaponIndex(TargetWeapon, session.trophyRoom,");
+    const auto guard = loader.find("if (!session.allowsWeaponFree && CurrentWeapon < 0)");
     const auto hidden = loader.find("Weapon.state = 0;", guard);
     ASSERT_NE(resolve, std::string::npos);
     ASSERT_NE(guard, std::string::npos);

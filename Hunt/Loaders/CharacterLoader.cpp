@@ -3,6 +3,7 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/SessionCapabilities.h"
 #include "Core/WeaponSelection.h"
 #include "Workbench/TuningRuntime.h"
 
@@ -276,8 +277,12 @@ void ReInitGame()
 
   // Trophy-room and observer launches legitimately select no weapon. Keep
   // the loadout empty, but shared hidden-weapon HUD code needs a safe index.
-  CurrentWeapon = ResolveInitialWeaponIndex(TargetWeapon, InTrophyRoom(), ObservMode != 0);
-  if (CurrentWeapon < 0)
+  // Session identity is stable; GameMode is about to be cleared below.
+  const SessionCapabilities session = ClassifySession(
+      ProjectName, IsTrophyMode(), ObservMode != 0, IsSurvivalMode());
+  CurrentWeapon = ResolveInitialWeaponIndex(TargetWeapon, session.trophyRoom,
+                                            session.observer);
+  if (!session.allowsWeaponFree && CurrentWeapon < 0)
     DoHalt("No weapon is available for this hunt (empty weapon selection).");
 
   Weapon.state = 0;
@@ -297,7 +302,7 @@ void ReInitGame()
   // Capture survival before clearing: the mode is sticky across levels
   // (set via -survival), and the scope needs ScopePower at init because
   // HideWeapon() early-returns in SurvivalMode and would never set it.
-  bool wasSurvival = (g_GameMode == GameMode::SurvivalMode);
+  bool wasSurvival = session.survival;
   g_GameMode = GameMode::Normal;
 
   if (wasSurvival) {

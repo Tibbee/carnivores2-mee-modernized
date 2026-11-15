@@ -409,6 +409,7 @@ if(MSVC AND C2_BUILD_TESTS)
         tests/test_script_value_parse.cpp
         tests/test_shader_includes.cpp
         tests/test_game_mode.cpp
+        tests/test_session_capabilities.cpp
         tests/test_math.cpp
         tests/test_bound_fit.cpp
         tests/test_object_bounds.cpp
