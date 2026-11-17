@@ -325,7 +325,12 @@ void ReInitGame()
   Ship.tgpos.y = GetLandUpH(Ship.tgpos.x, Ship.tgpos.z) + 2048;
   ShipTask.tcount = 0;
 
-  if (g_GameMode != GameMode::TrophyMode)
+  // A retry is a continuation of the same hunt, not a fresh launch. Keep the
+  // stats earned so far: discarding them let a player erase a bad attempt and
+  // record only good ones in the all-time menu totals. RestartMode is set by
+  // the R-key path in WndProc.cpp and cleared below, so it is still true here
+  // on a retry and false on a fresh launch.
+  if (!RestartMode)
   {
     TrophyRoom.Last.smade = 0;
     TrophyRoom.Last.success = 0;

@@ -269,6 +269,40 @@ TEST(SourceContracts, SurvivalIdentityIsCapturedOncePerLaunch) {
     EXPECT_LT(slot, pred);
 }
 
+TEST(SourceContracts, HuntStatsSurviveRetryAndExcludeTrophyRoom) {
+    // A retry is a continuation of the same hunt: zeroing the stats there let
+    // a player abandon a bad attempt and record only good ones in the
+    // all-time menu totals. RestartMode is set on the R-key path and cleared
+    // later in ReInitGame, so it is still true when the reset is skipped.
+    const auto loader = Source("Hunt/Loaders/CharacterLoader.cpp");
+    const auto resetGuard = loader.find("if (!RestartMode)");
+    const auto zeroShots = loader.find("TrophyRoom.Last.smade = 0;", resetGuard);
+    ASSERT_NE(resetGuard, std::string::npos);
+    ASSERT_NE(zeroShots, std::string::npos);
+    EXPECT_LT(resetGuard, zeroShots);
+
+    // LoadTrophy() on a retry reloads the .sav, which still holds the last
+    // genuine exit. The current attempt's stats must be snapshotted around it.
+    const auto wnd = Source("Hunt/Game/WndProc.cpp");
+    const auto snapshot = wnd.find("const TStats retryStats = TrophyRoom.Last;");
+    const auto reload = wnd.find("LoadTrophy();", snapshot);
+    const auto restore = wnd.find("TrophyRoom.Last = retryStats;", snapshot);
+    ASSERT_NE(snapshot, std::string::npos);
+    ASSERT_NE(reload, std::string::npos);
+    ASSERT_NE(restore, std::string::npos);
+    EXPECT_LT(snapshot, reload);
+    EXPECT_LT(reload, restore);
+
+    // The room plays in Normal mode, so path/time must be excluded by session
+    // identity rather than by the dead TrophyMode check.
+    const auto movement = Source("Hunt/Game/PlayerMovement.cpp");
+    const auto pathGuard = movement.find("if (!InTrophyRoom())");
+    const auto pathAdd = movement.find("TrophyRoom.Last.path", pathGuard);
+    ASSERT_NE(pathGuard, std::string::npos);
+    ASSERT_NE(pathAdd, std::string::npos);
+    EXPECT_LT(pathGuard, pathAdd);
+}
+
 TEST(SourceContracts, CallSitesAndOrdering) {
     // Death clears the health gate before the flashlight toggle, and the
     // toggle before the kill camera; the key handler refuses to relight.

@@ -379,7 +379,15 @@ LONG APIENTRY MainWndProc( HWND hWnd, UINT message, UINT wParam, LONG lParam)
 			  SurvivalWave = 0;
 			  ChCount = 0;
 		  }
-		  else LoadTrophy();
+		  else {
+			  // LoadTrophy() reloads the whole profile from the .sav, which
+			  // still holds the last genuine exit. Preserve this attempt's
+			  // stats across that reload so a retry continues the same hunt
+			  // instead of discarding a bad attempt from the all-time totals.
+			  const TStats retryStats = TrophyRoom.Last;
+			  LoadTrophy();
+			  TrophyRoom.Last = retryStats;
+		  }
         RestartMode = true;
 		
         _GameState = 0;

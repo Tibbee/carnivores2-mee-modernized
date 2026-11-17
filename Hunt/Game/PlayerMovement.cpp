@@ -612,7 +612,10 @@ void ProcessPlayerMovement()
   sv.y=0;
   sv.z*=static_cast<float>(TimeDt)*SSpeed;
 
-  if (g_GameMode != GameMode::TrophyMode)
+  // The trophy room is not a hunt. Exclude it by session identity: the room
+  // plays in Normal mode, so a TrophyMode check never fires and room walking
+  // used to leak into the all-time path/time totals at exit.
+  if (!InTrophyRoom())
   {
     TrophyRoom.Last.path+=(TimeDt*VSpeed) / 128.f;
     TrophyRoom.Last.time+=TimeDt/1000.f;
