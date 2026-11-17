@@ -253,7 +253,11 @@ LONG APIENTRY MainWndProc( HWND hWnd, UINT message, UINT wParam, LONG lParam)
     case '8':
     case '9':
     {
-		if (g_GameMode == GameMode::SurvivalMode || g_GameMode == GameMode::TrophyMode || InTrophyRoomMap()) break;
+		// Observer sessions are exploration only: the shipped observe.nfo
+		// promises no weapons, equipment or calls. HideWeapon() already keeps
+		// the weapon lowered, but gating the selection here removes the last
+		// way to arm one by accident.
+		if (ObservMode || g_GameMode == GameMode::SurvivalMode || g_GameMode == GameMode::TrophyMode || InTrophyRoomMap()) break;
       if (Weapon.FTime) break;
       int w;
       if (wParam == '0')

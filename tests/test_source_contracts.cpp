@@ -303,6 +303,20 @@ TEST(SourceContracts, HuntStatsSurviveRetryAndExcludeTrophyRoom) {
     EXPECT_LT(pathGuard, pathAdd);
 }
 
+TEST(SourceContracts, ObserverSessionsCannotArmOrFire) {
+    // observe.nfo promises no weapons, equipment or calls. HideWeapon()
+    // already keeps the weapon lowered; these two gates remove the remaining
+    // paths that could arm or fire one by accident.
+    EXPECT_NE(Source("Hunt/Game/WndProc.cpp")
+                  .find("if (ObservMode || g_GameMode == GameMode::SurvivalMode || "
+                        "g_GameMode == GameMode::TrophyMode || InTrophyRoomMap()) break;"),
+              std::string::npos);
+    EXPECT_NE(Source("Hunt/Game/PlayerMovement.cpp")
+                  .find("if (ObservMode || g_GameMode == GameMode::TrophyMode || "
+                        "InTrophyRoomMap()) return;"),
+              std::string::npos);
+}
+
 TEST(SourceContracts, SurvivalSpawnHaltNamesTheProjectAndAreaOption) {
     // The old message was a bare "placement error", which gave no hint that an
     // explicit prj= can override survivalArea and leave an area without spawn

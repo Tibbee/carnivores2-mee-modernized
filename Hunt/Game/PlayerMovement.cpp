@@ -192,9 +192,11 @@ void ProcessShoot()
   // No firing in the trophy room: entering it never lowers a raised
   // weapon (HideWeapon early-returns in TrophyMode), so without this the
   // previously-raised gun stays live while walking the exhibits.
+  // Observers are exploration-only (observe.nfo: no weapons), and the
+  // survival raise path can leave state == 2, so gate that too.
   // InTrophyRoomMap() backs the mode check: the mode has many writers,
   // the map name is set once from the command line.
-  if (g_GameMode == GameMode::TrophyMode || InTrophyRoomMap()) return;
+  if (ObservMode || g_GameMode == GameMode::TrophyMode || InTrophyRoomMap()) return;
 	
   TWeapon *wptr = &Weapon;
   if (IsUnderwater() && !WeapInfo[CurrentWeapon].harpoon)

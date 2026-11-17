@@ -69,8 +69,8 @@ $scenarios = @(
     },
     [pscustomobject]@{
         Id = 'observer-gl'; Type = 'Game'; Exe = 'v_gl.exe'; Renderer = 'GL'
-        Args = @('reg=0', 'prj=huntdat/areas/area1', 'din=1', 'wep=1', 'dtm=1', '-observ')
-        Expect = @('Entered game'); Note = 'Unarmed observer session.'
+        Args = @('reg=0', 'prj=huntdat/areas/area1', 'din=1', 'wep=0', 'dtm=1', '-observ')
+        Expect = @('Entered game'); Note = 'Unarmed observer session (wep=0 exercises the weapon-free launch policy).'
     },
     [pscustomobject]@{
         Id = 'hunt-gl'; Type = 'Game'; Exe = 'v_gl.exe'; Renderer = 'GL'
