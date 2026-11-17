@@ -15,6 +15,9 @@ RosterView<TCharacterInfo> ChInfo = g_CharacterRoster.Models();
 
 // Define the game mode global (declared extern in GameMode.h)
 GameMode g_GameMode = GameMode::Normal;
+// Captured once per launch from -survival (see CommandLine.cpp) so session
+// identity survives the scope overlay that reassigns g_GameMode in Survival.
+bool g_SurvivalSession = false;
 // Overlay stash for menu round-trips (see GameMode.h); zero-init is Normal,
 // which DismissMenuRestore() treats as "nothing to restore".
 GameMode g_SavedOverlayMode = GameMode::Normal;

@@ -5,6 +5,8 @@
 #include <cstring>
 
 GameMode g_GameMode = GameMode::Normal;
+GameMode g_SavedOverlayMode = GameMode::Normal;
+bool g_SurvivalSession = false;
 char ProjectName[128] = {};
 
 TEST(TrophyRoom, SessionSurvivesMovementAndOverlayModes)
@@ -32,6 +34,36 @@ TEST(TrophyRoom, NormalHuntsDoNotEnableRoomInteractions)
     EXPECT_FALSE(CanUseMap());
     g_GameMode = GameMode::Normal;
     ProjectName[0] = 0;
+}
+
+TEST(TrophyRoom, SurvivalSessionIdentitySurvivesScopeAndNormalModes)
+{
+    g_SurvivalSession = false;
+    g_GameMode = GameMode::Normal;
+    EXPECT_FALSE(InSurvivalSession());
+    EXPECT_FALSE(IsSurvivalMode());
+
+    // A Survival session: the flag answers for the whole session, while the
+    // raw mode-slot predicate is false whenever a scope overlay has replaced
+    // it (CharacterLoader.cpp re-asserts SurvivalMode, then OpticScope).
+    g_SurvivalSession = true;
+    for (GameMode mode : {GameMode::Normal, GameMode::Swimming,
+                          GameMode::Binocular, GameMode::MapMode,
+                          GameMode::Paused, GameMode::ExitCountdown,
+                          GameMode::OpticScope}) {
+        g_GameMode = mode;
+        EXPECT_TRUE(InSurvivalSession());
+        EXPECT_FALSE(IsSurvivalMode());
+    }
+    g_GameMode = GameMode::SurvivalMode;
+    EXPECT_TRUE(IsSurvivalMode());
+    EXPECT_TRUE(InSurvivalSession());
+
+    // A normal hunt in the same process: ProcessCommandLine() resets the flag
+    // each launch, so a prior Survival run cannot leak into it.
+    g_SurvivalSession = false;
+    g_GameMode = GameMode::Normal;
+    EXPECT_FALSE(InSurvivalSession());
 }
 
 TEST(TrophyRoom, MenuLaunchWithoutWeaponHasSafeHiddenWeaponIndex)

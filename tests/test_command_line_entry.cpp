@@ -80,6 +80,8 @@ void ResetCommandLineState()
     CurRes = -1;
     OptRes = -1;
     g_GameMode = GameMode::Normal;
+    g_SurvivalSession = false;
+    ObservMode = 0;
     RadarMode = false;
     NightVisionMode = false;
     CamSpin = false;
@@ -152,6 +154,36 @@ TEST(CommandLineEntry, CaptureCameraFlagsAreOptIn)
     EXPECT_FALSE(CamSpin);
     EXPECT_FALSE(CamFixed);
     EXPECT_FALSE(CamTravel);
+}
+
+TEST(CommandLineEntry, ProductionPathCapturesSurvivalAndObserverIdentity)
+{
+    RestoreProcessArguments restoreArguments;
+
+    {
+        ResetCommandLineState();
+        CommandLineArguments arguments{"Carnivores1", "-survival", "-observ"};
+        arguments.Install();
+
+        ProcessCommandLine();
+
+        EXPECT_TRUE(g_SurvivalSession);
+        EXPECT_TRUE(ObservMode);
+        EXPECT_EQ(g_GameMode, GameMode::SurvivalMode);
+    }
+
+    {
+        // A normal launch after a survival one must not inherit the flag.
+        ResetCommandLineState();
+        CommandLineArguments arguments{"Carnivores1"};
+        arguments.Install();
+
+        ProcessCommandLine();
+
+        EXPECT_FALSE(g_SurvivalSession);
+        EXPECT_FALSE(ObservMode);
+        EXPECT_EQ(g_GameMode, GameMode::Normal);
+    }
 }
 
 TEST(CommandLineEntry, ProductionPathAppliesMenuArgumentsWithinCapacity)

@@ -38,6 +38,11 @@ static void LogInvalidCommandLineOption(const char* option)
 
 void ProcessCommandLine()
 {
+  // Survival is a launch identity: reset it here so a prior -survival launch in
+  // the same process cannot leak into a later normal hunt. The loop below sets
+  // it again if -survival is present this launch.
+  g_SurvivalSession = false;
+
   auto sync_resolution_option = [](int width, int height) {
     for (int r = 0; r < ResCount; r++) {
       if (ResolutionList[r].w == width && ResolutionList[r].h == height) {
@@ -208,6 +213,11 @@ void ProcessCommandLine()
     if (equals_nocase(s, "-flashlight"))  FlashlightMode = true;
     if (equals_nocase(s, "-radar"))   RadarMode = true;
     if (equals_nocase(s, "-survival"))  g_GameMode = GameMode::SurvivalMode;
+  // Survival is a launch identity, not just the mode slot: ReInitGame clears
+  // the mode and a scoped survival weapon then reassigns OpticScope. Capture
+  // the flag here so session-lifetime checks (InSurvivalSession) stay true for
+  // the whole session instead of only while the slot still reads Survival.
+  if (g_GameMode == GameMode::SurvivalMode) g_SurvivalSession = true;
     if (equals_nocase(s, "-sonar"))   { SonarMode = true; g_GameMode = GameMode::SonarMode; }
     if (equals_nocase(s, "-scanner"))   { ScannerMode = true; g_GameMode = GameMode::ScannerMode; }
     if (equals_nocase(s, "-scent"))   ScentMode = true;

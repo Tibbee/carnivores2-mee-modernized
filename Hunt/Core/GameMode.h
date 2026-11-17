@@ -32,6 +32,12 @@ enum class GameMode : unsigned int {
 };
 
 extern GameMode g_GameMode;
+// Captured once per launch from -survival (see CommandLine.cpp). This is a
+// session-lifetime identity, unlike the mode slot above: ReInitGame clears the
+// mode to Normal and a scoped survival weapon then reassigns OpticScope, so the
+// slot alone cannot answer "am I in a Survival session?". Reset each launch by
+// ProcessCommandLine() so a prior run cannot leak into a later normal hunt.
+extern bool g_SurvivalSession;
 // Overlay stashed when the Escape menu or Pause takes over the single-enum
 // mode slot, so dismissing the menu can return to the scope, binocular, or
 // map view that was up (the original engine kept EXITMODE/PAUSE as
@@ -153,4 +159,11 @@ inline bool InTrophyRoom() { return IsTrophyMode() || InTrophyRoomMap(); }
 // The trophy room has no usable hunting map. Base this on session identity,
 // not only TrophyMode, because movement and overlays can replace that mode.
 inline bool CanUseMap() { return !InTrophyRoom(); }
+// The mode slot reports "am I in the Survival overlay right now?", which a
+// scope (CharacterLoader.cpp re-asserts SurvivalMode, then OpticScope when the
+// survival weapon has an optic) can mask. A Survival session is a launch
+// identity, so this answers from the captured g_SurvivalSession flag instead.
+// Reset by ProcessCommandLine() on every launch so a prior -survival run cannot
+// leak into a later normal hunt within the same process.
 inline bool IsSurvivalMode()  { return g_GameMode == GameMode::SurvivalMode; }
+inline bool InSurvivalSession() { return g_SurvivalSession; }

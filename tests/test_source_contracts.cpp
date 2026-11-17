@@ -246,6 +246,29 @@ TEST(SourceContracts, UnarmedSessionPolicyRunsBeforeMissingHuntWeaponGuard) {
     EXPECT_LT(guard, hidden);
 }
 
+TEST(SourceContracts, SurvivalIdentityIsCapturedOncePerLaunch) {
+    // The stable Survival predicate must be captured from -survival, and the
+    // capture must run after the launcher loop's -survival branch and after
+    // the per-launch reset (so a prior run cannot leak).
+    const auto cli = Source("Hunt/Game/CommandLine.cpp");
+    const auto reset = cli.find("g_SurvivalSession = false;");
+    const auto capture = cli.find("if (g_GameMode == GameMode::SurvivalMode) g_SurvivalSession = true;");
+    ASSERT_NE(reset, std::string::npos);
+    ASSERT_NE(capture, std::string::npos);
+    EXPECT_LT(reset, capture);
+
+    // The flag storage must exist exactly once (StateDefs), and the predicate
+    // must be defined next to the mode-slot predicate it complements.
+    const auto state = Source("Hunt/Core/StateDefs.cpp");
+    EXPECT_NE(state.find("bool g_SurvivalSession = false;"), std::string::npos);
+    const auto mode = Source("Hunt/Core/GameMode.h");
+    const auto pred = mode.find("inline bool InSurvivalSession() { return g_SurvivalSession; }");
+    const auto slot = mode.find("inline bool IsSurvivalMode()");
+    ASSERT_NE(pred, std::string::npos);
+    ASSERT_NE(slot, std::string::npos);
+    EXPECT_LT(slot, pred);
+}
+
 TEST(SourceContracts, CallSitesAndOrdering) {
     // Death clears the health gate before the flashlight toggle, and the
     // toggle before the kill camera; the key handler refuses to relight.
