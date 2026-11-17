@@ -303,6 +303,19 @@ TEST(SourceContracts, HuntStatsSurviveRetryAndExcludeTrophyRoom) {
     EXPECT_LT(pathGuard, pathAdd);
 }
 
+TEST(SourceContracts, SurvivalSpawnHaltNamesTheProjectAndAreaOption) {
+    // The old message was a bare "placement error", which gave no hint that an
+    // explicit prj= can override survivalArea and leave an area without spawn
+    // data. The replacement must name the project, point at survivalArea and
+    // still halt rather than just log.
+    const auto spawn = Source("Hunt/Game/CharacterSpawn.cpp");
+    const auto halt = spawn.find("Character placement error: no valid Survival spawn point");
+    ASSERT_NE(halt, std::string::npos);
+    EXPECT_NE(spawn.find("survivalArea in HUNTDAT", halt), std::string::npos);
+    EXPECT_NE(spawn.find("ProjectName", halt), std::string::npos);
+    EXPECT_NE(spawn.find("DoHalt(message);", halt), std::string::npos);
+}
+
 TEST(SourceContracts, CallSitesAndOrdering) {
     // Death clears the health gate before the flashlight toggle, and the
     // toggle before the kill camera; the key handler refuses to relight.

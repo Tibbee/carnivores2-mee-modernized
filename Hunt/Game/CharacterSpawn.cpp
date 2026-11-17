@@ -362,7 +362,22 @@ void PlaceCharactersSurvival()
 			Characters[ChCount].SpawnGroupType = 0;
 			Characters[ChCount].packId = -1;
 			if (!spawnMapAmbient(tr, -1, false))
-				DoHalt("Character placement error: survival region has no valid spawn point.");
+			{
+				// The usual cause is an area that carries no survival spawn
+				// data: _RES.TXT defines survivalPlayer*/survivalDino* only for
+				// the survival area (stock: 8), and an explicit prj= overrides
+				// the survivalArea default. Name the project so the halt is
+				// diagnosable instead of a bare placement error.
+				char message[512];
+				sprintf_s(message,
+				          "Character placement error: no valid Survival spawn point "
+				          "for '%s'.\n\n"
+				          "This area has no usable survival spawn data. Check "
+				          "survivalArea in HUNTDAT\\_RES.TXT (stock uses area 8) and "
+				          "whether an explicit prj= overrides it.",
+				          ProjectName);
+				DoHalt(message);
+			}
 			Characters[ChCount].State = 2;
 			ChCount++;
 			waveTotal -= dinoCost;
