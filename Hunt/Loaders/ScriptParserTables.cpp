@@ -11,7 +11,87 @@
 
 #include "Hunt.h"
 #include "ScriptParserInternal.h"
+#include "LoadDiagnostics.h"
 #include "LoadValidate.h"
+#include <limits>
+
+void ReadPlayerSettings(FILE* stream, char* header, PlayerSettings& settings)
+{
+    struct Field {
+        const char* key;
+        float PlayerSettings::*value;
+        float maximum;
+        float minimum = 0.0f;
+    };
+    // 8 world units per ms is the existing debug sprint speed. It limits
+    // displacement to under half a terrain tile per axis per movement step.
+    constexpr float maxSpeed = PlayerSettings::maxMovementSpeed;
+    constexpr float maxRate = (std::numeric_limits<float>::max)();
+    constexpr Field fields[] = {
+        {"walkSpeed", &PlayerSettings::walkSpeed, maxSpeed},
+        {"runSpeed", &PlayerSettings::runSpeed, maxSpeed},
+        {"swimSpeed", &PlayerSettings::swimSpeed, maxSpeed},
+        {"acceleration", &PlayerSettings::acceleration, maxRate},
+        {"startAndReverseAcceleration", &PlayerSettings::startAndReverseAcceleration, maxRate},
+        {"deceleration", &PlayerSettings::deceleration, maxRate},
+        {"crouchSpeed", &PlayerSettings::crouchSpeed, maxSpeed},
+        {"backwardSpeedMultiplier", &PlayerSettings::backwardSpeedMultiplier, maxRate},
+        {"jumpStrength", &PlayerSettings::jumpStrength, 8192.0f},
+        {"landGravity", &PlayerSettings::landGravity, 65536.0f, 1.0f},
+        {"binocularMin", &PlayerSettings::binocularMin, 32.0f, 0.25f},
+        {"binocularMax", &PlayerSettings::binocularMax, 32.0f, 0.25f},
+        {"binocularZoomRate", &PlayerSettings::binocularZoomRate, 32.0f},
+        {"underwaterHealthDrain", &PlayerSettings::underwaterHealthDrain, maxRate},
+        {"mortalFogHealthDrain", &PlayerSettings::mortalFogHealthDrain, maxRate},
+        {"healthRegeneration", &PlayerSettings::healthRegeneration, maxRate},
+    };
+
+    const float previousBinocularMin = settings.binocularMin;
+    const float previousBinocularMax = settings.binocularMax;
+    char line[256];
+    char* entry = strchr(header, '{') + 1;
+    bool onHeader = true;
+    do {
+        if (char* comment = strstr(entry, "//"))
+            *comment = '\0';
+        entry += strspn(entry, " \t\r\n");
+
+        if (*entry == '}' && ScriptTextIsBlank(entry + 1)) {
+            if (settings.binocularMin > settings.binocularMax) {
+                constexpr char reason[] = "binocularMin must be no larger than binocularMax";
+                ReportScriptRecovery("playertable binocular bounds", reason, header);
+                if (LoadDiagnostics::Instance().Strict())
+                    ScriptFieldFail("playertable binocular bounds", header, reason);
+                settings.binocularMin = previousBinocularMin;
+                settings.binocularMax = previousBinocularMax;
+            }
+            return;
+        }
+        if (!ScriptTextIsBlank(entry)) {
+            const char* value = strchr(entry, '=');
+            if (onHeader || !value || strchr(entry, '{') || strchr(entry, '}'))
+                ScriptFieldFail("playertable", entry, "expected one assignment per line or a closing brace");
+
+            for (const auto& field : fields) {
+                if (!ScriptKeyIs(entry, field.key))
+                    continue;
+                float& current = settings.*field.value;
+                auto parsed = ParseScriptFloatStatus(value + 1, current);
+                if (parsed.status == ScriptScalarStatus::Ok
+                    && (parsed.value < field.minimum || parsed.value > field.maximum))
+                    parsed.status = ScriptScalarStatus::OutOfRange;
+                if (parsed.status != ScriptScalarStatus::Ok)
+                    parsed.value = current;
+                current = RecoverScriptFloatResult(parsed, field.key, entry);
+                break;
+            }
+        }
+        entry = line;
+        onHeader = false;
+    } while (fgets(line, sizeof(line), stream));
+
+    ScriptFieldFail("playertable", nullptr, "missing closing brace");
+}
 
 void ReadTrophyTypeInfo(FILE *stream, int trophyGroup)
 {

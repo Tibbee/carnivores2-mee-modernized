@@ -5,6 +5,7 @@
 #include "Hunt.h"
 #include <algorithm>
 #include <cmath>
+#include "Core/PlayerSettings.h"
 #include "Core/UnattendedCapture.h"
 #include "Core/WaterColor.h"  // water-colour-aware depth modulation
 #include "Audio/AudioMath.h"
@@ -250,6 +251,21 @@ void ProcessDemoMovement()
   if (CameraY < h + 80) CameraY = h + 80;
 }
 
+static void ApplyPlayerHealthDrain(float rate, PlayerHealthRate& accumulator,
+                                   int deathAnimation, int healthCap = MAX_HEALTH)
+{
+  if (MyHealth <= 0 || rate <= 0.0f)
+    return;
+
+  MyHealth = std::min(MyHealth, healthCap);
+  const int damage = accumulator.Advance(rate, TimeDt, MyHealth);
+  // AddDeadBody needs a living hunter to start the death sequence.
+  if (damage == MyHealth)
+    AddDeadBody(nullptr, deathAnimation, true);
+  else
+    MyHealth -= damage;
+}
+
 void ProcessControls()
 {
   const unsigned stepIndex = FootstepIndex(RealTime);
@@ -324,7 +340,7 @@ void ProcessControls()
 
   if (!IsUnderwater())
   {
-    if (PlayerY>h) YSpeed-=DeltaT*3000;
+    if (PlayerY>h) YSpeed-=DeltaT*g_PlayerSettings.landGravity;
   }
   else if (YSpeed<0)
   {
@@ -523,14 +539,9 @@ SKIPYMOVE:
     }
   }
 
-  if (MyHealth)
-    if (IsUnderwater())
-    {
-      MyHealth-=TimeDt*12;
-      //if ( !(Takt & 31)) AddElements(CameraX + sa*64*cb, CameraY - 32 - sb*64, CameraZ - ca*64*cb, 4);
-      if (MyHealth<=0)
-        AddDeadBody(nullptr, HUNT_BREATH, true);
-    }
+  if (IsUnderwater())
+    ApplyPlayerHealthDrain(g_PlayerSettings.underwaterHealthDrain,
+                           g_PlayerHealthAccumulators.underwater, HUNT_BREATH);
 
   if (IsUnderwater() && !WeapInfo[CurrentWeapon].harpoon)
     if (Weapon.state) HideWeapon();
@@ -648,15 +659,9 @@ SKIPYMOVE:
   else
     CAMERAINFOG = false;
 
-  if (CAMERAINFOG)
-    if (MyHealth)
-      if (FogsList[CameraFogI].Mortal)
-      {
-        if (MyHealth>100000) MyHealth = 100000;
-        MyHealth-=TimeDt*64;
-        if (MyHealth<=0)
-          AddDeadBody(nullptr, HUNT_EAT, true);
-      }
+  if (CAMERAINFOG && MyHealth > 0 && FogsList[CameraFogI].Mortal)
+    ApplyPlayerHealthDrain(g_PlayerSettings.mortalFogHealthDrain,
+                           g_PlayerHealthAccumulators.mortalFog, HUNT_EAT, 100000);
 
   int CameraAmb = AmbMap [(static_cast<int>(CameraZ))>>9][(static_cast<int>(CameraX))>>9];
 

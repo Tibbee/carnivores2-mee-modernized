@@ -15,6 +15,7 @@
 #include <cstdio>
 
 #include "Hunt.h"
+#include "Core/PlayerSettings.h"
 #include "ScriptValueParse.h"
 
 // Common-block survival options, read by ReadCommonOptionsFromScript and
@@ -124,6 +125,7 @@ void ReadTrophyTypeInfo(FILE* stream, int trophyGroup);
 void ReadTrophyTable(FILE* stream);
 void ReadSnowType(FILE* stream);
 void ReadAreaTable(FILE* stream, int areaNumber);
+void ReadPlayerSettings(FILE* stream, char* header, PlayerSettings& settings);
 void ReadWeaponLine(FILE* stream, char* value, char line[256]);
 void ReadWeapons(FILE* stream);
 

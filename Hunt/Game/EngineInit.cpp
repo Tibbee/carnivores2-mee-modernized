@@ -12,6 +12,7 @@
 #include "Core/WaterWaveFade.h"
 #include "Core/Flashlight.h"
 #include "Core/NightLighting.h"
+#include "Core/PlayerSettings.h"
 #include "Core/UnattendedCapture.h"
 #include "Loaders/LoadDiagnostics.h"
 
@@ -206,7 +207,7 @@ void InitEngine()
   // multiplied by these in OpticScope/Binocular) to a degenerate frustum
   // on any frame that runs before HideWeapon()/the per-frame clamp.
   ScopePower = 1.0f;
-  BinocularPower = 2.0f;
+  BinocularPower = std::clamp(2.0f, g_PlayerSettings.binocularMin, g_PlayerSettings.binocularMax);
 
   WATERANI     = true;
   NODARKBACK   = true;
@@ -538,9 +539,10 @@ void ProcessSyncro()
   if (TimeDt>1000) TimeDt = 1000;
   PrevTime = RealTime;
   Takt++;
-  if (!IsPaused())
-    if (MyHealth) MyHealth+=TimeDt*4;
   if (MyHealth>MAX_HEALTH) MyHealth = MAX_HEALTH;
+  if (!IsPaused() && MyHealth > 0)
+    MyHealth += g_PlayerHealthAccumulators.regeneration.Advance(
+        g_PlayerSettings.healthRegeneration, TimeDt, MAX_HEALTH - MyHealth);
 }
 void MakeCall()
 {

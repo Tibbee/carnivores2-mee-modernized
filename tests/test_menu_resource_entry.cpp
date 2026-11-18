@@ -707,6 +707,27 @@ TEST(MenuResourceEntry, NamedPricesDoNotShiftLegacyRows)
     EXPECT_EQ(g_UtilInfo[6].m_Price, 7);
 }
 
+TEST(MenuResourceEntry, FallbackResourceScriptSkipsPlayerTable)
+{
+    ResetMenuState();
+    TempMenuDirectory fixture;
+    std::ofstream resources("huntdat/_res.txt");
+    ASSERT_TRUE(resources.is_open());
+    resources << "playertable {\n"
+                 " // } does not close this section\n"
+                 " swimSpeed = 0.5\n"
+                 "}\n"
+                 "weapons {\n{\n name = 'Synthetic Rifle'\n}\n}\n"
+                 "characters {\n{\n name = 'Synthetic Test Dino'\n ai = 10\n}\n}\n";
+    resources.close();
+
+    ASSERT_NO_THROW(LoadResourcesScript());
+    ASSERT_EQ(g_WeapInfo.size(), 1u);
+    EXPECT_EQ(g_WeapInfo.front().m_Name, "Synthetic Rifle");
+    ASSERT_EQ(g_DinoInfo.size(), 1u);
+    EXPECT_EQ(g_DinoInfo.front().m_Name, "Synthetic Test Dino");
+}
+
 TEST(MenuResourceEntry, StockShapedScriptLoadsBlocksAndNamedPrices)
 {
     ResetMenuState();

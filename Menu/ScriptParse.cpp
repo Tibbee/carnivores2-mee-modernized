@@ -1186,6 +1186,7 @@ void LoadResourcesScript()
 		{
 			if (!line.empty() && line[0] == '.') break; // column-zero EOF
 			line = MenuLineWithoutComment(line);
+			const bool playerTable = MenuSectionIs(line, "playertable");
 			const bool shopHeader = MenuSectionIs(line, "accessory_icons") ||
 				MenuSectionIs(line, "accessory_descriptions") || MenuSectionIs(line, "accessory_prices");
 			if (shopHeader && line.find('=') != std::string::npos) {
@@ -1231,7 +1232,7 @@ void LoadResourcesScript()
 			// C2ME sections we don't need - skip their blocks
 			// Note: these checks require the keyword at the start of the line
 			// to avoid matching substrings inside other sections
-			else if (MenuSectionIs(line, "common") || MenuSectionIs(line, "areatable") ||
+			else if (playerTable || MenuSectionIs(line, "common") || MenuSectionIs(line, "areatable") ||
 			         MenuSectionIs(line, "spawntable") || MenuSectionIs(line, "packtable") ||
 			         MenuSectionIs(line, "trophytable") || MenuSectionIs(line, "oldambients") ||
 			         MenuSectionIs(line, "corpseambients") || MenuSectionIs(line, "mapambients") ||
@@ -1239,6 +1240,7 @@ void LoadResourcesScript()
 				if (line.find('{') != std::string::npos) {
 					int depth = 0;
 					do {
+						if (playerTable) line = MenuLineWithoutComment(line);
 						for (char c : line) { if (c == '{') ++depth; else if (c == '}') --depth; }
 					} while (depth > 0 && ReadMenuLine(file, line));
 				}

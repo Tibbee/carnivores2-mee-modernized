@@ -7,7 +7,10 @@
 #define GLOBAL_DEFINE
 #include "Core/GameState.h"
 #include "Core/GameMode.h"
+#include "Core/PlayerSettings.h"
 
+PlayerSettings g_PlayerSettings;
+PlayerHealthAccumulators g_PlayerHealthAccumulators;
 CharacterRoster g_CharacterRoster;
 RosterView<TDinoInfo> DinoInfo = g_CharacterRoster.Definitions();
 RosterView<int> DinoAggressMulti = g_CharacterRoster.Aggression();

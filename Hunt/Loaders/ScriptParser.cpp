@@ -561,10 +561,15 @@ static void LoadResourcesScriptImpl()
   }
 
   trophyTypeCount = 0;
+  PlayerSettings playerSettings;
 
   while (fgets( line, 255, stream))
   {
     if (line[0] == '.') break;
+    if (IsScriptBlockLine(line, "playertable")) {
+      ReadPlayerSettings(stream, line, playerSettings);
+      continue;
+    }
 	if (strstr(line, "spawntable")) ReadSpawnTable(stream);
 	if (strstr(line, "packtable")) ReadPackTable(stream);
 	if (strstr(line, "trophytable")) ReadTrophyTable(stream);
@@ -591,6 +596,7 @@ static void LoadResourcesScriptImpl()
     if (DinoInfo[c].Clone < 0 || DinoInfo[c].Clone >= AI_FAMILY_CAPACITY)
       DoHalt("Character AI family outside supported table");
   g_CharacterRoster.Finalize();
+  g_PlayerSettings = playerSettings;
   char rosterMessage[128];
   sprintf_s(rosterMessage, sizeof(rosterMessage), "\nCharacter roster finalized: %d definitions.\n", TotalC);
   PrintLog(rosterMessage);

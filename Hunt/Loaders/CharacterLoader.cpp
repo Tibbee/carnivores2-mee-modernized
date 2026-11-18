@@ -3,6 +3,7 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/PlayerSettings.h"
 #include "Core/SessionCapabilities.h"
 #include "Core/WeaponSelection.h"
 #include "Workbench/TuningRuntime.h"
@@ -271,6 +272,7 @@ void ReInitGame()
   Wind.alpha = rRand(1024) * 2.f * pi / 1024.f;
   Wind.speed = 10;
   MyHealth = MAX_HEALTH;
+  g_PlayerHealthAccumulators = {};
   TargetWeapon = -1;
 
   refillWeapons(true);

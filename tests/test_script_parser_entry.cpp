@@ -22,6 +22,7 @@
 
 #include "Hunt.h"
 #include "Game/CharacterInternal.h"
+#include "Core/PlayerSettings.h"
 #include "Core/SpawnRegion.h"
 #include "Loaders/LoadDiagnostics.h"
 #include "test_support.h"
@@ -1026,6 +1027,197 @@ TEST(SyntheticHuntdatFixture, ProductionParserLoadsMinimalRoster)
     EXPECT_STREQ(DinoInfo[0].Name, "Synthetic Test Dino");
     EXPECT_TRUE(g_CharacterRoster.Frozen());
     EXPECT_EQ(LoadDiagnostics::Instance().Count(), 0u);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.walkSpeed, 0.30f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.runSpeed, 0.70f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.swimSpeed, 0.25f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.acceleration, 1.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.startAndReverseAcceleration, 4.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.deceleration, 2.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.SpeedLimit(false, false, true), 0.30f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.backwardSpeedMultiplier, 1.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.JumpVelocity(0.5f), 900.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.landGravity, 3000.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.binocularMin, 1.5f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.binocularMax, 3.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.binocularZoomRate, 1.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.underwaterHealthDrain, 12000.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.mortalFogHealthDrain, 64000.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.healthRegeneration, 4000.0f);
+}
+
+TEST(SyntheticHuntdatFixture, PlayerTableLoadsSparseValuesAndRecoversInvalidOnes)
+{
+    ScopedSyntheticHuntdat fixture(
+        "  playertable { // movement only\n"
+        "  // a comment with } stays inside the block\n"
+        "\n"
+        "  swimSpeed = 0.55 // faster than walking\n"
+        "  runSpeed = 0.9\n"
+        "  walkSpeed = 1e30\n"
+        "  startAndReverseAcceleration = 3.5\n"
+        "  deceleration = 0\n"
+        "  }\n"
+        "weapons {\n{\n name = 'Synthetic Rifle'\n}\n}\n"
+        "characters {\n{\n name = 'Synthetic Test Dino'\n}\n}\n");
+
+    ResetProductionParserState();
+    ASSERT_NO_THROW(LoadResourcesScript());
+    EXPECT_EQ(TotalW, 1);
+    EXPECT_EQ(TotalC, 1);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.walkSpeed, 0.30f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.runSpeed, 0.9f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.swimSpeed, 0.55f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.acceleration, 1.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.startAndReverseAcceleration, 3.5f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.deceleration, 0.0f);
+}
+
+TEST(SyntheticHuntdatFixture, PlayerTableUsesDataLoadingPolicyAndPublishesOnSuccess)
+{
+    ScopedSyntheticHuntdat fixture(
+        "playertable {\n runSpeed = 0.95\n swimSpeed = nan\n}\n"
+        "weapons {\n{\n name = 'Synthetic Rifle'\n}\n}\n"
+        "characters {\n{\n name = 'Synthetic Test Dino'\n}\n}\n");
+
+    ResetProductionParserState();
+    const auto before = g_PlayerSettings;
+    LoadDiagnostics::Instance().SetMode(LoadMode::Strict);
+    EXPECT_THROW(LoadResourcesScript(), std::runtime_error);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.runSpeed, before.runSpeed);
+
+    ResetProductionParserState();
+    ASSERT_NO_THROW(LoadResourcesScript());
+    EXPECT_FLOAT_EQ(g_PlayerSettings.runSpeed, 0.95f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.swimSpeed, 0.25f);
+}
+
+TEST(SyntheticHuntdatFixture, PlayerTableLoadsAdditionalSettings)
+{
+    ScopedSyntheticHuntdat fixture(
+        "playertable {\n"
+        " crouchSpeed = 0.18\n backwardSpeedMultiplier = 0.5\n"
+        " jumpStrength = 700\n landGravity = 2600\n"
+        " binocularMin = 2\n binocularMax = 6\n binocularZoomRate = 1.5\n"
+        " underwaterHealthDrain = 10000\n mortalFogHealthDrain = 0\n"
+        " healthRegeneration = 0.25\n"
+        "}\n"
+        "weapons {\n{\n name = 'Synthetic Rifle'\n}\n}\n"
+        "characters {\n{\n name = 'Synthetic Test Dino'\n}\n}\n");
+
+    ResetProductionParserState();
+    LoadDiagnostics::Instance().SetMode(LoadMode::Strict);
+    ASSERT_NO_THROW(LoadResourcesScript());
+    const auto& settings = g_PlayerSettings;
+    EXPECT_FLOAT_EQ(settings.SpeedLimit(false, false, true), 0.18f);
+    EXPECT_FLOAT_EQ(settings.backwardSpeedMultiplier, 0.5f);
+    EXPECT_FLOAT_EQ(settings.JumpVelocity(-0.5f), 1050.0f);
+    EXPECT_FLOAT_EQ(settings.landGravity, 2600.0f);
+    EXPECT_FLOAT_EQ(settings.binocularMin, 2.0f);
+    EXPECT_FLOAT_EQ(settings.binocularMax, 6.0f);
+    EXPECT_FLOAT_EQ(settings.UpdateBinocularZoom(4.0f, true, false, 1000), 5.5f);
+    EXPECT_FLOAT_EQ(settings.underwaterHealthDrain, 10000.0f);
+    EXPECT_FLOAT_EQ(settings.mortalFogHealthDrain, 0.0f);
+    EXPECT_FLOAT_EQ(settings.healthRegeneration, 0.25f);
+    LoadDiagnostics::Instance().SetMode(LoadMode::Lenient);
+}
+
+TEST(SyntheticHuntdatFixture, ReversedBinocularBoundsFollowLoadPolicy)
+{
+    ScopedSyntheticHuntdat fixture(
+        "playertable {\n binocularMin = 5\n binocularMax = 2\n"
+        " binocularZoomRate = 2\n landGravity = 0\n}\n"
+        "weapons {\n{\n name = 'Synthetic Rifle'\n}\n}\n"
+        "characters {\n{\n name = 'Synthetic Test Dino'\n}\n}\n");
+
+    ResetProductionParserState();
+    ASSERT_NO_THROW(LoadResourcesScript());
+    EXPECT_FLOAT_EQ(g_PlayerSettings.binocularMin, 1.5f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.binocularMax, 3.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.binocularZoomRate, 2.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.landGravity, 3000.0f);
+}
+
+TEST(SyntheticHuntdatFixture, StrictModeRejectsReversedBinocularBounds)
+{
+    ScopedSyntheticHuntdat fixture("playertable {\n binocularMin = 5\n binocularMax = 2\n}\n");
+    ResetProductionParserState();
+    LoadDiagnostics::Instance().SetMode(LoadMode::Strict);
+    EXPECT_THROW(LoadResourcesScript(), std::runtime_error);
+    LoadDiagnostics::Instance().SetMode(LoadMode::Lenient);
+}
+
+TEST(PlayerSettingsTest, AxisUsesStartReverseAccelerationAndBraking)
+{
+    PlayerSettings settings;
+    settings.acceleration = 2.0f;
+    settings.startAndReverseAcceleration = 3.0f;
+    settings.deceleration = 4.0f;
+    const float limit = settings.runSpeed;
+
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.0f, true, false, 0.1f, limit), 0.30f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(-0.20f, false, true, 0.1f, limit), -0.40f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.10f, false, true, 0.1f, limit), -0.20f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.50f, false, false, 0.1f, limit), 0.10f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(-0.20f, false, false, 0.1f, limit), 0.0f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.0f, true, true, 0.1f, limit), 0.0f);
+}
+
+TEST(PlayerSettingsTest, SwimSpeedIsIndependentOfEitherLandLimit)
+{
+    PlayerSettings settings;
+    settings.swimSpeed = 0.90f;
+    EXPECT_FLOAT_EQ(settings.SpeedLimit(true, false), 0.90f);
+    EXPECT_FLOAT_EQ(settings.SpeedLimit(true, true), 0.90f);
+    EXPECT_FLOAT_EQ(settings.SpeedLimit(false, false), 0.30f);
+    EXPECT_FLOAT_EQ(settings.SpeedLimit(false, true), 0.70f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.50f, true, false, 0.5f,
+                                             settings.SpeedLimit(true, false)), 0.90f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(-0.90f, false, true, 0.1f,
+                                             settings.SpeedLimit(false, false)), -0.30f);
+}
+
+TEST(PlayerSettingsTest, CrouchInheritsWalkAndBackwardSpeedHasItsOwnCap)
+{
+    PlayerSettings settings;
+    settings.walkSpeed = 0.44f;
+    EXPECT_FLOAT_EQ(settings.SpeedLimit(false, false, true), 0.44f);
+    settings.crouchSpeed = 0.12f;
+    EXPECT_FLOAT_EQ(settings.SpeedLimit(false, true, true), 0.12f);
+    EXPECT_FLOAT_EQ(settings.SpeedLimit(true, false, true), 0.25f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0, false, true, 1.0f, 0.70f, 0.5f), -0.35f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0, true, false, 1.0f, 0.70f, 0.5f), 0.70f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(-8, false, true, 1.0f, 8.0f, 2.0f), -8.0f);
+}
+
+TEST(PlayerSettingsTest, BinocularRateUsesStockStepsAndClampsBothBounds)
+{
+    PlayerSettings settings;
+    EXPECT_FLOAT_EQ(settings.UpdateBinocularZoom(2.0f, true, false, 1000), 2.5f);
+    EXPECT_FLOAT_EQ(settings.UpdateBinocularZoom(2.0f, false, true, 1000), 1.5f);
+    settings.binocularMin = 2.0f;
+    settings.binocularMax = 4.0f;
+    settings.binocularZoomRate = 2.0f;
+    EXPECT_FLOAT_EQ(settings.UpdateBinocularZoom(3.0f, true, false, 1000), 4.0f);
+    EXPECT_FLOAT_EQ(settings.UpdateBinocularZoom(3.0f, false, true, 1000), 2.0f);
+    settings.binocularZoomRate = 0.0f;
+    EXPECT_FLOAT_EQ(settings.UpdateBinocularZoom(3.0f, true, false, 1000), 3.0f);
+}
+
+TEST(PlayerSettingsTest, HealthRatesRetainFractionsAndBoundLethalSteps)
+{
+    PlayerHealthRate slowRate;
+    EXPECT_EQ(slowRate.Advance(0.5f, 1000, 10), 0);
+    EXPECT_EQ(slowRate.Advance(0.5f, 1000, 10), 1);
+
+    PlayerHealthRate water;
+    PlayerHealthRate regeneration;
+    const PlayerSettings defaults;
+    EXPECT_EQ(water.Advance(defaults.underwaterHealthDrain, 17, 10000)
+        - regeneration.Advance(defaults.healthRegeneration, 17, 10000), 136);
+    EXPECT_EQ(water.Advance(defaults.underwaterHealthDrain, 17, 204), 204);
+    EXPECT_EQ(water.Advance(defaults.underwaterHealthDrain, 17, 10), 10);
+    EXPECT_EQ(regeneration.Advance((std::numeric_limits<float>::max)(), 1000, 20), 20);
+    EXPECT_EQ(regeneration.Advance(defaults.healthRegeneration, 1000, 0), 0);
 }
 
 TEST(SyntheticHuntdatFixture, ProductionParserRejectsOutOfRangeAiFamily)

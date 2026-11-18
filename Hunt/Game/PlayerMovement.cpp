@@ -3,6 +3,7 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/PlayerSettings.h"
 #include "Core/UnattendedCapture.h"
 #ifdef _gl
 #include "Workbench/WorkbenchUI.h"
@@ -437,45 +438,17 @@ void ProcessPlayerMovement()
     ResetMousePos();
   }
 
-  if ( !(KeyFlags & (kfForward | kfBackward)))
-    if (VSpeed>0) VSpeed=MAX(0,VSpeed-DeltaT*2);
-    else VSpeed=MIN(0,VSpeed+DeltaT*2);
-
-  if ( !(KeyFlags & (kfSLeft | kfSRight)))
-    if (SSpeed>0) SSpeed=MAX(0,SSpeed-DeltaT*2);
-    else SSpeed=MIN(0,SSpeed+DeltaT*2);
-
-  if (KeyFlags & kfForward)  if (VSpeed>0) VSpeed+=DeltaT;
-    else VSpeed+=DeltaT*4;
-  if (KeyFlags & kfBackward) if (VSpeed<0) VSpeed-=DeltaT;
-    else VSpeed-=DeltaT*4;
-
-  if (KeyFlags & kfSRight )  if (SSpeed>0) SSpeed+=DeltaT;
-    else SSpeed+=DeltaT*4;
-  if (KeyFlags & kfSLeft  )  if (SSpeed<0) SSpeed-=DeltaT;
-    else SSpeed-=DeltaT*4;
-
-  if (g_GameMode == GameMode::Swimming)
-  {
-    if (VSpeed > 0.25f) VSpeed = 0.25f;
-    if (VSpeed <-0.25f) VSpeed =-0.25f;
-    if (SSpeed > 0.25f) SSpeed = 0.25f;
-    if (SSpeed <-0.25f) SSpeed =-0.25f;
-  }
-  if ( RunMode && (HeadY == 220.f) && (Weapon.state==0 || WeapInfo[CurrentWeapon].canRun))
-  {
-    if (VSpeed > 0.7f) VSpeed = 0.7f;
-    if (VSpeed <-0.7f) VSpeed =-0.7f;
-    if (SSpeed > 0.7f) SSpeed = 0.7f;
-    if (SSpeed <-0.7f) SSpeed =-0.7f;
-  }
-  else
-  {
-    if (VSpeed > 0.3f) VSpeed = 0.3f;
-    if (VSpeed <-0.3f) VSpeed =-0.3f;
-    if (SSpeed > 0.30f) SSpeed = 0.30f;
-    if (SSpeed <-0.30f) SSpeed =-0.30f;
-  }
+  const bool swimming = g_GameMode == GameMode::Swimming;
+  const bool canRun = !swimming && RunMode && HeadY == 220.0f
+                      && (Weapon.state == 0 || WeapInfo[CurrentWeapon].canRun);
+  const auto& player = g_PlayerSettings;
+  const float speedLimit = player.SpeedLimit(swimming, canRun, CrouchMode != 0);
+  const float backwardMultiplier = swimming ? 1.0f : player.backwardSpeedMultiplier;
+  VSpeed = player.UpdateAxisSpeed(VSpeed, (KeyFlags & kfForward) != 0,
+                                  (KeyFlags & kfBackward) != 0, DeltaT, speedLimit,
+                                  backwardMultiplier);
+  SSpeed = player.UpdateAxisSpeed(SSpeed, (KeyFlags & kfSRight) != 0,
+                                  (KeyFlags & kfSLeft) != 0, DeltaT, speedLimit);
 
   if (KeyboardState[KeyMap.fkFire] & 128) {
 	  ProcessShoot();
@@ -529,10 +502,8 @@ void ProcessPlayerMovement()
 
   if (g_GameMode == GameMode::Binocular)
   {
-    if (KeyboardState[VK_ADD     ] & 128) BinocularPower+=BinocularPower * TimeDt / 4000.f;
-    if (KeyboardState[VK_SUBTRACT] & 128) BinocularPower-=BinocularPower * TimeDt / 4000.f;
-    if (BinocularPower < 1.5f) BinocularPower = 1.5f;
-    if (BinocularPower > 3.0f) BinocularPower = 3.0f;
+    BinocularPower = player.UpdateBinocularZoom(BinocularPower,
+        (KeyboardState[VK_ADD] & 128) != 0, (KeyboardState[VK_SUBTRACT] & 128) != 0, TimeDt);
   }
 
   if (g_GameMode == GameMode::OpticScope)
@@ -569,9 +540,9 @@ void ProcessPlayerMovement()
       else VSpeed = 8;
 
   if (KeyFlags & kfJump)
-    if (YSpeed == 0 && g_GameMode != GameMode::Swimming)
+    if (YSpeed == 0 && g_GameMode != GameMode::Swimming && player.jumpStrength > 0.0f)
     {
-      YSpeed = 600 + static_cast<float>(fabs(VSpeed)) * 600;
+      YSpeed = player.JumpVelocity(VSpeed);
       AddVoicev(fxJump.length, fxJump.lpData.data(), 256);
     }
 
