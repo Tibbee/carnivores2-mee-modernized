@@ -593,22 +593,22 @@ TEST_F(ConfigPersistence, PreviewRefusalsAndTheByteLimitBoundary) {
 	EXPECT_EQ(PreviewConfigWrite(path, session).refusal, PersistRefusal::TooLarge);
 }
 
-TEST_F(ConfigPersistence, LegacyFieldsAreListedButNeverWritten) {
+TEST_F(ConfigPersistence, GameplayFieldsAreListedButNeverWritten) {
 	const std::string path = Path();
 	Write(path, kOriginal);
 	Session session;
 	ASSERT_EQ(session.Capture(CompiledDefaults()), Error::None);
-	ASSERT_EQ(session.Edit(Parameter::FogDensity, 0.9f), Error::None);
+	ASSERT_EQ(session.Edit(Parameter::SprintDrain, 25.f), Error::None);
 
 	const auto lonely = PreviewConfigWrite(path, session);
 	// The only changed field has no loader key, so there is nothing to write and
 	// the file must be untouched rather than carrying a key the loader ignores.
 	EXPECT_EQ(lonely.refusal, PersistRefusal::NothingToWrite);
 	ASSERT_EQ(lonely.unpublishable.size(), 1u);
-	EXPECT_EQ(lonely.unpublishable[0], Parameter::FogDensity);
+	EXPECT_EQ(lonely.unpublishable[0], Parameter::SprintDrain);
 	EXPECT_EQ(ReadFileText(path), kOriginal);
 
-	// Alongside a publishable change the legacy field is still listed, while the
+	// Alongside a publishable change the gameplay field is still listed, while the
 	// write itself moves only the owned key.
 	ASSERT_EQ(session.Edit(Parameter::Env0Decay, 1.6f), Error::None);
 	const auto mixed = PreviewConfigWrite(path, session);
@@ -616,7 +616,30 @@ TEST_F(ConfigPersistence, LegacyFieldsAreListedButNeverWritten) {
 	ASSERT_EQ(mixed.fields.size(), 1u);
 	EXPECT_EQ(mixed.fields[0].key, "env0_decay");
 	ASSERT_EQ(mixed.unpublishable.size(), 1u);
-	EXPECT_EQ(mixed.unpublishable[0], Parameter::FogDensity);
+	EXPECT_EQ(mixed.unpublishable[0], Parameter::SprintDrain);
+}
+
+TEST_F(ConfigPersistence, ShaderEditsUseLoaderKeysAndRoundTripWithoutRounding) {
+	const std::string path = Path();
+	Write(path, "SUN_GLARE 1 # hand edited\r\n");
+	Session session;
+	ASSERT_EQ(session.Capture(CompiledDefaults()), Error::None);
+	ASSERT_EQ(session.Edit(Parameter::SunGlare, 0.0f), Error::None);
+	ASSERT_EQ(session.Edit(Parameter::FogDensity, .912345f), Error::None);
+	ASSERT_EQ(session.Edit(Parameter::WavePrimary, 17.23456f), Error::None);
+	ASSERT_EQ(session.Edit(Parameter::FlashlightRed, .1234567f), Error::None);
+	const auto review = PreviewConfigWrite(path, session);
+	ASSERT_TRUE(review.ok()) << review.message;
+	ASSERT_EQ(review.fields.size(), 4u);
+	for (const auto& field : review.fields) {
+		float parsed = 0.f;
+		ASSERT_EQ(ParseValue(field.id, field.newValue, parsed), Error::None);
+		EXPECT_EQ(parsed, session.Edited()[static_cast<std::size_t>(field.id)]);
+	}
+	ASSERT_TRUE(ApplyConfigWrite(path, session, review).ok());
+	const auto text = ReadFileText(path);
+	EXPECT_NE(text.find("SUN_GLARE 0 # hand edited\r\n"), std::string::npos);
+	EXPECT_NE(text.find("flashlight_tint_r 0.1234567"), std::string::npos);
 }
 
 TEST_F(ConfigPersistence, DuplicateOwnedKeysAreReportedButTheEarlierLineIsPreserved) {
@@ -677,7 +700,7 @@ std::vector<const Descriptor*> Publishable()
 
 TEST(ConfigRegistry, EveryPublishableKeyRoundTripsThroughTheLoaderParser) {
 	const auto publishable = Publishable();
-	ASSERT_EQ(publishable.size(), 43u) << "the write set size is part of the contract";
+	ASSERT_EQ(publishable.size(), 59u) << "the write set size is part of the contract";
 	for (const auto* descriptor : publishable) {
 		for (const float value : {descriptor->minimum, descriptor->maximum, descriptor->compiledDefault}) {
 			// The production formatter, not a copy of its rule: a precision loss
@@ -695,7 +718,7 @@ TEST(ConfigRegistry, EveryPublishableKeyRoundTripsThroughTheLoaderParser) {
 TEST(ConfigRegistry, PublishableKeysAreUniqueAndTokenSafe) {
 	std::vector<std::string> keys;
 	for (const auto* descriptor : Publishable()) {
-		const std::string key = descriptor->key;
+		const std::string key = ConfigKey(*descriptor);
 		ASSERT_FALSE(key.empty()) << "a recognized key needs a name";
 		for (const char c : key)
 			EXPECT_TRUE((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')
@@ -713,8 +736,14 @@ TEST(SourceContracts, WorkbenchWiring) {
 	// cannot contain a key no configuration could supply.
 	const std::string engine = ReadSource("Hunt/Game/ConfigFile.cpp");
 	EXPECT_NE(engine.find("_strnicmp(key, \"env\", 3)"), std::string::npos);
+	EXPECT_NE(engine.find("workbench::LoadShaderTuningConfig(field.key, field.value, tuningError)"), std::string::npos);
 	for (const auto* descriptor : Publishable()) {
-		const std::string key = descriptor->key;
+		const std::string key = ConfigKey(*descriptor);
+		if (descriptor->configKey) {
+			EXPECT_EQ(FindConfigParameter(key), descriptor->id);
+			EXPECT_NE(engine.find("\"" + key + " "), std::string::npos) << key << " missing from defaults";
+			continue;
+		}
 		if (key.rfind("env", 0) == 0) {
 			const std::string field = key.substr(5); // env<N>_
 			EXPECT_NE(engine.find("_stricmp(field, \"" + field + "\")"), std::string::npos) << key;
@@ -731,7 +760,7 @@ TEST(SourceContracts, WorkbenchWiring) {
 	ASSERT_NE(begin, std::string::npos);
 	const std::string body = menu.substr(begin);
 	for (const auto* descriptor : Publishable())
-		EXPECT_EQ(body.find("fresh.emplace_back(\"" + std::string(descriptor->key) + "\""), std::string::npos)
+		EXPECT_EQ(body.find("fresh.emplace_back(\"" + std::string(ConfigKey(*descriptor)) + "\""), std::string::npos)
 			<< descriptor->key << " is owned by both writers";
 
 	// Hunt start resets runtime through the workbench adapter before placing
@@ -765,7 +794,7 @@ TEST(ConfigRegistry, AChangedFieldWithoutALoaderKeyIsNeverWritten) {
 	Session session;
 	ASSERT_EQ(session.Capture(CompiledDefaults()), Error::None);
 	ASSERT_EQ(session.Edit(Parameter::Env0Decay, 1.6f), Error::None);
-	ASSERT_EQ(session.Edit(Parameter::FlashlightRed, 0.5f), Error::None); // RuntimeOnly
+	ASSERT_EQ(session.Edit(Parameter::ProneRiseTime, 1200.f), Error::None); // RuntimeOnly
 
 	const auto preview = PreviewConfigWrite(path, session);
 	ASSERT_TRUE(preview.ok()) << preview.message;

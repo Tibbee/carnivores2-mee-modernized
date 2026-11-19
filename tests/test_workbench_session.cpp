@@ -43,13 +43,14 @@ float LegacyReference(int index, float value, bool right) {
 TEST(WorkbenchRegistry, InventoryAndFactoryDefaultsAreExplicit) {
 	{
 		std::set<std::string> keys;
-		ASSERT_EQ(Descriptors().size(), 59u);
+		ASSERT_EQ(Descriptors().size(), 71u);
 		EXPECT_EQ(GroupCount(Group::Audio), 32u);
 		EXPECT_EQ(GroupCount(Group::Night), 5u); EXPECT_EQ(GroupCount(Group::Flashlight), 7u);
 		EXPECT_EQ(GroupCount(Group::Fog), 7u);
 		EXPECT_EQ(GroupCount(Group::Waves), 4u);
 		EXPECT_EQ(GroupCount(Group::Sun), 2u);
 		EXPECT_EQ(GroupCount(Group::Water), 2u);
+		EXPECT_EQ(GroupCount(Group::Gameplay), 12u);
 		for (std::size_t i = 0; i < Descriptors().size(); ++i) {
 			const auto& d = Descriptors()[i];
 			EXPECT_EQ(static_cast<std::size_t>(d.id), i);
@@ -60,11 +61,11 @@ TEST(WorkbenchRegistry, InventoryAndFactoryDefaultsAreExplicit) {
 				: i < 22 ? ValueType::Integer
 				: i < 25 ? ValueType::ColorChannel
 				: i < kAudioParameterEnd ? ((i - kAudioParameterBegin) % 4 == 3 ? ValueType::Integer : ValueType::Float)
-				: ValueType::Integer;
+				: i < kGameplayParameterBegin ? ValueType::Integer : ValueType::Float;
 			EXPECT_EQ(d.type, expectedType);
 			EXPECT_EQ(d.scope, Scope::GlobalRuntime);
 			EXPECT_EQ(d.apply, ApplyPolicy::Live);
-			EXPECT_EQ(d.persist, i < 13 ? PersistPolicy::RuntimeDumpOnly : (i >= 22 && i < 25) ? PersistPolicy::RuntimeOnly : PersistPolicy::RecognizedConfigKey);
+			EXPECT_EQ(d.persist, i < kGameplayParameterBegin ? PersistPolicy::RecognizedConfigKey : PersistPolicy::RuntimeOnly);
 			EXPECT_GT(std::string(d.help).size(), 10u);
 			EXPECT_GT(d.sliderStep, 0.f);
 			EXPECT_EQ(Validate(d.id, d.compiledDefault), Error::None);
@@ -75,7 +76,8 @@ TEST(WorkbenchRegistry, InventoryAndFactoryDefaultsAreExplicit) {
 			22, 85, 60, 128, 100, 500, 6000, 14, 26, 1, .902f, .784f,
 			1.49f,.3f,.4f,-620, 1.2f,.2f,.2f,-600, 1.49f,.18f,.3f,-700,
 			2.6f,.2f,.326f,-500, 1.1f,.6f,.275f,-700, 3.2f,.6f,.9f,-200,
-			1.8f,.4f,.4f,-400, 1.5f,.1f,.1f,-200, 1, 8};
+			1.8f,.4f,.4f,-400, 1.5f,.1f,.1f,-200, 1, 8,
+			1.65f, 4, 30, 20, 10, 600, 10, 35, .12f, 50, 350, 1500};
 		EXPECT_TRUE(SameValues(expected, CompiledDefaults()));
 	}
 }
@@ -112,7 +114,8 @@ TEST(WorkbenchRegistry, ValidationRejectsUnknownOutOfBoundsAndMalformedValues) {
 			EXPECT_EQ(Validate(d.id, d.minimum), Error::None);
 			EXPECT_EQ(Validate(d.id, d.maximum), Error::None);
 			EXPECT_EQ(Validate(d.id, std::nextafter(d.minimum, -std::numeric_limits<float>::infinity())), Error::OutOfRange);
-			EXPECT_EQ(Validate(d.id, std::nextafter(d.maximum, std::numeric_limits<float>::infinity())), Error::OutOfRange);
+			if (d.maximum < (std::numeric_limits<float>::max)())
+				EXPECT_EQ(Validate(d.id, std::nextafter(d.maximum, std::numeric_limits<float>::infinity())), Error::OutOfRange);
 			EXPECT_EQ(Validate(d.id, std::numeric_limits<float>::quiet_NaN()), Error::NonFinite);
 			EXPECT_EQ(Validate(d.id, std::numeric_limits<float>::infinity()), Error::NonFinite);
 			EXPECT_EQ(Validate(d.id, -std::numeric_limits<float>::infinity()), Error::NonFinite);

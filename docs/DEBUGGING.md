@@ -189,8 +189,8 @@ environment 7 remains an intentional no-op. See
 [config completion](../tools/c2_config_defaults_README.md) for the dry-run,
 source/package coverage check and preservation rules. This does not add new
 controls by itself. The subsequently implemented `night_moon_glow_strength`
-is now included in defaults. F10 variables such as `SunGlare_Disc` are not
-config keys.
+is now included in defaults. The F10 **Sun / moon disc** control saves as
+`sun_disc_opacity`, and **Sun glare** saves as `sun_glare`.
 
 Audio reverb is tuned with commented-out `env0_*` overrides (`decay`, `decayhf`,
 `diffusion`, `reverb`). The `envN` preset selects the environment: 0 Generic,

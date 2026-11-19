@@ -597,6 +597,7 @@ static void LoadResourcesScriptImpl()
       DoHalt("Character AI family outside supported table");
   g_CharacterRoster.Finalize();
   g_PlayerSettings = playerSettings;
+  g_LoadedPlayerSettings = playerSettings;
   char rosterMessage[128];
   sprintf_s(rosterMessage, sizeof(rosterMessage), "\nCharacter roster finalized: %d definitions.\n", TotalC);
   PrintLog(rosterMessage);

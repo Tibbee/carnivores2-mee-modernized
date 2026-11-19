@@ -74,6 +74,8 @@ def check_coverage(root: Path = ROOT) -> None:
     # The menu reader matches keys through the shared configscan::KeyEquals.
     keys.update(re.findall(r'KeyEquals\(field\.key,\s*"([\w]+)"', menu_reader))
     keys.add("load_mode")  # Bootstrap parser runs before the main reader.
+    tuning = (root / "Hunt/Workbench/TuningSession.cpp").read_text(encoding="utf-8")
+    keys.update(re.findall(r'PersistPolicy::RecognizedConfigKey, "([\w]+)"', tuning))
     missing = keys - OBSOLETE - defaults.keys() - examples.keys()
     if missing:
         raise ValueError(f"Missing supported defaults/examples: {sorted(missing)}")

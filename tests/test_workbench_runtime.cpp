@@ -6,6 +6,7 @@
 #include "Workbench/TuningRuntime.h"
 #include "Core/GameState.h"
 #include "Core/NightLighting.h"
+#include "Core/PlayerSettings.h"
 #include "workbench_audio_seams.h"
 
 // StateDefs links empty asset holders. No game allocations are permitted in
@@ -21,6 +22,8 @@ class WorkbenchRuntime : public ::testing::Test {
 protected:
 	void SetUp() override {
 		workbench_test::ResetAudio();
+		ClearShaderTuningConfig();
+		g_LoadedPlayerSettings = {};
 		NightLightingOptions() = {};
 		OptFlashlightIntensityPct = 500; OptFlashlightRange = 6000;
 		OptFlashlightInnerAngleDeg = 14; OptFlashlightOuterAngleDeg = 26;
@@ -46,6 +49,11 @@ Values Globals() {
 	for (int bank : {0,1,2,3,4,5,6,8}) for (int f = 0; f < 4; ++f) v[i++] = workbench_test::audio[bank][f];
 	v[i++] = static_cast<float>(OptWaterMipmap);
 	v[i++] = static_cast<float>(OptWaterWaveFadeRings);
+	const auto& player = g_PlayerSettings;
+	for (float value : {player.sprintSpeedMultiplier, player.sprintAcceleration, player.sprintStaminaDrain,
+		player.sprintStaminaRecovery, player.sprintStaminaRunRecovery, player.sprintRecoveryDelayMs,
+		player.sprintExhaustionPercent, player.sprintRecoveryPercent, player.proneSpeed,
+		player.proneEyeHeight, player.proneLowerTimeMs, player.proneRiseTimeMs}) v[i++] = value;
 	return v;
 }
 }
@@ -60,7 +68,8 @@ TEST_F(WorkbenchRuntime, EachSetterChangesOnlyItsOwnProductionGlobal) {
 		auto expected = Globals(); const auto before = expected;
 		expected[static_cast<std::size_t>(d.id)] = d.maximum == d.compiledDefault ? d.minimum : d.maximum;
 		if (d.id == Parameter::FlashlightInner) expected[static_cast<std::size_t>(d.id)] = 25;
-		ASSERT_EQ(EditRuntime(d.id, expected[static_cast<std::size_t>(d.id)]), Error::None);
+		if (d.id == Parameter::SprintExhaustion) expected[static_cast<std::size_t>(d.id)] = 20;
+		ASSERT_EQ(EditRuntime(d.id, expected[static_cast<std::size_t>(d.id)]), Error::None) << d.key;
 		EXPECT_TRUE(SameValues(Globals(), expected)) << d.key;
 		EXPECT_TRUE(RuntimeSession().Changed(d.id));
 		EXPECT_EQ(RuntimeSession().ChangedCount(), 1u);
@@ -196,8 +205,9 @@ TEST_F(WorkbenchRuntime, DumpInventoryAndLegacyBlockStayByteExact) {
 		EXPECT_NE(dump.find("--- Audio ---\n"), std::string::npos);
 		EXPECT_NE(dump.find("--- Water ---\n"), std::string::npos);
 		EXPECT_NE(dump.find("night_world_brightness = 22  [cfg]\n"), std::string::npos);
-		EXPECT_NE(dump.find("UWFog_BaseDensityMult = 0.23  [dump]\n"), std::string::npos);
-		EXPECT_NE(dump.find("runtime.flashlight_tint_r = 1.000  [runtime]\n"), std::string::npos);
+		EXPECT_NE(dump.find("UWFog_BaseDensityMult = 0.23  [cfg]\n"), std::string::npos);
+		EXPECT_NE(dump.find("runtime.flashlight_tint_r = 1.000  [cfg]\n"), std::string::npos);
+		EXPECT_NE(dump.find("sprintSpeedMultiplier = 1.650  [runtime]\n"), std::string::npos);
 		EXPECT_NE(dump.find("env0_decay = 1.490  [cfg]\n"), std::string::npos);
 		EXPECT_NE(dump.find("env0_reverb = -620  [cfg]\n"), std::string::npos);
 		EXPECT_NE(dump.find("water_mipmap = 1  [cfg]\n"), std::string::npos);
@@ -260,7 +270,7 @@ TEST_F(WorkbenchRuntime, DumpEmitterAndPasteableConfigBlock) {
 			++listed;
 			// Every pasted token must be one complete parseable number, otherwise the
 			// engine reader logs a rejected value and the block silently does nothing.
-			const std::string prefix = std::string(d.key) + " ";
+			const std::string prefix = std::string(ConfigKey(d)) + " ";
 			const auto at = block.find(prefix);
 			ASSERT_NE(at, std::string::npos) << d.key;
 			const auto stop = block.find("\n", at + prefix.size());
@@ -275,9 +285,8 @@ TEST_F(WorkbenchRuntime, DumpEmitterAndPasteableConfigBlock) {
 			EXPECT_EQ(*tail, '\0') << d.key << " -> " << token;
 			EXPECT_FLOAT_EQ(parsed, ReadRuntimeValues()[static_cast<std::size_t>(d.id)]);
 		}
-		EXPECT_EQ(listed, 43u); // Nine night/beam keys, eight banks x four reverb fields, two water keys.
-		EXPECT_EQ(block.find("UWFog_BaseDensityMult"), std::string::npos); // dump-only: no loader key
-		EXPECT_EQ(block.find("runtime.flashlight_tint_r"), std::string::npos); // runtime-only
+		EXPECT_EQ(listed, 59u);
+		EXPECT_EQ(block.find("sprintSpeedMultiplier"), std::string::npos);
 		EXPECT_NE(dump.find("night_world_brightness 15\n"), std::string::npos); // edited, not compiled default
 	}
 }
@@ -302,6 +311,39 @@ TEST_F(WorkbenchRuntime, RestartBaselinesRetainConfigurationOverThePreview) {
 		EXPECT_EQ(OptFlashlightRange, 12345); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 55);
 		EXPECT_EQ(RuntimeSession().Loaded(), Globals()); EXPECT_FALSE(RuntimeSession().CanUndo());
 	}
+}
+TEST_F(WorkbenchRuntime, ConfiguredShadersAndModGameplaySurviveHuntReset)
+{
+	Error error = Error::None;
+	EXPECT_TRUE(LoadShaderTuningConfig("SUN_GLARE", "0", error));
+	EXPECT_EQ(error, Error::None);
+	EXPECT_TRUE(LoadShaderTuningConfig("sun_glare", "nan", error));
+	EXPECT_EQ(error, Error::NonFinite);
+	EXPECT_TRUE(LoadShaderTuningConfig("flashlight_tint_b", "0.1234567", error));
+	EXPECT_EQ(error, Error::None);
+	EXPECT_TRUE(LoadShaderTuningConfig("water_wave_primary", "32.123456", error));
+	EXPECT_EQ(error, Error::None);
+	EXPECT_TRUE(LoadShaderTuningConfig("uw_fog_base_density", "0.42", error));
+	EXPECT_EQ(error, Error::None);
+	EXPECT_FALSE(LoadShaderTuningConfig("sprintSpeedMultiplier", "2", error));
+	g_LoadedPlayerSettings.sprintSpeedMultiplier = 3.0f;
+	ASSERT_EQ(ResetRuntimeForHunt(), Error::None);
+	EXPECT_FLOAT_EQ(SunGlare_Master, 0.0f);
+	EXPECT_FLOAT_EQ(FlashlightTint()[2], .1234567f);
+	EXPECT_FLOAT_EQ(WWave1Amp, 32.123456f);
+	EXPECT_FLOAT_EQ(UWFog_BaseDensityMult, .42f);
+	ASSERT_EQ(EditRuntime(Parameter::SunGlare, 1.0f), Error::None);
+	ASSERT_EQ(EditRuntime(Parameter::SprintSpeed, 2.5f), Error::None);
+	ASSERT_EQ(EditRuntime(Parameter::ProneRiseTime, 2200.f), Error::None);
+	EXPECT_FLOAT_EQ(g_PlayerSettings.sprintSpeedMultiplier, 2.5f);
+	EXPECT_FLOAT_EQ(g_PlayerSettings.proneRiseTimeMs, 2200.f);
+	EXPECT_EQ(EditRuntime(Parameter::SprintExhaustion, 35.f), Error::InvalidStaminaThresholds);
+	EXPECT_FLOAT_EQ(g_PlayerSettings.sprintExhaustionPercent, 10.f);
+	EXPECT_NE(FormatRuntimeDump().find("  proneRiseTimeMs = 2200\n"), std::string::npos);
+	ASSERT_EQ(ResetRuntimeForHunt(), Error::None);
+	EXPECT_FLOAT_EQ(SunGlare_Master, 0.0f);
+	EXPECT_FLOAT_EQ(g_PlayerSettings.sprintSpeedMultiplier, 3.0f);
+	EXPECT_FLOAT_EQ(g_PlayerSettings.proneRiseTimeMs, 1500.f);
 }
 TEST_F(WorkbenchRuntime, ContextCopiesBoundedScalarsWithoutGrantingEquipmentOrMutatingState) {
 	const auto originalProject = std::string(ProjectName);

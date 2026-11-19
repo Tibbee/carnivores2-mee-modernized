@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -21,6 +22,10 @@ namespace workbench {
 std::string FormatConfigValue(const Descriptor& descriptor, float value)
 {
 	char buffer[64];
+	if (descriptor.configKey) {
+		const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::general);
+		if (result.ec == std::errc{}) return std::string(buffer, result.ptr);
+	}
 	std::snprintf(buffer, sizeof(buffer), "%.*f", descriptor.dumpDecimals, value);
 	return buffer;
 }
@@ -127,7 +132,7 @@ void CollectEntries(const Session& session, std::vector<configmerge::Entry>& ent
 			continue;
 		}
 		const auto index = static_cast<std::size_t>(descriptor.id);
-		entries.push_back({descriptor.key, FormatConfigValue(descriptor, session.Edited()[index])});
+		entries.push_back({ConfigKey(descriptor), FormatConfigValue(descriptor, session.Edited()[index])});
 	}
 }
 
@@ -210,7 +215,7 @@ PersistPreview PreviewConfigWrite(const std::string& path, const Session& sessio
 	preview.duplicates = merge.report.duplicates;
 	for (const auto& change : merge.report.changes) {
 		PersistField field;
-		field.id = FindParameter(change.key);
+		field.id = FindConfigParameter(change.key);
 		field.key = change.key;
 		field.oldValue = change.oldValue;
 		field.newValue = change.newValue;

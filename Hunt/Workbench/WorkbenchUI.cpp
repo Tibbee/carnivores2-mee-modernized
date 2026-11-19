@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdio>
+#include <cmath>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -152,7 +153,7 @@ const char* SelectionReason(const CollisionSelection& selected, const CollisionS
 }
 const char* PersistNote(PersistPolicy policy) {
 	switch (policy) {
-		case PersistPolicy::RecognizedConfigKey: return "existing config key";
+		case PersistPolicy::RecognizedConfigKey: return "save to config.cfg";
 		case PersistPolicy::RuntimeOnly: return "session only, no config key";
 		default: return "log dump only, no config key";
 	}
@@ -324,7 +325,13 @@ void DrawField(const Descriptor& descriptor) {
 		changed = ImGui::SliderInt("##slider", &integer, minimum, maximum, "%d", ImGuiSliderFlags_NoInput | ImGuiSliderFlags_AlwaysClamp);
 		value = static_cast<float>(integer);
 	} else {
-		changed = ImGui::SliderFloat("##slider", &value, descriptor.minimum, descriptor.maximum,
+		float minimum = descriptor.minimum;
+		float maximum = descriptor.sliderMaximum > 0.0f ? descriptor.sliderMaximum : descriptor.maximum;
+		if (descriptor.id == Parameter::SprintExhaustion)
+			maximum = std::nextafter(RuntimeSession().Effective()[static_cast<std::size_t>(Parameter::SprintResume)], 0.0f);
+		if (descriptor.id == Parameter::SprintResume)
+			minimum = std::nextafter(RuntimeSession().Effective()[static_cast<std::size_t>(Parameter::SprintExhaustion)], 100.0f);
+		changed = ImGui::SliderFloat("##slider", &value, minimum, maximum,
 			"%.5g", ImGuiSliderFlags_NoInput | ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_NoRoundToFormat);
 	}
 	ProbeItem("slider", static_cast<int>(index));
@@ -604,9 +611,13 @@ void DrawInspector() {
 			}
 			DrawSceneContext();
 			int groupIndex = 0;
-			for (const auto group : {Group::Fog, Group::Waves, Group::Water, Group::Sun, Group::Night, Group::Flashlight, Group::Audio, Group::Collision}) {
+			const struct { Group group; const char* label; } groups[]{
+				{Group::Fog, "Fog"}, {Group::Waves, "Waves"}, {Group::Water, "Water"}, {Group::Sun, "Sun"},
+				{Group::Night, "Night"}, {Group::Flashlight, "Beam"}, {Group::Audio, "Audio"},
+				{Group::Collision, "Collision"}, {Group::Gameplay, "Gameplay"}
+			};
+			for (const auto& [group, label] : groups) {
 				if (groupIndex++ % 4 != 0) ImGui::SameLine();
-				const char* label = group == Group::Fog ? "Fog" : group == Group::Waves ? "Waves" : group == Group::Water ? "Water" : group == Group::Sun ? "Sun" : group == Group::Night ? "Night" : group == Group::Flashlight ? "Beam" : group == Group::Audio ? "Audio" : "Collision";
 				if (ImGui::RadioButton(label, group == selectedGroup)) {
 					Result(EndRuntimeGesture()); selectedGroup = group;
 				}
@@ -621,12 +632,17 @@ void DrawInspector() {
 				ImGui::TextWrapped("Live beam settings; equipment, switch and living hunter are required. The tool does not grant equipment.");
 				DrawBeamColor();
 			}
-			if (selectedGroup == Group::Fog || selectedGroup == Group::Waves || selectedGroup == Group::Sun)
-				ImGui::TextWrapped("Legacy tuning has no config key and a hunt restart restores the compiled defaults. Press D to log every value; these fields cannot be saved to config.cfg.");
+			if (selectedGroup == Group::Gameplay)
+				ImGui::TextWrapped("Preview Sprint and Prone during the hunt. Press D for the playertable values to copy into _RES.TXT.");
 			if (selectedGroup == Group::Audio) DrawAudio();
 			if (selectedGroup == Group::Collision) DrawCollision();
-			for (const auto& descriptor : Descriptors())
-				if (selectedGroup != Group::Audio && descriptor.group == selectedGroup && descriptor.type != ValueType::ColorChannel) DrawField(descriptor);
+			for (const auto& descriptor : Descriptors()) {
+				if (selectedGroup == Group::Audio || descriptor.group != selectedGroup || descriptor.type == ValueType::ColorChannel)
+					continue;
+				if (descriptor.id == Parameter::SprintSpeed) ImGui::SeparatorText("Sprint");
+				if (descriptor.id == Parameter::ProneSpeed) ImGui::SeparatorText("Prone");
+				DrawField(descriptor);
+			}
 			ImGui::BeginDisabled(!RuntimeSession().IsLoaded() || RuntimeSession().IsComparing());
 			if (selectedGroup != Group::Collision) {
 				if (ImGui::Button(selectedGroup == Group::Audio ? "Reset all audio banks" : "Reset group")) { Result(EndRuntimeGesture()); Result(ResetRuntimeGroup(selectedGroup)); fields = {}; }
@@ -634,7 +650,7 @@ void DrawInspector() {
 			}
 			if (ImGui::Button("Reset all")) { Result(EndRuntimeGesture()); Result(ResetRuntimeAll()); fields = {}; }
 			ImGui::EndDisabled();
-			if (ImGui::Button("Dump legacy tuning to log (D)")) EmitRuntimeDump(logSink);
+			if (ImGui::Button("Dump tuning to log (D)")) EmitRuntimeDump(logSink);
 			DrawPersist();
 			if (showChanges && RuntimeSession().IsLoaded()) {
 				ImGui::Separator();

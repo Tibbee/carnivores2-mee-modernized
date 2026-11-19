@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "Core/PlayerSettings.h"
 #include <winsock2.h>
 #include <windows.h>
 #include <glad/glad.h>
@@ -404,6 +405,20 @@ TEST_F(WorkbenchGPU, NewNightAndBeamIntegerWidgetsApplyExactlyAndRejectFractions
 	TypeExact("26", 20); EXPECT_EQ(OptFlashlightInnerAngleDeg, 14); EXPECT_EQ(OptFlashlightOuterAngleDeg, 26);
 	EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
+TEST_F(WorkbenchGPU, GameplayWidgetsApplyToTheHunterAndRejectInvalidThresholds) {
+	Open(); workbench::RenderUI(); workbench::RenderUI();
+	Click("group", static_cast<int>(workbench::Group::Gameplay));
+	using workbench::Parameter;
+	TypeExact("2.75", static_cast<int>(Parameter::SprintSpeed));
+	EXPECT_FLOAT_EQ(g_PlayerSettings.sprintSpeedMultiplier, 2.75f);
+	TypeExact("50", static_cast<int>(Parameter::SprintExhaustion));
+	EXPECT_FLOAT_EQ(g_PlayerSettings.sprintExhaustionPercent, 10.f);
+	TypeExact("1900", static_cast<int>(Parameter::ProneRiseTime));
+	EXPECT_FLOAT_EQ(g_PlayerSettings.proneRiseTimeMs, 1900.f);
+	Click("undo");
+	EXPECT_FLOAT_EQ(g_PlayerSettings.proneRiseTimeMs, 1500.f);
+	EXPECT_EQ(glGetError(), GL_NO_ERROR);
+}
 TEST_F(WorkbenchGPU, RealColorWidgetEditsAndResetsTheExistingBeamTint) {
 	Open(); workbench::RenderUI(); workbench::RenderUI();
 	Click("group", static_cast<int>(workbench::Group::Flashlight));
@@ -604,9 +619,9 @@ TEST_F(WorkbenchPersistGPU, TheWriteOfferRequiresAReviewableChange) {
 	EXPECT_FALSE(Drawn("persist-save"));
 	EXPECT_FALSE(Drawn("persist-confirm"));
 
-	// Legacy tuning has no config key, so there is nothing a save could do and
+	// Gameplay has no config.cfg key, so there is nothing a save could do and
 	// even a review must not offer the button.
-	ASSERT_EQ(workbench::EditRuntime(workbench::Parameter::FogDensity, 0.9f), workbench::Error::None);
+	ASSERT_EQ(workbench::EditRuntime(workbench::Parameter::SprintDrain, 25.f), workbench::Error::None);
 	Redraw();
 	Click("persist-review");
 	EXPECT_FALSE(Drawn("persist-save"));
@@ -614,7 +629,7 @@ TEST_F(WorkbenchPersistGPU, TheWriteOfferRequiresAReviewableChange) {
 
 TEST_F(WorkbenchPersistGPU, AReviewArmsTheWriteAndOnlyTheConfirmationWrites) {
 	Open(); workbench::RenderUI(); workbench::RenderUI();
-	ASSERT_EQ(workbench::EditRuntime(workbench::Parameter::Env0Decay, 1.6f), workbench::Error::None);
+	ASSERT_EQ(workbench::EditRuntime(workbench::Parameter::SunGlare, 0.f), workbench::Error::None);
 	const std::string original = ReadText(config);
 	Redraw();
 	EXPECT_FALSE(Drawn("persist-save")) << "a review must be requested before the write is offered";
@@ -626,6 +641,7 @@ TEST_F(WorkbenchPersistGPU, AReviewArmsTheWriteAndOnlyTheConfirmationWrites) {
 	EXPECT_EQ(ReadText(config), original) << "arming must not touch the file";
 	Click("persist-confirm");
 	EXPECT_NE(ReadText(config), original);
+	EXPECT_NE(ReadText(config).find("sun_glare 0"), std::string::npos);
 	EXPECT_EQ(ReadText(config + ".before-workbench.bak"), original);
 }
 

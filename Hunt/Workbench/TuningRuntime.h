@@ -10,6 +10,8 @@ Values ReadRuntimeValues();
 Error SynchronizeRuntimeSession(); // Observe external writes without publishing.
 Error CaptureRuntimeBaseline();
 Error ResetRuntimeForHunt();
+void ClearShaderTuningConfig();
+bool LoadShaderTuningConfig(std::string_view key, std::string_view value, Error& error);
 Error EditRuntime(Parameter id, float value);
 Error EditRuntimeText(Parameter id, std::string_view text);
 Error EditRuntimeFlashlightColor(const std::array<float, 3>& color);

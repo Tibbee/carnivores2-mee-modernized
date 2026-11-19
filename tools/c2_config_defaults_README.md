@@ -43,8 +43,8 @@ not its unrelated resource-script parsers.
 - Obsolete `night_lighting` is not added. Existing obsolete keys are preserved.
 - `night_moon_glow_strength` is supported and is added at default 100 if missing,
   without changing an existing custom glow value.
-- F10 runtime tuning such as `SunGlare_Disc` is not a config reader key; this
-  tool does not turn debug variables into new config options.
+- The F10 shader settings have their own config keys, including
+  `sun_glare`, `sun_disc_opacity`, and the three `flashlight_tint_*` channels.
 
 This deployment convenience does not automatically migrate a config on ordinary
 game/menu startup. The engine first-run template and release package include

@@ -1,7 +1,10 @@
 #include <cstdio>
 #include <algorithm>
+#include <charconv>
+#include <optional>
 #include <utility>
 #include "Core/NightLighting.h"
+#include "Core/PlayerSettings.h"
 #include "Audio/AudioInspection.h"
 #include "TuningRuntime.h"
 #include "Core/GameState.h"
@@ -9,6 +12,7 @@
 namespace workbench {
 namespace {
 Session session;
+std::array<std::optional<float>, kParameterCount> configuredShaders;
 // Parameter enum order is covered against these production globals by native
 // adapter tests. Storage is process-lifetime scalar state, not level resources.
 const std::array<float*, kLegacyParameterCount> bindings{{
@@ -37,6 +41,8 @@ Error WriteRuntimeValues(const Values& values, bool requireCapability = true) {
 	for (std::size_t i = 0; i < integerBindings.size(); ++i) *integerBindings[i] = static_cast<int>(values[kLegacyParameterCount + i]);
 	for (std::size_t i = 0; i < 3; ++i) FlashlightTint()[i] = values[static_cast<std::size_t>(Parameter::FlashlightRed) + i];
 	for (std::size_t i = 0; i < waterBindings.size(); ++i) *waterBindings[i] = static_cast<int>(values[static_cast<std::size_t>(Parameter::WaterMipmap) + i]);
+	for (std::size_t i = kGameplayParameterBegin; i < values.size(); ++i)
+		g_PlayerSettings.*Descriptors()[i].playerSetting = values[i];
 	return Error::None;
 }
 Error CheckCurrent() {
@@ -73,21 +79,42 @@ Values ReadRuntimeValues() {
 	for (std::size_t i = 0; i < integerBindings.size(); ++i) values[kLegacyParameterCount + i] = static_cast<float>(*integerBindings[i]);
 	for (std::size_t i = 0; i < 3; ++i) values[static_cast<std::size_t>(Parameter::FlashlightRed) + i] = FlashlightTint()[i];
 	for (std::size_t i = 0; i < waterBindings.size(); ++i) values[static_cast<std::size_t>(Parameter::WaterMipmap) + i] = static_cast<float>(*waterBindings[i]);
+	for (std::size_t i = kGameplayParameterBegin; i < values.size(); ++i)
+		values[i] = g_PlayerSettings.*Descriptors()[i].playerSetting;
 	const auto audio = c2audio::ReadEnvironments();
 	for (std::size_t i = kAudioParameterBegin; i < kAudioParameterEnd; ++i)
 		values[i] = audio[AudioEnvironment(static_cast<Parameter>(i))][(i - kAudioParameterBegin) % 4];
 	return values;
 }
 Error CaptureRuntimeBaseline() { return session.Capture(ReadRuntimeValues()); }
+void ClearShaderTuningConfig() { configuredShaders = {}; }
+bool LoadShaderTuningConfig(std::string_view key, std::string_view value, Error& error)
+{
+	const auto id = FindConfigParameter(key);
+	const auto* descriptor = FindDescriptor(id);
+	if (!descriptor || !descriptor->configKey) return false;
+	float parsed = 0.0f;
+	error = ParseValue(id, value, parsed);
+	if (error == Error::None) configuredShaders[static_cast<std::size_t>(id)] = parsed;
+	return true;
+}
 Error ResetRuntimeForHunt() {
 	auto values = ReadRuntimeValues();
 	// Preserve freshly loaded/external configuration. Only undo this session's
 	// atmosphere preview when it still owns the effective runtime snapshot.
 	if (session.IsLoaded() && SameValues(values, session.Effective())) values = session.Loaded();
-	const auto defaults = CompiledDefaults();
 	for (std::size_t i = 0; i < kLegacyParameterCount; ++i) {
-		values[i] = defaults[i]; *bindings[i] = defaults[i];
+		values[i] = configuredShaders[i].value_or(Descriptors()[i].compiledDefault);
+		*bindings[i] = values[i];
 	}
+	for (std::size_t channel = 0; channel < FlashlightTint().size(); ++channel) {
+		const auto i = static_cast<std::size_t>(Parameter::FlashlightRed) + channel;
+		values[i] = configuredShaders[i].value_or(Descriptors()[i].compiledDefault);
+		FlashlightTint()[channel] = values[i];
+	}
+	g_PlayerSettings = g_LoadedPlayerSettings;
+	for (std::size_t i = kGameplayParameterBegin; i < values.size(); ++i)
+		values[i] = g_PlayerSettings.*Descriptors()[i].playerSetting;
 	// Hunt lifecycle owns these legacy resets even when invalid diagnostic
 	// state cannot form a strictly validated workbench baseline. Do not
 	// let diagnostic/tuning availability change ordinary restart behavior.
@@ -137,6 +164,7 @@ const char* GroupName(Group group) {
 		case Group::Night: return "Night";
 		case Group::Flashlight: return "Beam";
 		case Group::Water: return "Water";
+		case Group::Gameplay: return "Gameplay";
 		default: return "Audio";
 	}
 }
@@ -168,7 +196,7 @@ std::string FormatRuntimeDump() {
 	// nothing here may alter it: the legacy D-dump only ever covered Fog, Waves and
 	// Sun, which left night, beam and reverb values untranscribable.
 	dump += "\n=== WORKBENCH TUNABLES ===\n";
-	for (const Group group : {Group::Fog, Group::Waves, Group::Water, Group::Sun, Group::Night, Group::Flashlight, Group::Audio}) {
+	for (const Group group : {Group::Fog, Group::Waves, Group::Water, Group::Sun, Group::Night, Group::Flashlight, Group::Audio, Group::Gameplay}) {
 		std::snprintf(line, sizeof(line), "--- %s ---\n", GroupName(group));
 		dump += line;
 		for (const auto& d : Descriptors()) if (d.group == group) {
@@ -178,23 +206,27 @@ std::string FormatRuntimeDump() {
 		}
 	}
 	dump += "=== END WORKBENCH TUNABLES ===\n";
-	// Copy-pasteable config.cfg syntax. Only recognized keys are listed, because
-	// [dump]/[runtime] fields have no loader key and cannot be reproduced from a
-	// file at all; the engine reader needs the whole token to parse.
+	// Copy-pasteable config.cfg syntax for recognized config keys.
 	std::size_t keys = 0;
 	for (const auto& d : Descriptors()) if (d.persist == PersistPolicy::RecognizedConfigKey) ++keys;
 	if (keys) {
 		dump += "\n=== CONFIG.CFG KEYS FOR TUNABLES ===\n";
 		dump += "# Global runtime tuning values that have a recognized config.cfg key.\n";
-		dump += "# Fields tagged [dump] or [runtime] above have no key and no default\n";
-		dump += "# config entry; editing the file cannot reproduce them.\n";
-		for (const auto& d : Descriptors()) if (d.persist == PersistPolicy::RecognizedConfigKey) {
-			std::snprintf(line, sizeof(line), "%s %.*f\n", d.key, d.dumpDecimals,
+		for (const auto& d : Descriptors()) if (const char* key = ConfigKey(d)) {
+			std::snprintf(line, sizeof(line), "%s %.*f\n", key, d.dumpDecimals,
 				values[static_cast<std::size_t>(d.id)]);
 			dump += line;
 		}
 		dump += "=== END CONFIG.CFG KEYS ===\n";
 	}
+	dump += "\n=== PLAYERTABLE VALUES ===\nplayertable {\n";
+	for (std::size_t i = kGameplayParameterBegin; i < values.size(); ++i) {
+		char number[64];
+		const auto formatted = std::to_chars(number, number + sizeof(number), values[i]);
+		if (formatted.ec != std::errc{}) continue;
+		dump += std::string("  ") + Descriptors()[i].key + " = " + std::string(number, formatted.ptr) + '\n';
+	}
+	dump += "}\n=== END PLAYERTABLE VALUES ===\n";
 	return dump;
 }
 void EmitRuntimeDump(void (*sink)(char*)) {

@@ -24,6 +24,7 @@
 #include "Core/NightLighting.h"
 #include "Core/TerrainMip.h"
 #include "Core/WaterWaveFade.h"
+#include "Workbench/TuningRuntime.h"
 
 MovementMode g_MovementMode = MovementMode::Modern;
 
@@ -194,6 +195,25 @@ void CreateDefaultConfig()
     "# Requires GL_PERF_HOOKS build. Writes glperf-*.log files.\r\n"
     "glperf_logging 0\r\n"
     "\r\n"
+    "# Shader tuning. Edit here or save through the F10 workbench.\r\n"
+    "# sun_glare 0 disables the fullscreen daytime wash.\r\n"
+    "uw_fog_base_density 0.23\r\n"
+    "uw_fog_camera_depth 0.10\r\n"
+    "uw_fog_vertical_range 1488.6\r\n"
+    "uw_fog_vertical_strength 85\r\n"
+    "uw_fog_curve 1.94\r\n"
+    "uw_fog_cap 85\r\n"
+    "uw_fog_camera_cap 100\r\n"
+    "water_wave_primary 14.58\r\n"
+    "water_wave_cross 8.10\r\n"
+    "water_wave_detail 5\r\n"
+    "water_wave_speed 0.50\r\n"
+    "sun_glare 1\r\n"
+    "sun_disc_opacity 1\r\n"
+    "flashlight_tint_r 1\r\n"
+    "flashlight_tint_g 0.902\r\n"
+    "flashlight_tint_b 0.784\r\n"
+    "\r\n"
     "# Audio reverb tuning (OpenAL EFX only; restart the game to apply).\r\n"
     "# envN: 0=Generic, 1=Plate, 2=Forest, 3=Mountain, 4=Canyon,\r\n"
     "# 5=Cave, 6=Special-1, 7=intentional no-op, 8=Underwater.\r\n"
@@ -286,6 +306,7 @@ static void CopyConfigToken(char (&out)[64], std::string_view token)
 void LoadConfig()
 {
   g_MovementMode = MovementMode::Modern;
+  workbench::ClearShaderTuningConfig();
   const std::string configPath = configpath::ResolveReadPath();
 
   std::ifstream input(configPath, std::ios::binary);
@@ -315,6 +336,16 @@ void LoadConfig()
       char msg[96];
       sprintf_s(msg, sizeof(msg), "Config: '%s' missing value, ignoring.\n", key);
       PrintLog(msg);
+      continue;
+    }
+
+    workbench::Error tuningError = workbench::Error::None;
+    if (workbench::LoadShaderTuningConfig(field.key, field.value, tuningError)) {
+      if (tuningError != workbench::Error::None) {
+        char msg[192];
+        sprintf_s(msg, sizeof(msg), "Config: %s ignored. %s\n", key, workbench::ErrorMessage(tuningError));
+        PrintLog(msg);
+      }
       continue;
     }
 

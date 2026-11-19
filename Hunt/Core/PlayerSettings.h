@@ -129,4 +129,5 @@ struct PlayerHealthAccumulators
 };
 
 extern PlayerSettings g_PlayerSettings;
+extern PlayerSettings g_LoadedPlayerSettings;
 extern PlayerHealthAccumulators g_PlayerHealthAccumulators;

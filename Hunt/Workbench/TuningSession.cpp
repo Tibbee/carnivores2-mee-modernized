@@ -1,56 +1,67 @@
 #include "TuningSession.h"
 #include "Audio/AudioInspection.h"
 #include "Core/WaterWaveFade.h"
+#include "Core/PlayerProne.h"
+#include "Core/ConfigScan.h"
 #include <algorithm>
 #include <charconv>
 #include <cstring>
 #include <cmath>
+#include <limits>
 #include <system_error>
 
 namespace workbench {
 namespace {
-// Source: the former MainWndProc F10 bounds/steps and ReInitGame defaults.
-// These are runtime control keys, NOT recognized config.cfg entries.
+constexpr float maxPlayerSetting = (std::numeric_limits<float>::max)();
+
+constexpr Descriptor Gameplay(Parameter id, const char* label, const char* key, const char* unit,
+	const char* help, float minimum, float maximum, float sliderMaximum, float PlayerSettings::* setting)
+{
+	return {id, Group::Gameplay, label, key, "", unit, help, minimum, maximum, 0.01f,
+		PlayerSettings{}.*setting, LegacyAdjustment::Add, 0, 0, 3, ValueType::Float,
+		Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RuntimeOnly, nullptr, setting, sliderMaximum};
+}
+
 const std::array<Descriptor, kParameterCount> registry{{
 	{Parameter::FogDensity, Group::Fog, "Base density", "UWFog_BaseDensityMult", "BaseDensity", "multiplier",
 	 "Scales the underwater distance-density demand; pocket fog is unaffected.",
-	 .1f, 3.f, .01f, .23f, LegacyAdjustment::Multiply, 1.1f, .9f, 2},
+	 .1f, 3.f, .01f, .23f, LegacyAdjustment::Multiply, 1.1f, .9f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "uw_fog_base_density"},
 	{Parameter::FogCameraDepth, Group::Fog, "Camera-depth gain", "UWFog_CameraDepthMult", "CamDepthMult", "multiplier",
 	 "Adds camera-depth extinction to the underwater density demand.",
-	 0.f, 2.f, .01f, .10f, LegacyAdjustment::Add, .05f, -.05f, 2},
+	 0.f, 2.f, .01f, .10f, LegacyAdjustment::Add, .05f, -.05f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "uw_fog_camera_depth"},
 	{Parameter::FogVerticalRange, Group::Fog, "Vertical gradient range", "UWFog_VertRange", "VertRange", "world units",
 	 "Depth span over which the underwater vertical fog gradient builds.",
-	 50.f, 4000.f, 1.f, 1488.6f, LegacyAdjustment::Multiply, 1.1f, .9f, 1},
+	 50.f, 4000.f, 1.f, 1488.6f, LegacyAdjustment::Multiply, 1.1f, .9f, 1, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "uw_fog_vertical_range"},
 	{Parameter::FogVerticalStrength, Group::Fog, "Vertical gradient strength", "UWFog_VertStrength", "VertStrength", "fog units",
 	 "Adds underwater fog at the maximum vertical gradient depth.",
-	 0.f, 300.f, 1.f, 85.f, LegacyAdjustment::Add, 5.f, -5.f, 1},
+	 0.f, 300.f, 1.f, 85.f, LegacyAdjustment::Add, 5.f, -5.f, 1, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "uw_fog_vertical_strength"},
 	{Parameter::FogCurve, Group::Fog, "Gradient exponent", "UWFog_CurveExp", "CurveExp", "exponent",
 	 "Shapes the underwater gradient; larger values delay its initial rise.",
-	 .5f, 10.f, .01f, 1.94f, LegacyAdjustment::Multiply, 1.05f, .95f, 2},
+	 .5f, 10.f, .01f, 1.94f, LegacyAdjustment::Multiply, 1.05f, .95f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "uw_fog_curve"},
 	{Parameter::FogCap, Group::Fog, "Fog cap addition", "UWFog_CapBase", "CapBase", "fog units",
 	 "Adds to the underwater body's fog limit before the soft cap.",
-	 0.f, 500.f, 1.f, 85.f, LegacyAdjustment::Add, 5.f, -5.f, 1},
+	 0.f, 500.f, 1.f, 85.f, LegacyAdjustment::Add, 5.f, -5.f, 1, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "uw_fog_cap"},
 	{Parameter::FogCameraCap, Group::Fog, "Camera-depth cap boost", "UWFog_CapCameraBoost", "CapCamBoost", "fog units",
 	 "Raises the underwater soft cap as the camera descends.",
-	 0.f, 200.f, 1.f, 100.f, LegacyAdjustment::Add, 5.f, -5.f, 1},
+	 0.f, 200.f, 1.f, 100.f, LegacyAdjustment::Add, 5.f, -5.f, 1, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "uw_fog_camera_cap"},
 	{Parameter::WavePrimary, Group::Waves, "Primary swell", "WWave1Amp", "Wave1Amp", "world units",
 	 "Amplitude of the primary water-wave term; does not change its equation.",
-	 0.f, 120.f, .01f, 14.58f, LegacyAdjustment::Multiply, 1.1f, .9f, 2},
+	 0.f, 120.f, .01f, 14.58f, LegacyAdjustment::Multiply, 1.1f, .9f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "water_wave_primary"},
 	{Parameter::WaveCross, Group::Waves, "Cross-wave", "WWave2Amp", "Wave2Amp", "world units",
 	 "Amplitude of the secondary water-wave term.",
-	 0.f, 60.f, .01f, 8.10f, LegacyAdjustment::Multiply, 1.1f, .9f, 2},
+	 0.f, 60.f, .01f, 8.10f, LegacyAdjustment::Multiply, 1.1f, .9f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "water_wave_cross"},
 	{Parameter::WaveDetail, Group::Waves, "Fine wave detail", "WWave3Amp", "Wave3Amp", "world units",
 	 "Amplitude of the fine-detail water-wave term.",
-	 0.f, 30.f, .01f, 5.f, LegacyAdjustment::Multiply, 1.1f, .9f, 2},
+	 0.f, 30.f, .01f, 5.f, LegacyAdjustment::Multiply, 1.1f, .9f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "water_wave_detail"},
 	{Parameter::WaveSpeed, Group::Waves, "Wave speed", "WWaveSpeed", "WaveSpeed", "time multiplier",
 	 "Scales water-wave time without changing the wave math.",
-	 .1f, 4.f, .01f, .50f, LegacyAdjustment::Add, .05f, -.05f, 2},
+	 .1f, 4.f, .01f, .50f, LegacyAdjustment::Add, .05f, -.05f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "water_wave_speed"},
 	{Parameter::SunGlare, Group::Sun, "Sun glare", "SunGlare_Master", "GlareMaster", "multiplier",
 	 "Scales the fullscreen daytime sun glare; zero disables that wash.",
-	 0.f, 2.f, .01f, 1.f, LegacyAdjustment::Add, .1f, -.1f, 2},
+	 0.f, 2.f, .01f, 1.f, LegacyAdjustment::Add, .1f, -.1f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "sun_glare"},
 	{Parameter::CelestialDisc, Group::Sun, "Sun / moon disc", "SunGlare_Disc", "GlareDisc", "multiplier",
 	 "Scales the sky disc opacity, independently of moon RGB brightness and glow.",
-	 0.f, 2.f, .01f, 1.f, LegacyAdjustment::Add, .1f, -.1f, 2},
+	 0.f, 2.f, .01f, 1.f, LegacyAdjustment::Add, .1f, -.1f, 2, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "sun_disc_opacity"},
 	{Parameter::NightWorld, Group::Night, "World brightness", "night_world_brightness", "", "%",
 	 "Live at night. Night vision bypasses this world grading; does not alter daytime lighting.",
 	 5, 100, 1, 22, LegacyAdjustment::Add, 1, -1, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
@@ -79,14 +90,14 @@ const std::array<Descriptor, kParameterCount> registry{{
 	 "Live cone falloff edge. Must stay at least one degree above the inner half-angle.",
 	 1, 90, 1, 26, LegacyAdjustment::Add, 1, -1, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
 	{Parameter::FlashlightRed, Group::Flashlight, "Beam tint / red", "runtime.flashlight_tint_r", "", "linear RGB",
-	 "Session-only RGB tint for the existing beam. No recognized config key or automatic save.",
-	 0, 1, .01f, 1, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RuntimeOnly},
+	 "Red channel of the existing beam tint.",
+	 0, 1, .01f, 1, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "flashlight_tint_r"},
 	{Parameter::FlashlightGreen, Group::Flashlight, "Beam tint / green", "runtime.flashlight_tint_g", "", "linear RGB",
-	 "Session-only green beam channel; the loaded warm tint remains the reset baseline.",
-	 0, 1, .01f, .902f, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RuntimeOnly},
+	 "Green channel of the existing beam tint.",
+	 0, 1, .01f, .902f, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "flashlight_tint_g"},
 	{Parameter::FlashlightBlue, Group::Flashlight, "Beam tint / blue", "runtime.flashlight_tint_b", "", "linear RGB",
-	 "Session-only blue beam channel; no shader algorithm, equipment or AI-hearing change.",
-	 0, 1, .01f, .784f, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RuntimeOnly},
+	 "Blue channel of the existing beam tint.",
+	 0, 1, .01f, .784f, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "flashlight_tint_b"},
 	{Parameter::Env0Decay, Group::Audio, "Decay time", "env0_decay", "", "seconds",
 	 "Live preset-bank tuning; does not select the gameplay environment. Requires OpenAL EFX; save through the workbench review.",
 	 .1f, 20, .01f, c2audio::Defaults()[0][0], LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::Float, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
@@ -188,7 +199,31 @@ const std::array<Descriptor, kParameterCount> registry{{
 	 0, 1, 1, 1, LegacyAdjustment::Add, 1, -1, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
 	{Parameter::WaterWaveFadeRings, Group::Water, "Wave fade distance", "water_wave_fade_rings", "", "rings",
 	 "Distance over which water wave displacement fades to zero before the legacy cutoff. Zero restores the hard cutoff; both renderers share the result.",
-	 kWaterWaveFadeMin, kWaterWaveFadeMax, 1, kWaterWaveFadeDefault, LegacyAdjustment::Add, 1, -1, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey}
+	 kWaterWaveFadeMin, kWaterWaveFadeMax, 1, kWaterWaveFadeDefault, LegacyAdjustment::Add, 1, -1, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
+	Gameplay(Parameter::SprintSpeed, "Sprint speed multiplier", "sprintSpeedMultiplier", "× run speed",
+		"Scales forward sprint speed. A multiplier of 1 disables sprint.", 1, maxPlayerSetting, 4, &PlayerSettings::sprintSpeedMultiplier),
+	Gameplay(Parameter::SprintAcceleration, "Sprint acceleration", "sprintAcceleration", "speed / s",
+		"Forward acceleration after the hunter starts moving.", 0, maxPlayerSetting, 16, &PlayerSettings::sprintAcceleration),
+	Gameplay(Parameter::SprintDrain, "Stamina drain", "sprintStaminaDrain", "points / s",
+		"Stamina lost while sprinting. Zero disables stamina drain.", 0, maxPlayerSetting, 100, &PlayerSettings::sprintStaminaDrain),
+	Gameplay(Parameter::SprintRecovery, "Rest and walk recovery", "sprintStaminaRecovery", "points / s",
+		"Recovery while resting, walking or exhausted.", 0, maxPlayerSetting, 100, &PlayerSettings::sprintStaminaRecovery),
+	Gameplay(Parameter::SprintRunRecovery, "Running recovery", "sprintStaminaRunRecovery", "points / s",
+		"Recovery during regular running.", 0, maxPlayerSetting, 100, &PlayerSettings::sprintStaminaRunRecovery),
+	Gameplay(Parameter::SprintDelay, "Recovery delay", "sprintRecoveryDelayMs", "ms",
+		"Delay after sprinting before stamina begins to recover.", 0, maxPlayerSetting, 3000, &PlayerSettings::sprintRecoveryDelayMs),
+	Gameplay(Parameter::SprintExhaustion, "Exhaustion threshold", "sprintExhaustionPercent", "%",
+		"Stamina at or below this value forces walking. Must be below recovery.", 0, 100.f, 100, &PlayerSettings::sprintExhaustionPercent),
+	Gameplay(Parameter::SprintResume, "Recovery threshold", "sprintRecoveryPercent", "%",
+		"Stamina required to recover from exhaustion. Must be above exhaustion.", 0, 100.f, 100, &PlayerSettings::sprintRecoveryPercent),
+	Gameplay(Parameter::ProneSpeed, "Crawl speed", "proneSpeed", "units / ms",
+		"Movement speed while fully prone.", 0, PlayerSettings::maxMovementSpeed, 1, &PlayerSettings::proneSpeed),
+	Gameplay(Parameter::ProneEyeHeight, "Prone eye height", "proneEyeHeight", "world units",
+		"View height above the hunter's feet while prone.", 16, PlayerProne::crouchHeight, 110, &PlayerSettings::proneEyeHeight),
+	Gameplay(Parameter::ProneLowerTime, "Time to lie down", "proneLowerTimeMs", "ms",
+		"Time to lower into prone. Zero makes it immediate.", 0, maxPlayerSetting, 3000, &PlayerSettings::proneLowerTimeMs),
+	Gameplay(Parameter::ProneRiseTime, "Time to get up", "proneRiseTimeMs", "ms",
+		"Shared rise time from prone to crouching or standing.", 0, maxPlayerSetting, 5000, &PlayerSettings::proneRiseTimeMs),
 }};
 
 bool Finite(float value) {
@@ -220,6 +255,16 @@ Parameter FindParameter(std::string_view key) {
 	for (const auto& d : registry) if (key == d.key) return d.id;
 	return Parameter::Count;
 }
+const char* ConfigKey(const Descriptor& descriptor) {
+	if (descriptor.persist != PersistPolicy::RecognizedConfigKey) return nullptr;
+	return descriptor.configKey ? descriptor.configKey : descriptor.key;
+}
+Parameter FindConfigParameter(std::string_view key) {
+	for (const auto& d : registry)
+		if (const char* configKey = ConfigKey(d); configKey && configscan::KeyEquals(key, configKey))
+			return d.id;
+	return Parameter::Count;
+}
 Parameter LegacyParameter(int tab, int selected) {
 	if (tab < 0 || tab > 2 || selected < 0) return Parameter::Count;
 	const Group group = tab == 0 ? Group::Fog : tab == 1 ? Group::Waves : Group::Sun;
@@ -248,6 +293,7 @@ const char* ErrorMessage(Error error) {
 	case Error::OutOfRange: return "Value is outside this control's supported range.";
 	case Error::IntegerRequired: return "This setting requires a whole number; fractions are not rounded.";
 	case Error::InvalidCone: return "Inner angle must be at least one degree below outer angle.";
+	case Error::InvalidStaminaThresholds: return "Exhaustion must be below the recovery threshold.";
 	case Error::Comparing: return "Return to edited values before editing.";
 	case Error::RuntimeChanged: return "Runtime values changed outside this session. Capture a fresh baseline before editing.";
 	}
@@ -268,8 +314,11 @@ Error ValidateValues(const Values& values) {
 		const auto error = Validate(d.id, values[static_cast<std::size_t>(d.id)]);
 		if (error != Error::None) return error;
 	}
-	return values[static_cast<std::size_t>(Parameter::FlashlightInner)] + 1 >
-		values[static_cast<std::size_t>(Parameter::FlashlightOuter)] ? Error::InvalidCone : Error::None;
+	if (values[static_cast<std::size_t>(Parameter::FlashlightInner)] + 1 >
+		values[static_cast<std::size_t>(Parameter::FlashlightOuter)]) return Error::InvalidCone;
+	if (values[static_cast<std::size_t>(Parameter::SprintExhaustion)] >=
+		values[static_cast<std::size_t>(Parameter::SprintResume)]) return Error::InvalidStaminaThresholds;
+	return Error::None;
 }
 Error ParseValue(Parameter id, std::string_view text, float& value) {
 	if (!FindDescriptor(id)) return Error::UnknownParameter;

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <string_view>
 #include <vector>
+#include "Core/PlayerSettings.h"
 
 namespace workbench {
 
@@ -26,11 +27,13 @@ enum class Parameter : std::size_t {
 	Env6Decay, Env6DecayHF, Env6Diffusion, Env6Reverb,
 	Env8Decay, Env8DecayHF, Env8Diffusion, Env8Reverb,
 	WaterMipmap, WaterWaveFadeRings,
+	SprintSpeed, SprintAcceleration, SprintDrain, SprintRecovery, SprintRunRecovery,
+	SprintDelay, SprintExhaustion, SprintResume, ProneSpeed, ProneEyeHeight, ProneLowerTime, ProneRiseTime,
 	Count
 };
 // New groups are appended so existing numeric group IDs used by the probes
 // stay stable. The UI chooses its own tab order.
-enum class Group { Fog, Waves, Sun, Night, Flashlight, Audio, Collision, Water };
+enum class Group { Fog, Waves, Sun, Night, Flashlight, Audio, Collision, Water, Gameplay };
 enum class ValueType { Float, Integer, ColorChannel };
 enum class Scope { GlobalRuntime };
 enum class ApplyPolicy { Live };
@@ -38,11 +41,12 @@ enum class PersistPolicy { RuntimeDumpOnly, RecognizedConfigKey, RuntimeOnly };
 enum class LegacyAdjustment { Multiply, Add };
 enum class Error {
 	None, UnknownParameter, NotLoaded, Blank, InvalidNumber, NonFinite,
-	OutOfRange, Comparing, RuntimeChanged, IntegerRequired, InvalidCone, Unavailable
+	OutOfRange, Comparing, RuntimeChanged, IntegerRequired, InvalidCone, Unavailable, InvalidStaminaThresholds
 };
 
 constexpr std::size_t kParameterCount = static_cast<std::size_t>(Parameter::Count);
 constexpr std::size_t kLegacyParameterCount = 13;
+constexpr std::size_t kGameplayParameterBegin = static_cast<std::size_t>(Parameter::SprintSpeed);
 constexpr std::size_t kAudioParameterBegin = 25;
 constexpr std::size_t kAudioParameterCount = 32;
 constexpr std::size_t kAudioParameterEnd = kAudioParameterBegin + kAudioParameterCount;
@@ -75,8 +79,13 @@ struct Descriptor {
 	Scope scope = Scope::GlobalRuntime;
 	ApplyPolicy apply = ApplyPolicy::Live;
 	PersistPolicy persist = PersistPolicy::RuntimeDumpOnly;
+	const char* configKey = nullptr; // Overrides the existing identifier for the config reader and writer.
+	float PlayerSettings::* playerSetting = nullptr;
+	float sliderMaximum = 0.0f; // Practical slider range when exact entry accepts larger values.
 };
 
+const char* ConfigKey(const Descriptor& descriptor);
+Parameter FindConfigParameter(std::string_view key);
 const std::array<Descriptor, kParameterCount>& Descriptors();
 const Descriptor* FindDescriptor(Parameter id);
 Parameter FindParameter(std::string_view key);

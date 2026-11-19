@@ -8,8 +8,8 @@ consolidation pass, `5deb8b0` on 2026-10-16; MSVC-analysis fixes on top,
 Software keeps the original F10 text panel. The separate MEE 1.2 migration is
 not required.
 
-The current deployed preview at `E:/Games/CarnivoresLegacy` is the analysis-fix
-build of `main` and includes the workbench. The earlier October 9 combined build
+The playtest installation at `E:/Games/CarnivoresLegacy` includes the workbench.
+The October 9 combined build
 (`598924f` collision checkpoint, Audio `75db99a`, Collision inspection `e931f13`,
 lifecycle isolation `201ffd8`) preserved all 639 protected files, and its
 [delivery record](../../CarnivoresDoc/working/sessions/c2-workbench-audio-collision-2026-10-09.md)
@@ -23,7 +23,7 @@ owner request and its evidence is archived.
 - **F10:** open/close the compact floating inspector.
 - **UI mode:** mouse and keyboard belong to the tool, including outside its panel.
 - **F8:** switch to Test scene for normal movement/look; F8 or Escape returns to UI.
-- Choose Fog, Waves, Water, Sun, Night, Beam, Audio or Collision. Drag a slider, or type an
+- Choose Fog, Waves, Water, Sun, Night, Beam, Audio, Collision or Gameplay. Drag a slider, or type an
   exact number and press Enter. Rejected text never replaces the previous valid runtime value.
 - Reset restores the captured loaded value. Compare loaded previews the baseline
   without deleting edits; Return to edited restores them. One drag is one undo.
@@ -40,8 +40,9 @@ active interaction/focus first, otherwise closes the panel.
 
 Held keys/buttons must be released before they can become fresh gameplay actions
 following ownership changes. Focus loss returns an open Test session to UI;
-closing and renderer recreation retain applied edits. Hunt restart restores the
-original legacy tuning defaults and starts a new loaded baseline/history generation.
+closing and renderer recreation retain applied edits. Hunt restart restores
+the configured shader values and the gameplay values loaded from `_RES.TXT`,
+then starts a new baseline and history.
 Invalid diagnostic state cannot prevent these ordinary legacy hunt resets.
 Atmosphere previews return to their captured configured values when the snapshot
 is still owned; new external/config values are not overwritten during restart.
@@ -112,33 +113,26 @@ Closed/collapsed skips scans/projection. No physics, picking, pause or map write
 
 ## Saving to config.cfg
 
-The panel's **SAVE TO CONFIG.CFG** section writes the changed fields that have a
-recognized config key: the nine night/beam scalars, the 32 effective `envN_*`
-reverb fields and the two water keys `water_wave_fade_rings` and
-`water_mipmap` (software renderer only; OpenGL ignores it, but the value is
-saved for the software renderer). It is a two-step action — **Review changes** shows the resolved
-destination, the exact lines and their old/new values, then **Confirm write**
-performs the save — so closing the panel or moving a slider writes nothing. Only
-the changed keys' own value tokens are rewritten; comments, unknown keys,
+The **Save to config.cfg** section can persist Fog, Waves, Sun, Night, Beam
+including RGB tint, Audio, and Water settings. For example, setting **Sun
+glare** to zero saves `sun_glare 0` and disables the fullscreen daytime wash
+on later launches. **Review changes** shows the resolved path and the old
+and new values. Use **Save to config.cfg** and **Confirm write** to save.
+The writer only changes the edited keys' value tokens. Comments, unknown keys,
 duplicate earlier lines and every terminator survive byte for byte. A numbered
 `config.cfg.before-workbench.bak` snapshot is kept beside the file, and a
 refused save leaves the original untouched and no litter behind. The values
-apply on the **next launch**; the running scene is unchanged and there is no
-in-engine reload yet. The legacy 13 fields and the RGB tint have no loader key,
-so the review lists them as unpublishable rather than writing a setting the
-loader ignores.
+take effect from disk on the **next launch**. Shader sliders already apply
+live during editing.
 
-## What is not saved
+## Gameplay preview
 
-All 59 scalar/channel descriptors are global runtime tuning, not per-area
-definitions. Editing a value changes the running session; closing keeps applied
-values until the hunt's ordinary reset. The review save above is the only path
-that writes a file, and it writes only `config.cfg`; no profile, trophy or
-resource file is rewritten. ImGui layout is session-only. Legacy dump/tint
-identifiers are not config keys. D deliberately keeps the original 13-field log
-dump unchanged. No picking, pause/step, docking or creature/weapon/region
-editing. Spatial occlusion remain outside this implementation; collision
-inspection is strictly read-only.
+**Gameplay** exposes sprint speed and acceleration, stamina rates and
+thresholds, crawl speed, prone eye height, and the two prone transition times.
+Use **F8** to try a change. **D** dumps the current `playertable` values to
+the log. Copy the lines you want into the hunt's existing `playertable`
+block in `HUNTDAT/_RES.TXT`.
+Sprint and Prone previews take effect in hunts using `movement_mode modern`.
 
 ## Owner acceptance and performance
 

@@ -107,7 +107,8 @@ class ConfigDefaultsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for relative in ("Hunt/Game/ConfigFile.cpp", "Hunt/Core/Constants.h", "Hunt/Core/GameState.h",
-                             "Hunt/Audio/AudioInspection.h", "Menu/ConfigIO.cpp"):
+                             "Hunt/Audio/AudioInspection.h", "Hunt/Workbench/TuningSession.cpp",
+                             "Menu/ConfigIO.cpp"):
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / relative, target)

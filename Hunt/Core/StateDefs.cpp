@@ -13,6 +13,7 @@
 #include "Core/PlayerSprint.h"
 
 PlayerSettings g_PlayerSettings;
+PlayerSettings g_LoadedPlayerSettings;
 PlayerHealthAccumulators g_PlayerHealthAccumulators;
 PlayerSprint g_PlayerSprint;
 CameraBob g_CameraBob;

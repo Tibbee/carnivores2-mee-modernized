@@ -128,9 +128,9 @@ VS Code deployment appends missing defaults without replacing authored values.
 
 The temporary alpha/halo boost has been reverted: base opacity is again 200
 and the separate cooler halo strength is 0.10 (day/dawn remain 200/0.18).
-Cloud visibility, global fog, underwater depth and the shared `SunGlare_Disc`
-runtime F10 tuning still attenuate disc alpha (there is no `sun_glare_disc`
-config key). The desired RGB gain is 1 for all other draws sharing the model
+Cloud visibility, global fog, underwater depth and the shared **Sun / moon
+disc** F10 tuning attenuate disc alpha. The workbench saves that multiplier
+as `sun_disc_opacity`. The desired RGB gain is 1 for all other draws sharing the model
 shader, including world objects, held models, HUD and the daytime sun.
 A per-program value cache uploads only on first use or a gain transition:
 the first non-moon draw resets a moon gain, and subsequent neutral draws skip
