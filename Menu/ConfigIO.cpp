@@ -14,10 +14,12 @@
 #include <vector>
 
 #include "Core/ConfigMerge.h"
+#include "Core/ConfigParse.h"
 #include "Core/ConfigPath.h"
 #include "Core/ConfigScan.h"
 #include "Core/ConfigText.h"
 #include "Core/Flashlight.h"
+#include "Core/MovementMode.h"
 
 // ================================================================
 // config.cfg -- text-based settings file
@@ -27,6 +29,8 @@
 // This file is the single source of truth for settings that are
 // not part of the legacy binary trophy format.
 // ================================================================
+
+MovementMode g_MovementMode = MovementMode::Modern;
 
 // Write the current settings to config.cfg (EXE-directory based, shared
 // with the game engine).
@@ -55,6 +59,8 @@ void SaveConfig()
 	fresh.emplace_back("verbose_logging", g_Options.VerboseLogging ? "1" : "0");
 	fresh.emplace_back("nightvision_key", std::to_string(g_Options.NightVisionKey));
 	fresh.emplace_back("flashlight_key", std::to_string(g_Options.FlashlightKey));
+	fresh.emplace_back("walk_key", std::to_string(g_Options.WalkKey));
+	fresh.emplace_back("prone_key", std::to_string(g_Options.ProneKey));
 
 	// Persist the selected resolution as WxH so the render exe honours it
 	// even though the legacy per-profile index (trophy0N.sav) is fragile
@@ -89,6 +95,8 @@ void SaveConfig()
 		// CreateDefaultConfig template; written in binary mode below).
 		output = "# Carnivores 2 Modder's Engine configuration\r\n";
 		output += "# Edit by hand if needed — values are validated on load.\r\n";
+		output += "# Movement mode: modern or classic. Restart after editing.\r\n";
+		output += "movement_mode modern\r\n";
 		output += "\r\n";
 		for (const auto& kv : fresh)
 			output += kv.first + " " + kv.second + "\r\n";
@@ -207,6 +215,19 @@ static bool ParseConfigField(const configscan::Field& field)
 		return true;
 	}
 
+	if (configscan::KeyEquals(field.key, "walk_key")) {
+		ParseConfigInt(std::string(field.value).c_str(), 0, 255, g_Options.WalkKey);
+		return true;
+	}
+	if (configscan::KeyEquals(field.key, "prone_key")) {
+		ParseConfigInt(std::string(field.value).c_str(), 0, 255, g_Options.ProneKey);
+		return true;
+	}
+	if (configscan::KeyEquals(field.key, "movement_mode")) {
+		ParseMovementMode(field.value, g_MovementMode);
+		return true;
+	}
+
 	if (configscan::KeyEquals(field.key, "resolution")) {
 		int w = 0, h = 0;
 		char x = 0;
@@ -269,6 +290,7 @@ static bool ParseConfigField(const configscan::Field& field)
 // If the file does not exist, write defaults (first-run migration).
 void LoadConfig()
 {
+	g_MovementMode = MovementMode::Modern;
 	std::string configPath = configpath::ResolveReadPath();
 	std::ifstream fs(configPath);
 	if (!fs.is_open()) {

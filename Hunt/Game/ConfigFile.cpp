@@ -20,9 +20,12 @@
 #include "Core/ConfigScan.h"
 #include "Core/ConfigText.h"
 #include "Core/Flashlight.h"
+#include "Core/MovementMode.h"
 #include "Core/NightLighting.h"
 #include "Core/TerrainMip.h"
 #include "Core/WaterWaveFade.h"
+
+MovementMode g_MovementMode = MovementMode::Modern;
 
 // Read-only accessor for the same resolution the loader uses. The workbench
 // writes back to the file the engine reads instead of guessing a path.
@@ -86,6 +89,13 @@ void CreateDefaultConfig()
     "\r\n"
     "# Nightvision key VK code (default: 78 = 'N')\r\n"
     "nightvision_key 78\r\n"
+    "\r\n"
+    "# Walk toggle key VK code (default: 81 = 'Q', 0 = unbound).\r\n"
+    "walk_key 81\r\n"
+    "# Prone toggle key VK code (default: 90 = 'Z', 0 = unbound).\r\n"
+    "prone_key 90\r\n"
+    "# Movement mode: modern (hold Sprint, walk toggle, prone) or classic (run toggle).\r\n"
+    "movement_mode modern\r\n"
     "\r\n"
     "# OpenGL Moonlit night brightness and desaturation.\r\n"
     "# Brightness is 5..100 percent; desaturation is 0..100 percent.\r\n"
@@ -275,6 +285,7 @@ static void CopyConfigToken(char (&out)[64], std::string_view token)
 
 void LoadConfig()
 {
+  g_MovementMode = MovementMode::Modern;
   const std::string configPath = configpath::ResolveReadPath();
 
   std::ifstream input(configPath, std::ios::binary);
@@ -373,6 +384,16 @@ void LoadConfig()
           : "Config: invalid %s = %s, ignoring (brightness 5..100, desaturation 0..100, moon 0..1000).\n",
           key, keyval);
         PrintLog(msg);
+      }
+      else if (_stricmp(key, "walk_key") == 0) {
+        ParseConfigInt(keyval, 0, 255, WalkKey);
+      }
+      else if (_stricmp(key, "prone_key") == 0) {
+        ParseConfigInt(keyval, 0, 255, ProneKey);
+      }
+      else if (_stricmp(key, "movement_mode") == 0) {
+        if (!ParseMovementMode(field.value, g_MovementMode))
+          PrintLog("Config: movement_mode must be modern or classic, ignoring.\n");
       }
       else if (_stricmp(key, "flashlight_key") == 0) {
         // Toggle binding for the flashlight accessory. Clamped to the same

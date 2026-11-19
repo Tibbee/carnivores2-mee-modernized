@@ -11,6 +11,7 @@
 #include "Core/TerrainMip.h"
 #include "Core/WaterWaveFade.h"
 #include "Core/Flashlight.h"
+#include "Core/KeyBindings.h"
 #include "Core/NightLighting.h"
 #include "Core/PlayerSettings.h"
 #include "Core/UnattendedCapture.h"
@@ -238,6 +239,8 @@ void InitEngine()
   NightVisionMode = false;
   NightVisionOn   = false;
   NightVisionKey  = 0x4E; // Default: 'N' key
+  WalkKey = kWalkKeyDefault;
+  ProneKey = kProneKeyDefault;
   NightLightingOptions() = NightLightingSettings{};
 
   // Flashlight accessory: off until a hunt is launched with -flashlight.

@@ -512,6 +512,8 @@ public:
 	// field after it for existing profiles. Bindings that are not part of the
 	// movement block live out here, the way NightVisionKey does.
 	int32_t	FlashlightKey; // Key to toggle the flashlight (default: 'F' = 0x46)
+	int32_t	WalkKey;
+	int32_t	ProneKey;
 
 	void Default();
 };

@@ -124,6 +124,7 @@ namespace Layout {
 namespace OptionsLayout {
 
 	const int ROW_HEIGHT = 20;
+	const int ROW_HEIGHT_CONTROLS = 18; // Fits Walk and Sprint in the existing panel.
 	const int ROW_HEIGHT_VIDEO = 21; // Fits the extra C2ME video rows inside the legacy panel.
 
 	// Panel regions from the original options artwork.
@@ -171,12 +172,12 @@ namespace OptionsLayout {
 
 	inline Layout::Column MakeControlsLabels(int count)
 	{
-		return MakeColumn(CONTROLS_LABEL_RIGHT_X, CONTROLS_FIRST_Y, count, Layout::RIGHT);
+		return MakeColumn(CONTROLS_LABEL_RIGHT_X, CONTROLS_FIRST_Y, count, Layout::RIGHT, ROW_HEIGHT_CONTROLS);
 	}
 
 	inline Layout::Column MakeControlsValues(int count)
 	{
-		return MakeColumn(CONTROLS_VALUE_X, CONTROLS_FIRST_Y, count, Layout::LEFT);
+		return MakeColumn(CONTROLS_VALUE_X, CONTROLS_FIRST_Y, count, Layout::LEFT, ROW_HEIGHT_CONTROLS);
 	}
 
 	inline Layout::Column MakeVideoLabels(int count)
@@ -256,17 +257,7 @@ int GetTextH(HDC hdc, const std::string& s);
 bool RegistryRowContains(const POINT& p, unsigned row);
 HuntBudget CalculateDebit();
 
-// Rows of MenuOptions[OPT_KEYBINDINGS] that do NOT map onto KeyMap fields.
-//
-// Everything before FirstControlsRowIndex() is addressed by index into
-// Options::KeyMap, so the number of rows added ahead of NightVision must stay
-// exactly sizeof(KeyMap)/sizeof(int32_t). The trailing rows are stored
-// elsewhere in Options and are resolved by counting back from the end.
-//
-// They used to be addressed as size()-3, size()-2 and size()-1, which silently
-// pointed at the WRONG binding the moment a row was inserted: adding the
-// flashlight row shifted size()-3 off "Night vision" and onto another binding,
-// with no crash and no log line. Count back from the end instead.
+// Trailing controls are stored separately from the profile's KeyMap.
 enum class ControlsRow {
 	NightVision = 0,
 	Flashlight,
@@ -282,11 +273,12 @@ inline int ControlsRowIndex(ControlsRow row)
 		+ static_cast<int>(row);
 }
 
-// First row that reads its binding from somewhere other than Options::KeyMap.
-inline int FirstControlsRowIndex()
+inline int FirstEquipmentControlRow()
 {
 	return ControlsRowIndex(ControlsRow::NightVision);
 }
+
+int ControlKeyForRow(int row);
 
 // Drawing entry points (defined in MenuDraw.cpp).
 void InterfaceClear(WORD Color);

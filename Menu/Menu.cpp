@@ -323,38 +323,8 @@ void InitInterface()
 	MenuOptions[m].Rect = { OptionsLayout::PANEL_GAME.x, OptionsLayout::PANEL_GAME.y, OptionsLayout::PANEL_GAME.GetRight(), OptionsLayout::PANEL_GAME.GetBottom() };
 
 	m = OPT_KEYBINDINGS;
-	MenuOptions[m].x0 = OptionsLayout::PANEL_CONTROLS.x;
-	MenuOptions[m].y0 = OptionsLayout::PANEL_CONTROLS.y;
-	MenuOptions[m].Padding = 15;
-	MenuOptions[m].Count = 0;
-	MenuOptions[m].AddItem("Forward");
-	MenuOptions[m].AddItem("Backward");
-	MenuOptions[m].AddItem("Reload");
-	MenuOptions[m].AddItem("Resupply");
-	MenuOptions[m].AddItem("Hold Breath");
-	MenuOptions[m].AddItem("Firing Mode");
-	MenuOptions[m].AddItem("Fire");
-	MenuOptions[m].AddItem("Get weapon");
-	MenuOptions[m].AddItem("Step Left");
-	MenuOptions[m].AddItem("Step Right");
-	MenuOptions[m].AddItem("Rack");
-	MenuOptions[m].AddItem("Jump");
-	MenuOptions[m].AddItem("Run");
-	MenuOptions[m].AddItem("Crouch");
-	MenuOptions[m].AddItem("Lure Call");
-	MenuOptions[m].AddItem("Change Call");
-	MenuOptions[m].AddItem("Binoculars");
-	MenuOptions[m].AddItem("Night vision");
-	MenuOptions[m].AddItem("Flashlight");
-#ifdef _iceage
-	MenuOptions[m].AddItem("Call Resupply");
-#endif //_iceage
-	MenuOptions[m].AddItem("Reverse mouse");
-	MenuOptions[m].AddItem("Mouse sensitivity");
+	// Rows and layout are built when Options opens, after config.cfg is read.
 	MenuOptions[m].Rect = { OptionsLayout::PANEL_CONTROLS.x, OptionsLayout::PANEL_CONTROLS.y, OptionsLayout::PANEL_CONTROLS.GetRight(), OptionsLayout::PANEL_CONTROLS.GetBottom() };
-	// Rows below are addressed positionally into Options::KeyMap (see
-	// ControlsRowIndex), so the two lists must stay the same length.
-	assert(FirstControlsRowIndex() == static_cast<int>(sizeof(TKeyMap) / sizeof(int32_t)));
 
 	m = OPT_VIDEO;
 	MenuOptions[m].x0 = OptionsLayout::PANEL_VIDEO.x;
@@ -378,9 +348,6 @@ void InitInterface()
 	*/
 	g_GameLabels = OptionsLayout::MakeGameLabels(static_cast<int>(MenuOptions[OPT_GAME].Item.size()));
 	g_GameValues = OptionsLayout::MakeGameValues(static_cast<int>(MenuOptions[OPT_GAME].Item.size()));
-
-	g_ControlsLabels = OptionsLayout::MakeControlsLabels(static_cast<int>(MenuOptions[OPT_KEYBINDINGS].Item.size()));
-	g_ControlsValues = OptionsLayout::MakeControlsValues(static_cast<int>(MenuOptions[OPT_KEYBINDINGS].Item.size()));
 
 	g_VideoLabels = OptionsLayout::MakeVideoLabels(static_cast<int>(MenuOptions[OPT_VIDEO].Item.size()));
 	g_VideoValues = OptionsLayout::MakeVideoValues(static_cast<int>(MenuOptions[OPT_VIDEO].Item.size()));

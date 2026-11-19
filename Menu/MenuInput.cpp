@@ -13,9 +13,10 @@
 #include "SliderMath.h"
 #include "ShopSafety.h"
 #include "../Hunt/Core/KeyBindings.h"
+#include "../Hunt/Core/MovementMode.h"
 #include "../Hunt/Core/ScoreMod.h"
 
-#include <cassert>
+#include <cstddef>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -27,42 +28,73 @@ static int g_LastListClickIndex = -1;
 // TKeyMap is a packed block of int32_t fields persisted verbatim in trophy
 // profiles. Address fields through this table instead of casting the object
 // address; the table must stay in TKeyMap declaration order.
-using KeyMapMember = int32_t TKeyMap::*;
-static constexpr KeyMapMember kKeyMapMembers[] = {
-	&TKeyMap::fkForward,
-	&TKeyMap::fkBackward,
-	&TKeyMap::fkReload,
-	&TKeyMap::fkResupply,
-	&TKeyMap::fkHoldBreath,
-	&TKeyMap::fkFiringMode,
-	&TKeyMap::fkFire,
-	&TKeyMap::fkShow,
-	&TKeyMap::fkSLeft,
-	&TKeyMap::fkSRight,
-	&TKeyMap::fkStrafe,
-	&TKeyMap::fkJump,
-	&TKeyMap::fkRun,
-	&TKeyMap::fkCrouch,
-	&TKeyMap::fkCall,
-	&TKeyMap::fkCCall,
-	&TKeyMap::fkBinoc,
+static constexpr struct {
+	int32_t TKeyMap::* binding;
+	const char* label;
+} kProfileControls[] = {
+	{&TKeyMap::fkForward, "Forward"},
+	{&TKeyMap::fkBackward, "Backward"},
+	{&TKeyMap::fkReload, "Reload"},
+	{&TKeyMap::fkResupply, "Resupply"},
+	{&TKeyMap::fkHoldBreath, "Hold Breath"},
+	{&TKeyMap::fkFiringMode, "Firing Mode"},
+	{&TKeyMap::fkFire, "Fire"},
+	{&TKeyMap::fkShow, "Get weapon"},
+	{&TKeyMap::fkSLeft, "Step Left"},
+	{&TKeyMap::fkSRight, "Step Right"},
+	{&TKeyMap::fkStrafe, "Rack"},
+	{&TKeyMap::fkJump, "Jump"},
+	{&TKeyMap::fkRun, "Run (Toggle)"},
+	{&TKeyMap::fkCrouch, "Crouch"},
+	{&TKeyMap::fkCall, "Lure Call"},
+	{&TKeyMap::fkCCall, "Change Call"},
+	{&TKeyMap::fkBinoc, "Binoculars"},
 #ifdef _iceage
-	&TKeyMap::fkSupply,
+	{&TKeyMap::fkSupply, "Call Resupply"},
 #endif
 };
-static constexpr int kKeyMapFieldCount = sizeof(kKeyMapMembers) / sizeof(kKeyMapMembers[0]);
+static constexpr int kKeyMapFieldCount = sizeof(kProfileControls) / sizeof(kProfileControls[0]);
+static constexpr int kWalkControlsRow = offsetof(TKeyMap, fkRun) / sizeof(int32_t);
+static constexpr int kProneControlsRow = offsetof(TKeyMap, fkCrouch) / sizeof(int32_t) + 2;
 static_assert(sizeof(TKeyMap) == kKeyMapFieldCount * sizeof(int32_t),
 	"TKeyMap must remain a packed int32_t block for profile compatibility");
 
 static int32_t& KeyMapField(int index)
 {
-	return g_Options.KeyMap.*kKeyMapMembers[index];
+	return g_Options.KeyMap.*kProfileControls[index].binding;
+}
+
+static int32_t* ControlBinding(int row)
+{
+	int profileRow = row;
+	if (g_MovementMode == MovementMode::Modern) {
+		if (row == kWalkControlsRow) return &g_Options.WalkKey;
+		if (row == kProneControlsRow) return &g_Options.ProneKey;
+		profileRow -= (row > kWalkControlsRow) + (row > kProneControlsRow);
+	}
+	if (profileRow >= 0 && profileRow < kKeyMapFieldCount) return &KeyMapField(profileRow);
+	if (row == ControlsRowIndex(ControlsRow::NightVision)) return &g_Options.NightVisionKey;
+	if (row == ControlsRowIndex(ControlsRow::Flashlight)) return &g_Options.FlashlightKey;
+	return nullptr;
+}
+
+int ControlKeyForRow(int row)
+{
+	const auto* binding = ControlBinding(row);
+	if (binding == &g_Options.WalkKey || binding == &g_Options.ProneKey) {
+		const int walk = EffectiveMovementKey(g_Options.WalkKey, g_Options.KeyMap,
+		                                      g_Options.NightVisionKey, g_Options.FlashlightKey);
+		return binding == &g_Options.WalkKey ? walk : EffectiveMovementKey(
+			g_Options.ProneKey, g_Options.KeyMap, g_Options.NightVisionKey,
+			g_Options.FlashlightKey, walk);
+	}
+	return binding ? *binding : 0;
 }
 
 static void ClearConflictingBinding(int key)
 {
 	for (int i = 0; i < kKeyMapFieldCount; i++)
-		if (KeyMapField(i) == key)
+		if (KeyBindingsOverlap(KeyMapField(i), key))
 			KeyMapField(i) = 0;
 }
 
@@ -86,56 +118,33 @@ void WaitForMouseRelease()
 void AcceptNewKey()
 {
 	uint8_t keystate[256];
+	auto* binding = ControlBinding(g_WaitKey);
+	if (!binding || !GetKeyboardState(keystate)) return;
 
-	if (GetKeyboardState(keystate)) {
-
-		if (keystate[VK_ESCAPE] & 128)
-		{
-			// Clearing a binding: KeyMap rows zero their own field, the two
-			// equipment toggle rows clear their dedicated Options members.
-			if (g_WaitKey == ControlsRowIndex(ControlsRow::NightVision)) {
-				g_Options.NightVisionKey = 0;
-			} else if (g_WaitKey == ControlsRowIndex(ControlsRow::Flashlight)) {
-				g_Options.FlashlightKey = 0;
-			} else {
-				assert(g_WaitKey >= 0 && g_WaitKey < kKeyMapFieldCount);
-				KeyMapField(g_WaitKey) = 0;
-			}
-			g_WaitKey = -2;
-			return;
+	if (IsKeyHeld(keystate, VK_ESCAPE)) {
+		*binding = 0;
+		g_WaitKey = -2;
+		return;
+	}
+	for (int k = 1; k <= 255; k++) {
+		if (!IsKeyHeld(keystate, k)) continue;
+		const int key = CaptureModifierSide(keystate, k);
+		if (g_WaitKey < FirstEquipmentControlRow())
+			ClearConflictingBinding(key);
+		if (binding == &g_Options.WalkKey || binding == &g_Options.ProneKey) {
+			if (KeyBindingsOverlap(g_Options.NightVisionKey, key)) g_Options.NightVisionKey = 0;
+			if (KeyBindingsOverlap(g_Options.FlashlightKey, key)) g_Options.FlashlightKey = 0;
 		}
-		else
-		{
-			for (int k = 0; k < 255; k++)
-			{
-				if (keystate[k] & 128)
-				{
-					// Equipment toggles live outside Options::KeyMap, so they are
-					// independent of the movement bindings and only need to avoid
-					// colliding with their own slot.
-					if (g_WaitKey == ControlsRowIndex(ControlsRow::NightVision)) {
-						if (g_Options.NightVisionKey == k) return;
-						g_Options.NightVisionKey = k;
-					} else if (g_WaitKey == ControlsRowIndex(ControlsRow::Flashlight)) {
-						if (g_Options.FlashlightKey == k) return;
-						g_Options.FlashlightKey = k;
-					} else {
-						// Unassign any existing binding that uses the same key
-						assert(g_WaitKey >= 0 && g_WaitKey < kKeyMapFieldCount);
-						ClearConflictingBinding(k);
-						KeyMapField(g_WaitKey) = k;
-					}
-
-#ifdef _DEBUG
-					std::cout << "AcceptNewKey() : " << (static_cast<int>(k)) << " MapVK: " << (MapVKKey(k)) << std::endl;
-#endif //_DEBUG
-
-					WaitForMouseRelease();
-					g_WaitKey = -1;
-					return;
-				}
-			}
+		if (g_MovementMode == MovementMode::Modern) {
+			if (binding != &g_Options.WalkKey && KeyBindingsOverlap(g_Options.WalkKey, key))
+				g_Options.WalkKey = 0;
+			if (binding != &g_Options.ProneKey && KeyBindingsOverlap(g_Options.ProneKey, key))
+				g_Options.ProneKey = 0;
 		}
+		*binding = key;
+		WaitForMouseRelease();
+		g_WaitKey = -1;
+		return;
 	}
 }
 
@@ -236,6 +245,28 @@ static void ResetRegistryScreen()
 static void ResetOptionsScreen()
 {
 	g_WaitKey = -1;
+
+	// Build the Controls rows after config and profile loading. Both movement
+	// modes point their Run/Sprint row at the same persisted profile field.
+	auto& controls = MenuOptions[OPT_KEYBINDINGS];
+	const bool modernMovement = g_MovementMode == MovementMode::Modern;
+	controls.Item.clear();
+	for (const auto& control : kProfileControls) {
+		if (modernMovement && control.binding == &TKeyMap::fkRun) {
+			controls.AddItem("Walk (Toggle)");
+			controls.AddItem("Sprint (Hold)");
+		} else {
+			controls.AddItem(control.label);
+		}
+		if (modernMovement && control.binding == &TKeyMap::fkCrouch)
+			controls.AddItem("Prone (Toggle)");
+	}
+	controls.AddItem("Night vision");
+	controls.AddItem("Flashlight");
+	controls.AddItem("Reverse mouse");
+	controls.AddItem("Mouse sensitivity");
+	g_ControlsLabels = OptionsLayout::MakeControlsLabels(static_cast<int>(controls.Count));
+	g_ControlsValues = OptionsLayout::MakeControlsValues(static_cast<int>(controls.Count));
 
 	for (auto m = 0U; m < OPT_MAX; m++) {
 		MenuOptions[m].Hilite = -1;
@@ -610,17 +641,7 @@ static void ApplyControlsOptionClick(MenuSet& mo)
 
 	mo.Selected = mo.Hilite;
 
-	if (mo.Hilite >= 0 && mo.Hilite < FirstControlsRowIndex())
-	{
-		WaitForMouseRelease();
-		g_WaitKey = mo.Hilite;
-	}
-	else if (mo.Hilite == ControlsRowIndex(ControlsRow::NightVision)) // Night vision toggle key
-	{
-		WaitForMouseRelease();
-		g_WaitKey = mo.Hilite;
-	}
-	else if (mo.Hilite == ControlsRowIndex(ControlsRow::Flashlight)) // Flashlight toggle key
+	if (ControlBinding(mo.Hilite))
 	{
 		WaitForMouseRelease();
 		g_WaitKey = mo.Hilite;

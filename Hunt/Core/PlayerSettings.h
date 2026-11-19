@@ -11,11 +11,23 @@ struct PlayerSettings
 
     float walkSpeed = 0.30f;
     float runSpeed = 0.70f;
+    float sprintSpeedMultiplier = 1.65f;
     float swimSpeed = 0.25f;
     float acceleration = 1.0f;
+    float sprintAcceleration = 4.0f;
+    float sprintStaminaDrain = 30.0f;
+    float sprintStaminaRecovery = 20.0f;
+    float sprintStaminaRunRecovery = 10.0f;
+    float sprintRecoveryDelayMs = 600.0f;
+    float sprintExhaustionPercent = 10.0f;
+    float sprintRecoveryPercent = 35.0f;
     float startAndReverseAcceleration = 4.0f;
     float deceleration = 2.0f;
     float crouchSpeed = -1.0f; // Inherit walk speed when omitted.
+    float proneSpeed = 0.12f;
+    float proneEyeHeight = 50.0f;
+    float proneLowerTimeMs = 350.0f;
+    float proneRiseTimeMs = 1500.0f;
     float backwardSpeedMultiplier = 1.0f;
     float jumpStrength = 600.0f;
     float landGravity = 3000.0f;
@@ -35,8 +47,22 @@ struct PlayerSettings
         return canRun ? runSpeed : walkSpeed;
     }
 
+    float SprintSpeedLimit() const
+    {
+        return static_cast<float>(std::min(
+            static_cast<double>(runSpeed) * sprintSpeedMultiplier,
+            static_cast<double>(maxMovementSpeed)));
+    }
+
+    float ProneMovementScale(float forwardSpeed, float strafeSpeed) const
+    {
+        const float speed = std::hypot(forwardSpeed, strafeSpeed);
+        return speed > proneSpeed ? proneSpeed / speed : 1.0f;
+    }
+
     float UpdateAxisSpeed(float speed, bool forward, bool backward,
-                          float seconds, float limit, float reverseMultiplier = 1.0f) const
+                          float seconds, float limit, float reverseMultiplier = 1.0f,
+                          bool sprinting = false) const
     {
         if (!forward && !backward) {
             const float braking = seconds * deceleration;
@@ -45,8 +71,10 @@ struct PlayerSettings
         }
 
         // Preserve input order when both directions on an axis are held.
-        if (forward)
-            speed += seconds * (speed > 0.0f ? acceleration : startAndReverseAcceleration);
+        if (forward) {
+            const float forwardAcceleration = sprinting ? sprintAcceleration : acceleration;
+            speed += seconds * (speed > 0.0f ? forwardAcceleration : startAndReverseAcceleration);
+        }
         if (backward)
             speed -= seconds * (speed < 0.0f ? acceleration : startAndReverseAcceleration);
 

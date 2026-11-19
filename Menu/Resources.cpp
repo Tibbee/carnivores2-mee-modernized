@@ -7,6 +7,7 @@
 */
 
 #include "Hunt.h"
+#include "Core/KeyBindings.h"
 #include "Loaders/TgaFormat.h"
 #include "../Hunt/Audio/WaveReader.h"
 
@@ -186,6 +187,7 @@ void Options::Default()
 	this->KeyMap.fkShow = VK_RBUTTON;
 	this->KeyMap.fkJump = VK_SPACE;
 	this->KeyMap.fkCall = VK_MENU;
+	this->KeyMap.fkCCall = 0;
 	this->KeyMap.fkBinoc = 'B';
 	this->KeyMap.fkCrouch = 'C';
 	this->KeyMap.fkRun = VK_LSHIFT;
@@ -210,4 +212,6 @@ void Options::Default()
 	this->VerboseLogging = false;
 	this->NightVisionKey = 0x4E; // Default: 'N' key
 	this->FlashlightKey = kFlashlightKeyDefault; // Default: 'F' key
+	this->WalkKey = kWalkKeyDefault;
+	this->ProneKey = kProneKeyDefault;
 }

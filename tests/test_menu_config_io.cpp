@@ -15,6 +15,8 @@
 
 #include "Hunt.h"
 #include "Core/Flashlight.h"
+#include "Core/KeyBindings.h"
+#include "Core/MovementMode.h"
 
 namespace {
 
@@ -106,6 +108,10 @@ TEST(MenuConfigIO, LoadConfigParsesOwnedKeysAndLastDuplicateWins)
         "verbose_logging 1\r\n"
         "nightvision_key 78\r\n"
         "flashlight_key 999\r\n"
+        "walk_key 88\r\n"
+        "walk_key 70bad\r\n"
+        "prone_key 86\r\n"
+        "prone_key 256\r\n"
         "display_mode 2\r\n"
         "fov 60\r\n"
         "hunt_area area1\r\n"
@@ -122,6 +128,8 @@ TEST(MenuConfigIO, LoadConfigParsesOwnedKeysAndLastDuplicateWins)
     EXPECT_EQ(g_Options.OptFpsLimit, kFpsLimitDefault);
     EXPECT_TRUE(g_Options.VerboseLogging);
     EXPECT_EQ(g_Options.NightVisionKey, 78);
+    EXPECT_EQ(g_Options.WalkKey, 'X');
+    EXPECT_EQ(g_Options.ProneKey, 'V');
     EXPECT_EQ(g_Options.FlashlightKey, kFlashlightKeyMax);
     EXPECT_EQ(g_Options.DisplayMode, 2);
     EXPECT_TRUE(g_SavedHunt.has);
@@ -178,6 +186,8 @@ TEST(MenuConfigIO, SaveConfigPreservesUnownedTextAndRewritesOwnedKeys)
               std::string::npos);
     EXPECT_NE(saved.find("nightvision_key 78\r\n"), std::string::npos);
     EXPECT_NE(saved.find("flashlight_key 70\r\n"), std::string::npos);
+    EXPECT_NE(saved.find("walk_key 81\r\n"), std::string::npos);
+    EXPECT_NE(saved.find("prone_key 90\r\n"), std::string::npos);
 
     // Conditional keys stay absent when their inputs are absent.
     EXPECT_EQ(saved.find("resolution "), std::string::npos);
@@ -185,6 +195,63 @@ TEST(MenuConfigIO, SaveConfigPreservesUnownedTextAndRewritesOwnedKeys)
 
     SaveConfig();
     EXPECT_EQ(file.Read(), saved);
+}
+
+TEST(MenuConfigIO, MovementModeIsReadFromConfigAndPreservedByMenuSaves)
+{
+    ConfigFileGuard file;
+    ResetConfigState();
+    const std::string selection =
+        "movement_mode modern\r\n"
+        "Movement_Mode CLASSIC # use the original controls\r\n"
+        "movement_mode classic_extra\r\n";
+    file.Write(selection);
+    g_Options.KeyMap.fkRun = 'R';
+
+    LoadConfig();
+    EXPECT_EQ(g_MovementMode, MovementMode::Classic);
+    EXPECT_EQ(g_Options.KeyMap.fkRun, 'R');
+
+    SaveConfig();
+    EXPECT_EQ(file.Read().find(selection), 0u);
+    LoadConfig();
+    EXPECT_EQ(g_MovementMode, MovementMode::Classic);
+
+    file.Write("movement_mode classic\r\nmovement_mode modern\r\n");
+    LoadConfig();
+    EXPECT_EQ(g_MovementMode, MovementMode::Modern);
+
+    file.Write("movement_mode classic\r\n");
+    LoadConfig();
+    ASSERT_EQ(g_MovementMode, MovementMode::Classic);
+    file.Write("walk_key 81\r\n");
+    LoadConfig();
+    EXPECT_EQ(g_MovementMode, MovementMode::Modern);
+}
+
+TEST(MenuConfigIO, DefaultWalkYieldsToExistingProfileBinding)
+{
+    ResetConfigState();
+    auto keys = g_Options.KeyMap;
+    EXPECT_EQ(keys.fkRun, VK_LSHIFT);
+    EXPECT_EQ(g_Options.WalkKey, 'Q');
+    EXPECT_EQ(EffectiveMovementKey(g_Options.WalkKey, keys, 'N', 'F'), 'Q');
+    keys.fkRun = 'Q';
+    EXPECT_EQ(EffectiveMovementKey(g_Options.WalkKey, keys, 'N', 'F'), 0);
+    EXPECT_EQ(keys.fkRun, 'Q');
+    EXPECT_EQ(EffectiveMovementKey('X', keys, 'N', 'F'), 'X');
+}
+
+TEST(MenuConfigIO, DefaultProneYieldsToExistingBindings)
+{
+    ResetConfigState();
+    auto keys = g_Options.KeyMap;
+    EXPECT_EQ(g_Options.ProneKey, 'Z');
+    EXPECT_EQ(EffectiveMovementKey('Z', keys, 'N', 'F', 'Q'), 'Z');
+    EXPECT_EQ(EffectiveMovementKey('Z', keys, 'N', 'F', 'Z'), 0);
+    keys.fkCrouch = 'Z';
+    EXPECT_EQ(EffectiveMovementKey('Z', keys, 'N', 'F', 'Q'), 0);
+    EXPECT_EQ(keys.fkCrouch, 'Z');
 }
 
 TEST(MenuConfigIO, SaveConfigAppendsConditionalKeysWhenValid)
@@ -235,6 +302,7 @@ TEST(MenuConfigIO, FirstRunWritesCanonicalTemplateWithoutConditionalKeys)
     EXPECT_NE(saved.find("verbose_logging "), std::string::npos);
     EXPECT_NE(saved.find("nightvision_key "), std::string::npos);
     EXPECT_NE(saved.find("flashlight_key "), std::string::npos);
+    EXPECT_NE(saved.find("movement_mode modern\r\n"), std::string::npos);
     EXPECT_NE(saved.find("display_mode "), std::string::npos);
     EXPECT_EQ(saved.find("resolution "), std::string::npos);
     EXPECT_EQ(saved.find("hunt_"), std::string::npos);

@@ -9,6 +9,7 @@
 #include "Hunt.h"
 #include "WndProc.h"
 #include "Core/KeyBindings.h"
+#include "Core/PlayerProne.h"
 #include "Core/UnattendedCapture.h"
 #include "Workbench/TuningRuntime.h"
 
@@ -113,6 +114,14 @@ LONG APIENTRY MainWndProc( HWND hWnd, UINT message, UINT wParam, LONG lParam)
 
   // Toggles fire once per press, not on Windows key-repeat. SYSKEYDOWN
   // also carries Alt bindings; the normal window handling below is retained.
+  const bool modernMovement = UsesSprintMovement();
+  const int mouseKey = MouseButtonDownKey(message, wParam);
+  if (_GameState && mouseKey && modernMovement) {
+    const int walkKey = EffectiveMovementKey(WalkKey, KeyMap, NightVisionKey, FlashlightKey);
+    if (mouseKey == EffectiveMovementKey(ProneKey, KeyMap, NightVisionKey, FlashlightKey, walkKey) ||
+        (g_PlayerProne.Active() && mouseKey == KeyMap.fkJump))
+      ToggleProne();
+  }
   if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) &&
       IsInitialKeyDown(static_cast<unsigned int>(lParam)))
   {
@@ -121,7 +130,17 @@ LONG APIENTRY MainWndProc( HWND hWnd, UINT message, UINT wParam, LONG lParam)
     };
     if (pressed(KeyMap.fkBinoc) && g_GameMode != GameMode::SurvivalMode) ToggleBinocular();
     if (pressed(KeyMap.fkCCall) && g_GameMode != GameMode::SurvivalMode) ChangeCall();
-    if (pressed(KeyMap.fkRun) && g_GameMode != GameMode::SurvivalMode) ToggleRunMode();
+    if (modernMovement) {
+      const int walkKey = EffectiveMovementKey(WalkKey, KeyMap, NightVisionKey, FlashlightKey);
+      if (MyHealth && !IsPaused() && pressed(walkKey))
+        ToggleWalkMode();
+      if (_GameState && (pressed(EffectiveMovementKey(
+              ProneKey, KeyMap, NightVisionKey, FlashlightKey, walkKey)) ||
+              (g_PlayerProne.Active() && pressed(KeyMap.fkJump))))
+        ToggleProne();
+    } else if (!InSurvivalSession() && pressed(KeyMap.fkRun)) {
+      ToggleRunMode();
+    }
     if (pressed(KeyMap.fkCrouch) && g_GameMode != GameMode::SurvivalMode) ToggleCrouchMode();
     if (pressed(NightVisionKey) && NightVisionMode) {
       // Night vision is a pure orthogonal flag (all renderers read

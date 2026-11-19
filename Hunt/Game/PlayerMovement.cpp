@@ -3,7 +3,11 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/KeyBindings.h"
+#include "Core/MovementMode.h"
+#include "Core/PlayerProne.h"
 #include "Core/PlayerSettings.h"
+#include "Core/PlayerSprint.h"
 #include "Core/UnattendedCapture.h"
 #ifdef _gl
 #include "Workbench/WorkbenchUI.h"
@@ -408,6 +412,12 @@ void ProcessSlide()
     }
 }
 
+bool UsesSprintMovement()
+{
+  return g_MovementMode == MovementMode::Modern &&
+      !InSurvivalSession() && !InTrophyRoom() && !ObservMode;
+}
+
 void ProcessPlayerMovement()
 {
 
@@ -439,16 +449,48 @@ void ProcessPlayerMovement()
   }
 
   const bool swimming = g_GameMode == GameMode::Swimming;
-  const bool canRun = !swimming && RunMode && HeadY == 220.0f
+  const bool forward = (KeyFlags & kfForward) != 0;
+  const bool backward = (KeyFlags & kfBackward) != 0;
+  const bool stepRight = (KeyFlags & kfSRight) != 0;
+  const bool stepLeft = (KeyFlags & kfSLeft) != 0;
+  const bool prone = g_PlayerProne.Active();
+  const bool proneTransition = prone && !g_PlayerProne.CanCrawl();
+  const bool modernMovement = UsesSprintMovement();
+  const bool canRun = !prone && !swimming && RunMode && HeadY == 220.0f
+                      && (!modernMovement || !IsCrouching())
                       && (Weapon.state == 0 || WeapInfo[CurrentWeapon].canRun);
   const auto& player = g_PlayerSettings;
-  const float speedLimit = player.SpeedLimit(swimming, canRun, CrouchMode != 0);
-  const float backwardMultiplier = swimming ? 1.0f : player.backwardSpeedMultiplier;
-  VSpeed = player.UpdateAxisSpeed(VSpeed, (KeyFlags & kfForward) != 0,
-                                  (KeyFlags & kfBackward) != 0, DeltaT, speedLimit,
-                                  backwardMultiplier);
-  SSpeed = player.UpdateAxisSpeed(SSpeed, (KeyFlags & kfSRight) != 0,
-                                  (KeyFlags & kfSLeft) != 0, DeltaT, speedLimit);
+  const float sprintSpeedLimit = player.SprintSpeedLimit();
+  bool sprinting = false;
+  if (MyHealth && modernMovement) {
+    const bool sprintHeld = IsKeyHeld(KeyboardState, KeyMap.fkRun);
+    const bool canSprint = !prone && IsNormal() && forward && !backward
+        && !IsCrouching() && g_PlayerSprint.CanSprintAtHeight(HeadY, PlayerProne::standingHeight)
+        && Weapon.state == 0
+        && !ONWATER && !IsUnderwater() && !FLY
+        && sprintSpeedLimit > (std::max)(player.runSpeed, player.walkSpeed);
+    const bool wasExhausted = g_PlayerSprint.Exhausted();
+    const bool running = canRun && (forward != backward || stepRight != stepLeft);
+    sprinting = g_PlayerSprint.Advance(player, TimeDt, sprintHeld, canSprint, running);
+    if (!wasExhausted && g_PlayerSprint.Exhausted())
+      AddVoicev(fxBreathOut.length, fxBreathOut.lpData.data(), 256);
+  }
+  const bool regularRun = canRun && !g_PlayerSprint.Exhausted();
+  float speedLimit = player.SpeedLimit(swimming, regularRun, IsCrouching());
+  if (prone)
+    speedLimit = proneTransition ? 0.0f : player.proneSpeed;
+  else if (!swimming && g_PlayerSprint.Exhausted())
+    speedLimit = (std::min)(speedLimit, player.walkSpeed);
+  const float forwardLimit = sprinting ? sprintSpeedLimit : speedLimit;
+  const float backwardMultiplier = (swimming || prone) ? 1.0f : player.backwardSpeedMultiplier;
+  VSpeed = player.UpdateAxisSpeed(VSpeed, forward, backward, DeltaT,
+                                 forwardLimit, backwardMultiplier, sprinting);
+  SSpeed = player.UpdateAxisSpeed(SSpeed, stepRight, stepLeft, DeltaT, speedLimit);
+  if (prone) {
+    const float scale = player.ProneMovementScale(VSpeed, SSpeed);
+    VSpeed *= scale;
+    SSpeed *= scale;
+  }
 
   if (KeyboardState[KeyMap.fkFire] & 128) {
 	  ProcessShoot();
@@ -534,7 +576,7 @@ void ProcessPlayerMovement()
 
   if (KeyFlags & kfCall) MakeCall();
 
-  if (DEBUG)
+  if (DEBUG && !prone)
     if (KeyboardState [VK_CONTROL] & 128)
       if (KeyFlags & kfBackward) VSpeed =-8;
       else VSpeed = 8;
@@ -542,7 +584,9 @@ void ProcessPlayerMovement()
   if (KeyFlags & kfJump)
     if (YSpeed == 0 && g_GameMode != GameMode::Swimming && player.jumpStrength > 0.0f)
     {
-      YSpeed = player.JumpVelocity(VSpeed);
+      const float jumpSpeed = sprinting ? (std::min)(VSpeed, player.runSpeed) : VSpeed;
+      YSpeed = player.JumpVelocity(jumpSpeed);
+      g_PlayerSprint.LeaveGround();
       AddVoicev(fxJump.length, fxJump.lpData.data(), 256);
     }
 
@@ -593,6 +637,10 @@ void ProcessPlayerMovement()
     TrophyRoom.Last.path+=(TimeDt*VSpeed) / 128.f;
     TrophyRoom.Last.time+=TimeDt/1000.f;
   }
+
+  // Lowering and standing up lock translation while aim and weapon controls
+  // above continue to run.
+  if (proneTransition) return;
 
   int mvi = 1 + TimeDt / 16;
 

@@ -11,6 +11,7 @@
 
 #include "Hunt.h"
 #include "ScriptParserInternal.h"
+#include "Core/PlayerProne.h"
 #include "LoadDiagnostics.h"
 #include "LoadValidate.h"
 #include <limits>
@@ -30,11 +31,23 @@ void ReadPlayerSettings(FILE* stream, char* header, PlayerSettings& settings)
     constexpr Field fields[] = {
         {"walkSpeed", &PlayerSettings::walkSpeed, maxSpeed},
         {"runSpeed", &PlayerSettings::runSpeed, maxSpeed},
+        {"sprintSpeedMultiplier", &PlayerSettings::sprintSpeedMultiplier, maxRate, 1.0f},
         {"swimSpeed", &PlayerSettings::swimSpeed, maxSpeed},
         {"acceleration", &PlayerSettings::acceleration, maxRate},
+        {"sprintAcceleration", &PlayerSettings::sprintAcceleration, maxRate},
+        {"sprintStaminaDrain", &PlayerSettings::sprintStaminaDrain, maxRate},
+        {"sprintStaminaRecovery", &PlayerSettings::sprintStaminaRecovery, maxRate},
+        {"sprintStaminaRunRecovery", &PlayerSettings::sprintStaminaRunRecovery, maxRate},
+        {"sprintRecoveryDelayMs", &PlayerSettings::sprintRecoveryDelayMs, maxRate},
+        {"sprintExhaustionPercent", &PlayerSettings::sprintExhaustionPercent, 100.0f},
+        {"sprintRecoveryPercent", &PlayerSettings::sprintRecoveryPercent, 100.0f},
         {"startAndReverseAcceleration", &PlayerSettings::startAndReverseAcceleration, maxRate},
         {"deceleration", &PlayerSettings::deceleration, maxRate},
         {"crouchSpeed", &PlayerSettings::crouchSpeed, maxSpeed},
+        {"proneSpeed", &PlayerSettings::proneSpeed, maxSpeed},
+        {"proneEyeHeight", &PlayerSettings::proneEyeHeight, PlayerProne::crouchHeight, 16.0f},
+        {"proneLowerTimeMs", &PlayerSettings::proneLowerTimeMs, maxRate},
+        {"proneRiseTimeMs", &PlayerSettings::proneRiseTimeMs, maxRate},
         {"backwardSpeedMultiplier", &PlayerSettings::backwardSpeedMultiplier, maxRate},
         {"jumpStrength", &PlayerSettings::jumpStrength, 8192.0f},
         {"landGravity", &PlayerSettings::landGravity, 65536.0f, 1.0f},
@@ -48,6 +61,8 @@ void ReadPlayerSettings(FILE* stream, char* header, PlayerSettings& settings)
 
     const float previousBinocularMin = settings.binocularMin;
     const float previousBinocularMax = settings.binocularMax;
+    const float previousExhaustionPercent = settings.sprintExhaustionPercent;
+    const float previousRecoveryPercent = settings.sprintRecoveryPercent;
     char line[256];
     char* entry = strchr(header, '{') + 1;
     bool onHeader = true;
@@ -64,6 +79,14 @@ void ReadPlayerSettings(FILE* stream, char* header, PlayerSettings& settings)
                     ScriptFieldFail("playertable binocular bounds", header, reason);
                 settings.binocularMin = previousBinocularMin;
                 settings.binocularMax = previousBinocularMax;
+            }
+            if (settings.sprintExhaustionPercent >= settings.sprintRecoveryPercent) {
+                constexpr char reason[] = "sprintExhaustionPercent must be less than sprintRecoveryPercent";
+                ReportScriptRecovery("playertable stamina thresholds", reason, header);
+                if (LoadDiagnostics::Instance().Strict())
+                    ScriptFieldFail("playertable stamina thresholds", header, reason);
+                settings.sprintExhaustionPercent = previousExhaustionPercent;
+                settings.sprintRecoveryPercent = previousRecoveryPercent;
             }
             return;
         }

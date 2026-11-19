@@ -11,6 +11,7 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "SprintHUD.h"
 #include "Workbench/WorkbenchUI.h"
 #include "Workbench/TuningOverlay.h"
 #include "GLRenderer.h"
@@ -1016,6 +1017,13 @@ void ShowControlElements()
     // Health bar is drawn into lpVideoBuf after the text elements so it
     // sits on top in the overlay upload.
     RenderHealthBar();
+    const RECT sprintMeter = DrawSprintMeter();
+    if (g_GLRenderer && sprintMeter.right > sprintMeter.left) {
+        const int width = sprintMeter.right - sprintMeter.left;
+        const int height = sprintMeter.bottom - sprintMeter.top;
+        g_GLRenderer->MarkDirtyRect(sprintMeter.left, sprintMeter.top, width, height);
+        g_GLRenderer->ProtectHUDRect(sprintMeter.left, sprintMeter.top, width, height);
+    }
 
     // Equipment visibility is applied once during UI composition. The world
     // beam remains geometric; NV's existing green tint follows in ShowVideo.

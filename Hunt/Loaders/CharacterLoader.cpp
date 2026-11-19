@@ -3,7 +3,10 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/CameraBob.h"
+#include "Core/PlayerProne.h"
 #include "Core/PlayerSettings.h"
+#include "Core/PlayerSprint.h"
 #include "Core/SessionCapabilities.h"
 #include "Core/WeaponSelection.h"
 #include "Workbench/TuningRuntime.h"
@@ -273,6 +276,12 @@ void ReInitGame()
   Wind.speed = 10;
   MyHealth = MAX_HEALTH;
   g_PlayerHealthAccumulators = {};
+  g_PlayerSprint = {};
+  g_CameraBob = {};
+  if (g_PlayerProne.Active())
+    HeadY = PlayerProne::standingHeight;
+  g_PlayerProne = {};
+  RunMode = UsesSprintMovement();
   TargetWeapon = -1;
 
   refillWeapons(true);

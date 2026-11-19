@@ -684,38 +684,16 @@ void DrawMenuOptions()
 	for (auto i = 0U; i < MenuOptions[OPT_KEYBINDINGS].Item.size(); i++) {
 		const int row = static_cast<int>(i);
 
-		// Key name string: the two equipment-toggle rows read their own Options
-		// members, everything else reads KeyMap.
-		std::stringstream ss;
-		if (row == ControlsRowIndex(ControlsRow::NightVision)) {
-			ss << g_KeyNames[MapVKKey(g_Options.NightVisionKey)];
-		} else if (row == ControlsRowIndex(ControlsRow::Flashlight)) {
-			ss << g_KeyNames[MapVKKey(g_Options.FlashlightKey)];
-		} else {
-			ss << g_KeyNames[MapVKKey(*((int32_t*)&g_Options.KeyMap + i))];
-		}
-
 		int y0 = g_ControlsLabels.GetItemY(i);
 		int c = (MenuOptions[OPT_KEYBINDINGS].Hilite == i) ? on_c : label_c;
 
 		DrawTextShadow(g_ControlsLabels.x0, y0, MenuOptions[OPT_KEYBINDINGS].Item[i].first, c, DTA_RIGHT);
 
-		if (row < FirstControlsRowIndex())
+		if (row < ControlsRowIndex(ControlsRow::MouseInvert))
 		{
-			// KeyMap-bound keys
-			if (g_WaitKey == row)
-				DrawTextShadow(g_ControlsValues.x0, y0, "<?>", value_c);
-			else
-				DrawTextShadow(g_ControlsValues.x0, y0, ss.str(), value_c);
-		}
-		else if (row == ControlsRowIndex(ControlsRow::NightVision) ||
-		         row == ControlsRowIndex(ControlsRow::Flashlight))
-		{
-			// Equipment toggles (stored outside KeyMap: see Options in Hunt.h)
-			if (g_WaitKey == row)
-				DrawTextShadow(g_ControlsValues.x0, y0, "<?>", value_c);
-			else
-				DrawTextShadow(g_ControlsValues.x0, y0, ss.str(), value_c);
+			const char* keyName = g_WaitKey == row ? "<?>"
+				: g_KeyNames[MapVKKey(ControlKeyForRow(row))];
+			DrawTextShadow(g_ControlsValues.x0, y0, keyName, value_c);
 		}
 		else if (row == ControlsRowIndex(ControlsRow::MouseInvert))
 			DrawTextShadow(g_ControlsValues.x0, y0, st_BoolText[static_cast<int>(g_Options.MouseInvert)], value_c);

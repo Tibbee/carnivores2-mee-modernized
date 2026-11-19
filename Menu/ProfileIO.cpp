@@ -16,6 +16,7 @@
 #include <string>
 
 #include "Core/Flashlight.h"
+#include "Core/KeyBindings.h"
 
 // The legacy trophy blob stores TKeyMap as a raw int32_t block. Pin the
 // declaration order as well as the size: a reorder would silently change
@@ -160,6 +161,8 @@ void TrophyLoad(Profile& profile, int pr)
 	g_Options.ObjectDetail = kObjectDetailDefault;
 	g_Options.NightVisionKey = 0x4E; // Default: 'N' key
 	g_Options.FlashlightKey = kFlashlightKeyDefault; // Default: 'F' key
+	g_Options.WalkKey = kWalkKeyDefault;
+	g_Options.ProneKey = kProneKeyDefault;
 
 	//Temporary:
 	int r = profile.Rank;

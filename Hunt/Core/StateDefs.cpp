@@ -7,10 +7,16 @@
 #define GLOBAL_DEFINE
 #include "Core/GameState.h"
 #include "Core/GameMode.h"
+#include "Core/CameraBob.h"
+#include "Core/PlayerProne.h"
 #include "Core/PlayerSettings.h"
+#include "Core/PlayerSprint.h"
 
 PlayerSettings g_PlayerSettings;
 PlayerHealthAccumulators g_PlayerHealthAccumulators;
+PlayerSprint g_PlayerSprint;
+CameraBob g_CameraBob;
+PlayerProne g_PlayerProne;
 CharacterRoster g_CharacterRoster;
 RosterView<TDinoInfo> DinoInfo = g_CharacterRoster.Definitions();
 RosterView<int> DinoAggressMulti = g_CharacterRoster.Aggression();

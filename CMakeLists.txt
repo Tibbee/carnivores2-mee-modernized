@@ -390,6 +390,8 @@ if(MSVC AND C2_BUILD_TESTS)
         tests/test_ai_behavior_math.cpp
         tests/test_idle_group_select.cpp
         tests/test_audio_math.cpp
+        tests/test_camera_bob.cpp
+        tests/test_player_prone.cpp
         tests/test_wave_reader.cpp
         tests/test_billboard_math.cpp
         tests/test_command_line_parse.cpp

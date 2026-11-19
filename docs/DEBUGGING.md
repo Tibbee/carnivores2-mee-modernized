@@ -132,6 +132,18 @@ rule enough to break an old mod, it fails in CI before it reaches your hunt.
 
 ## `config.cfg`
 
+`movement_mode modern` is the default. In a standard hunt the player
+starts at a run, **Q** toggles walking, **Left Shift** holds sprint, and
+**Z** toggles prone. Set `movement_mode classic` and restart the menu and
+game for the original walk/run toggle. Classic starts at a walk and uses
+the profile's Run/Sprint binding (**Left Shift** by default) to toggle
+running. Sprint, stamina, and prone are disabled in Classic. The Controls
+menu shows the bindings used by the selected mode.
+
+Both modes use the mod's basic movement tuning from `HUNTDAT/_RES.TXT`
+and the eased camera bob. Modern-only Walk and Prone bindings stay in
+`config.cfg` so they are available when switching back.
+
 Generated with inline documentation on first launch if it doesn't exist. The
 menu rewrites only the keys it owns; your comments and any keys it doesn't know
 about survive. Values are validated on load.

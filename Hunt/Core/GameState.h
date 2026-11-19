@@ -390,7 +390,7 @@ GLOBAL   int  WinW,WinH,WinEX,WinEY,VideoCX,VideoCY,VideoPitch,VideoPitchB,iByte
 // (glDisable(GL_CULL_FACE), GLRenderer.cpp).
 GLOBAL   int  WaterTileDraw;
 
-GLOBAL   float CameraW,CameraH,Soft_Persp_K, stepdy, stepdd, SunShadowK, FOVK;
+GLOBAL   float CameraW,CameraH,Soft_Persp_K, SunShadowK, FOVK;
 
 GLOBAL   CLIPPLANE ClipA,ClipB,ClipC,ClipD,ClipZ,ClipW;
 
@@ -555,6 +555,8 @@ GLOBAL int  NightVisionKey;
 // zoom state.
 GLOBAL BOOL FlashlightMode, FlashlightOn;
 GLOBAL int  FlashlightKey;
+GLOBAL int  WalkKey;
+GLOBAL int  ProneKey;
 // Beam shape, from config.cfg. Plain ints so the existing ParseConfigInt
 // range guard can validate them; see Core/Flashlight.h for the units.
 GLOBAL int  OptFlashlightInnerAngleDeg;

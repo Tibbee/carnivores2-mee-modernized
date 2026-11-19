@@ -7,6 +7,7 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/PlayerSprint.h"
 
 #include <algorithm>
 #include <cmath>
@@ -390,6 +391,7 @@ SKIPWIND:
   float temp = wptr->shakel -wptr->breath;
   if (temp < 0.2f) temp = 0.2f;
   if (temp > 4.0f) temp = 4.0f;
+  temp += g_PlayerSprint.AimSway();
   wpnDAlpha = temp * static_cast<float>(sin((static_cast<float>(RealTime)) / 300.f+pi/2)) / 200.f;
   wpnDBeta  = temp * static_cast<float>(sin((static_cast<float>(RealTime)) / 300.f)) / 400.f;
 

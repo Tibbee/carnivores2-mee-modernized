@@ -5,13 +5,18 @@
 #include "Hunt.h"
 #include <algorithm>
 #include <cmath>
+#include "Core/CameraBob.h"
+#include "Core/PlayerProne.h"
 #include "Core/PlayerSettings.h"
+#include "Core/PlayerSprint.h"
 #include "Core/UnattendedCapture.h"
 #include "Core/WaterColor.h"  // water-colour-aware depth modulation
 #include "Audio/AudioMath.h"
 #ifdef _gl
 #include "Workbench/WorkbenchUI.h"
 #endif
+
+static constexpr float kPlayerCeilingMargin = 64.0f;
 
 void CaptureMouse(BOOL capture)
 {
@@ -118,8 +123,49 @@ void ToggleRunMode()
   else AddMessage("Run mode is OFF");
 }
 
+void ToggleWalkMode()
+{
+  RunMode = !RunMode;
+  AddMessage(RunMode ? "Walk mode is OFF" : "Walk mode is ON");
+}
+
+static void ChangeProneStance(PlayerProne::RiseTarget target)
+{
+  if (!MyHealth || !UsesSprintMovement() || Multiplayer || DemoPoint.DemoTime
+      || IsPaused() || IsExitCountdown() || ONWATER || IsUnderwater() || IsSwimming() || FLY)
+    return;
+
+  const float floor = GetLandQH(PlayerX, PlayerZ);
+  if (YSpeed > 0.0f || PlayerY > floor + 4.0f)
+    return;
+
+  const float headroom = GetLandCeilH(PlayerX, PlayerZ) - kPlayerCeilingMargin
+      - (std::max)(floor, PlayerY);
+  const bool entering = !g_PlayerProne.Active();
+  const bool toCrouch = target == PlayerProne::RiseTarget::Crouch;
+  if (headroom < g_PlayerProne.RequiredHeadroom(target)) {
+    AddMessage((entering || toCrouch) ? "Need room to crouch" : "Need room to stand");
+    return;
+  }
+  if (g_PlayerProne.Toggle(HeadY, headroom, target)) {
+    CrouchMode = 0;
+    HitBox.phase = 0;
+    AddMessage(entering ? "Prone" : (toCrouch ? "Getting up to crouch" : "Standing up"));
+  }
+}
+
+void ToggleProne()
+{
+  ChangeProneStance(PlayerProne::RiseTarget::Stand);
+}
+
 void ToggleCrouchMode()
 {
+	if (g_PlayerProne.Active()) {
+		ChangeProneStance(PlayerProne::RiseTarget::Crouch);
+		return;
+	}
+
 	// Stance is independent of GameMode. Crouch used to BE a game mode, so
 	// drawing a scoped weapon stood the player back up (HideWeapon overwrote
 	// it with OpticScope, leaving even HitBox.phase stale) and crouching
@@ -303,6 +349,12 @@ void ProcessControls()
 
   DeltaT = static_cast<float>(TimeDt) / 1000.f;
 
+  if (g_PlayerProne.Active() &&
+      (!MyHealth || DemoPoint.DemoTime || ONWATER || IsUnderwater() || IsSwimming() || FLY))
+    g_PlayerProne = {};
+  if (g_PlayerProne.SuppressJump((KeyFlags & kfJump) != 0))
+    KeyFlags &= ~kfJump;
+
   if ( DemoPoint.DemoTime) ProcessDemoMovement();
   if (!DemoPoint.DemoTime) ProcessPlayerMovement();
 
@@ -319,11 +371,23 @@ void ProcessControls()
     }
   }
 
-  if (CrouchMode | IsUnderwater())
+  const float h = GetLandQH(PlayerX, PlayerZ);
+  const float hu = GetLandCeilH(PlayerX, PlayerZ) - kPlayerCeilingMargin;
+  const float hwater = GetLandUpH(PlayerX, PlayerZ);
+
+  if (g_PlayerProne.Active()) {
+    HeadY = g_PlayerProne.Advance(g_PlayerSettings, TimeDt, HeadY, hu - (std::max)(h, PlayerY));
+    if (!g_PlayerProne.Active()) {
+      CrouchMode = g_PlayerProne.RisesToCrouch();
+      HitBox.phase = CrouchMode;
+    }
+  }
+  else if (CrouchMode | IsUnderwater())
   {
-    if (HeadY<110.f) HeadY = 110.f;
-    HeadY-=DeltaT*(60 + (HeadY-110)*5);
-    if (HeadY<110.f) HeadY = 110.f;
+    const float crouchHeight = PlayerProne::crouchHeight;
+    if (HeadY<crouchHeight) HeadY = crouchHeight;
+    HeadY-=DeltaT*(60 + (HeadY-crouchHeight)*5);
+    if (HeadY<crouchHeight) HeadY = crouchHeight;
   }
   else
   {
@@ -331,10 +395,6 @@ void ProcessControls()
     HeadY+=DeltaT*(60 + (220 - HeadY) * 5);
     if (HeadY>220.f) HeadY = 220.f;
   }
-
-  float h  = GetLandQH(PlayerX, PlayerZ);
-  float hu = GetLandCeilH(PlayerX, PlayerZ)-64;
-  float hwater = GetLandUpH(PlayerX, PlayerZ);
 
   if (DemoPoint.DemoTime) goto SKIPYMOVE;
 
@@ -359,7 +419,9 @@ void ProcessControls()
     {
       PlayerY = h;
       HeadY = hu - PlayerY;
-      if (HeadY<110) HeadY = 110;
+      const float minHeadHeight = g_PlayerProne.Active()
+          ? g_PlayerSettings.proneEyeHeight : PlayerProne::crouchHeight;
+      if (HeadY < minHeadHeight) HeadY = minHeadHeight;
     }
   }
 
@@ -374,6 +436,7 @@ void ProcessControls()
                 fxStep[stepIndex].lpData.data(), 64);
     YSpeed = 0;
   }
+  g_PlayerSprint.UpdateGroundSupport(PlayerY - h, YSpeed);
 
 SKIPYMOVE:
 
@@ -390,25 +453,19 @@ SKIPYMOVE:
       YSpeed = 0;
     }
 
-  float _s = stepdy;
-
-  if (g_GameMode == GameMode::Swimming) stepdy = static_cast<float>(sin(static_cast<float>(RealTime) / 360)) * 20;
-  else stepdy = static_cast<float>(MIN(1.f,fabs(VSpeed) + static_cast<float>(fabs(SSpeed)))) * static_cast<float>(sin(static_cast<float>(RealTime) / 80.f)) * 22.f;
-  float d = stepdy - _s;
-
-  if (!IsUnderwater())
-    if (PlayerY<h+64)
-      if (d<0 && stepdd >= 0)
-        if (ONWATER)
-        {
-          AddWCircle(CameraX, CameraZ, 1.2);
-          AddVoicev(fxStepW[stepIndex].length,
-                    fxStepW[stepIndex].lpData.data(), FootstepVolume(VSpeed, true));
-        }
-        else
-          AddVoicev(fxStep[stepIndex].length,
-                    fxStep[stepIndex].lpData.data(), FootstepVolume(VSpeed, false));
-  stepdd = d;
+  const auto bob = g_CameraBob.Advance(TimeDt, VSpeed, SSpeed, IsSwimming());
+  if (bob.footfall && !g_PlayerProne.Active() && !IsUnderwater() && PlayerY < h + 64)
+  {
+    if (ONWATER)
+    {
+      AddWCircle(CameraX, CameraZ, 1.2);
+      AddVoicev(fxStepW[stepIndex].length,
+                fxStepW[stepIndex].lpData.data(), FootstepVolume(VSpeed, true));
+    }
+    else
+      AddVoicev(fxStep[stepIndex].length,
+                fxStep[stepIndex].lpData.data(), FootstepVolume(VSpeed, false));
+  }
 
   if (PlayerBeta> 1.46f) {
     PlayerBeta= 1.46f;
@@ -442,7 +499,7 @@ SKIPYMOVE:
     CameraBeta  = PlayerBeta  + HeadBeta;
 
 	CameraX = PlayerX - sa * HeadBackR;
-    CameraY = PlayerY + HeadY + stepdy;// + 2024;
+    CameraY = PlayerY + HeadY + bob.height;
     CameraZ = PlayerZ + ca * HeadBackR;
   }
 

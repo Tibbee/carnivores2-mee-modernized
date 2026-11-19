@@ -6,6 +6,7 @@
 
 #include "Hunt.h"
 #include "SoftInternal.h"
+#include "SprintHUD.h"
 
 #ifdef _soft
 void _FillMemoryWord(int maddr, int count, WORD w)
@@ -81,6 +82,7 @@ void ShowVideo()
   }
 
   RenderHealthBar();
+  DrawSprintMeter();
 
   if (!FULLSCREEN && WinW > 6 && WinH > 6) {
     FillMemory(static_cast<WORD*>(lpVideoBuf), WinW*2, 0);

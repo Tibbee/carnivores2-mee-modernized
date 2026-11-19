@@ -23,6 +23,7 @@
 #include "Hunt.h"
 #include "Game/CharacterInternal.h"
 #include "Core/PlayerSettings.h"
+#include "Core/PlayerSprint.h"
 #include "Core/SpawnRegion.h"
 #include "Loaders/LoadDiagnostics.h"
 #include "test_support.h"
@@ -1029,11 +1030,24 @@ TEST(SyntheticHuntdatFixture, ProductionParserLoadsMinimalRoster)
     EXPECT_EQ(LoadDiagnostics::Instance().Count(), 0u);
     EXPECT_FLOAT_EQ(g_PlayerSettings.walkSpeed, 0.30f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.runSpeed, 0.70f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintSpeedMultiplier, 1.65f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.SprintSpeedLimit(), 1.155f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.swimSpeed, 0.25f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.acceleration, 1.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintAcceleration, 4.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintStaminaDrain, 30.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintStaminaRecovery, 20.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintStaminaRunRecovery, 10.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintRecoveryDelayMs, 600.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintExhaustionPercent, 10.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintRecoveryPercent, 35.0f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.startAndReverseAcceleration, 4.0f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.deceleration, 2.0f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.SpeedLimit(false, false, true), 0.30f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.proneSpeed, 0.12f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.proneEyeHeight, 50.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.proneLowerTimeMs, 350.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.proneRiseTimeMs, 1500.0f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.backwardSpeedMultiplier, 1.0f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.JumpVelocity(0.5f), 900.0f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.landGravity, 3000.0f);
@@ -1053,6 +1067,10 @@ TEST(SyntheticHuntdatFixture, PlayerTableLoadsSparseValuesAndRecoversInvalidOnes
         "\n"
         "  swimSpeed = 0.55 // faster than walking\n"
         "  runSpeed = 0.9\n"
+        "  sprintSpeedMultiplier = 1.9\n"
+        "  sprintSpeedMultiplier = 0.5\n"
+        "  sprintAcceleration = 5\n"
+        "  sprintAcceleration = -2\n"
         "  walkSpeed = 1e30\n"
         "  startAndReverseAcceleration = 3.5\n"
         "  deceleration = 0\n"
@@ -1066,6 +1084,9 @@ TEST(SyntheticHuntdatFixture, PlayerTableLoadsSparseValuesAndRecoversInvalidOnes
     EXPECT_EQ(TotalC, 1);
     EXPECT_FLOAT_EQ(g_PlayerSettings.walkSpeed, 0.30f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.runSpeed, 0.9f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintSpeedMultiplier, 1.9f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.SprintSpeedLimit(), 1.71f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintAcceleration, 5.0f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.swimSpeed, 0.55f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.acceleration, 1.0f);
     EXPECT_FLOAT_EQ(g_PlayerSettings.startAndReverseAcceleration, 3.5f);
@@ -1096,6 +1117,11 @@ TEST(SyntheticHuntdatFixture, PlayerTableLoadsAdditionalSettings)
     ScopedSyntheticHuntdat fixture(
         "playertable {\n"
         " crouchSpeed = 0.18\n backwardSpeedMultiplier = 0.5\n"
+        " proneSpeed = 0.15\n"
+        " proneEyeHeight = 65\n proneLowerTimeMs = 400\n proneRiseTimeMs = 1250\n"
+        " sprintSpeedMultiplier = 20\n"
+        " sprintStaminaDrain = 50\n sprintStaminaRecovery = 40\n sprintStaminaRunRecovery = 5\n"
+        " sprintRecoveryDelayMs = 250\n sprintExhaustionPercent = 20\n sprintRecoveryPercent = 50\n"
         " jumpStrength = 700\n landGravity = 2600\n"
         " binocularMin = 2\n binocularMax = 6\n binocularZoomRate = 1.5\n"
         " underwaterHealthDrain = 10000\n mortalFogHealthDrain = 0\n"
@@ -1109,7 +1135,19 @@ TEST(SyntheticHuntdatFixture, PlayerTableLoadsAdditionalSettings)
     ASSERT_NO_THROW(LoadResourcesScript());
     const auto& settings = g_PlayerSettings;
     EXPECT_FLOAT_EQ(settings.SpeedLimit(false, false, true), 0.18f);
+    EXPECT_FLOAT_EQ(settings.proneSpeed, 0.15f);
+    EXPECT_FLOAT_EQ(settings.proneEyeHeight, 65.0f);
+    EXPECT_FLOAT_EQ(settings.proneLowerTimeMs, 400.0f);
+    EXPECT_FLOAT_EQ(settings.proneRiseTimeMs, 1250.0f);
     EXPECT_FLOAT_EQ(settings.backwardSpeedMultiplier, 0.5f);
+    EXPECT_FLOAT_EQ(settings.sprintSpeedMultiplier, 20.0f);
+    EXPECT_FLOAT_EQ(settings.sprintStaminaDrain, 50.0f);
+    EXPECT_FLOAT_EQ(settings.sprintStaminaRecovery, 40.0f);
+    EXPECT_FLOAT_EQ(settings.sprintStaminaRunRecovery, 5.0f);
+    EXPECT_FLOAT_EQ(settings.sprintRecoveryDelayMs, 250.0f);
+    EXPECT_FLOAT_EQ(settings.sprintExhaustionPercent, 20.0f);
+    EXPECT_FLOAT_EQ(settings.sprintRecoveryPercent, 50.0f);
+    EXPECT_FLOAT_EQ(settings.SprintSpeedLimit(), PlayerSettings::maxMovementSpeed);
     EXPECT_FLOAT_EQ(settings.JumpVelocity(-0.5f), 1050.0f);
     EXPECT_FLOAT_EQ(settings.landGravity, 2600.0f);
     EXPECT_FLOAT_EQ(settings.binocularMin, 2.0f);
@@ -1146,6 +1184,153 @@ TEST(SyntheticHuntdatFixture, StrictModeRejectsReversedBinocularBounds)
     LoadDiagnostics::Instance().SetMode(LoadMode::Lenient);
 }
 
+TEST(SyntheticHuntdatFixture, InvalidStaminaThresholdsFollowLoadPolicy)
+{
+    ScopedSyntheticHuntdat fixture(
+        "playertable {\n sprintExhaustionPercent = 60\n sprintRecoveryPercent = 50\n"
+        " sprintStaminaDrain = 45\n proneEyeHeight = 120\n proneRiseTimeMs = -1\n}\n"
+        "weapons {\n{\n name = 'Synthetic Rifle'\n}\n}\n"
+        "characters {\n{\n name = 'Synthetic Test Dino'\n}\n}\n");
+
+    ResetProductionParserState();
+    ASSERT_NO_THROW(LoadResourcesScript());
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintExhaustionPercent, 10.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintRecoveryPercent, 35.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.sprintStaminaDrain, 45.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.proneEyeHeight, 50.0f);
+    EXPECT_FLOAT_EQ(g_PlayerSettings.proneRiseTimeMs, 1500.0f);
+}
+
+TEST(SyntheticHuntdatFixture, StrictModeRejectsEqualStaminaThresholds)
+{
+    ScopedSyntheticHuntdat fixture(
+        "playertable {\n sprintExhaustionPercent = 50\n sprintRecoveryPercent = 50\n}\n");
+    ResetProductionParserState();
+    LoadDiagnostics::Instance().SetMode(LoadMode::Strict);
+    EXPECT_THROW(LoadResourcesScript(), std::runtime_error);
+    LoadDiagnostics::Instance().SetMode(LoadMode::Lenient);
+}
+
+TEST(PlayerSprintTest, UsesConfiguredRatesDelayAndThresholds)
+{
+    PlayerSettings settings;
+    settings.sprintStaminaDrain = 50.0f;
+    settings.sprintStaminaRecovery = 40.0f;
+    settings.sprintStaminaRunRecovery = 5.0f;
+    settings.sprintRecoveryDelayMs = 250.0f;
+    settings.sprintExhaustionPercent = 20.0f;
+    settings.sprintRecoveryPercent = 50.0f;
+    PlayerSprint sprint;
+
+    ASSERT_TRUE(sprint.Advance(settings, 1000, true, true, true));
+    EXPECT_DOUBLE_EQ(sprint.StaminaPercent(), 50.0);
+    EXPECT_FALSE(sprint.Advance(settings, 450, false, true, true));
+    EXPECT_DOUBLE_EQ(sprint.StaminaPercent(), 51.0);
+    EXPECT_FALSE(sprint.Advance(settings, 100, false, true, false));
+    EXPECT_DOUBLE_EQ(sprint.StaminaPercent(), 55.0);
+
+    EXPECT_FALSE(sprint.Advance(settings, 700, true, true, true));
+    EXPECT_DOUBLE_EQ(sprint.StaminaPercent(), 20.0);
+    EXPECT_TRUE(sprint.Exhausted());
+    EXPECT_FALSE(sprint.Advance(settings, 999, false, true, true));
+    EXPECT_TRUE(sprint.Exhausted());
+    EXPECT_FALSE(sprint.Advance(settings, 1, false, true, true));
+    EXPECT_FALSE(sprint.Exhausted());
+    EXPECT_DOUBLE_EQ(sprint.StaminaPercent(), 50.0);
+    EXPECT_TRUE(sprint.Advance(settings, 16, true, true, true));
+}
+
+TEST(PlayerSprintTest, ShortBurstsPreserveRunningAndDelayRecovery)
+{
+    const PlayerSettings settings;
+    PlayerSprint sprint;
+    EXPECT_FALSE(sprint.Advance(settings, 200, true, false, false));
+    EXPECT_EQ(sprint.StaminaPercent(), 100.0);
+
+    EXPECT_TRUE(sprint.Advance(settings, 500, true, true, true));
+    EXPECT_EQ(sprint.StaminaPercent(), 85.0);
+    EXPECT_GT(sprint.AimSway(), 0.0f);
+    EXPECT_FALSE(sprint.Advance(settings, 600, false, true, true));
+    EXPECT_EQ(sprint.StaminaPercent(), 85.0);
+    EXPECT_FALSE(sprint.Exhausted());
+
+    auto walking = sprint;
+    EXPECT_FALSE(sprint.Advance(settings, 100, false, true, true));
+    EXPECT_FALSE(walking.Advance(settings, 100, false, true, false));
+    EXPECT_EQ(sprint.StaminaPercent(), 86.0);
+    EXPECT_EQ(walking.StaminaPercent(), 87.0);
+}
+
+TEST(PlayerSprintTest, ExhaustionLocksUntilRecoveryAndRequiresRelease)
+{
+    const PlayerSettings settings;
+    PlayerSprint sprint;
+    EXPECT_TRUE(sprint.Advance(settings, 1000, true, true, true));
+    EXPECT_TRUE(sprint.Advance(settings, 1000, true, true, true));
+    EXPECT_FALSE(sprint.Advance(settings, 1000, true, true, true));
+    EXPECT_TRUE(sprint.Exhausted());
+    EXPECT_EQ(sprint.StaminaPercent(), settings.sprintExhaustionPercent);
+    EXPECT_FLOAT_EQ(sprint.AimSway(), 0.8f);
+
+    EXPECT_FALSE(sprint.Advance(settings, 850, true, true, true));
+    EXPECT_FALSE(sprint.Advance(settings, 999, true, true, true));
+    EXPECT_TRUE(sprint.Exhausted());
+    EXPECT_FALSE(sprint.Advance(settings, 1, true, true, true));
+    EXPECT_FALSE(sprint.Exhausted());
+    EXPECT_EQ(sprint.StaminaPercent(), settings.sprintRecoveryPercent);
+    EXPECT_FLOAT_EQ(sprint.AimSway(), 0.0f);
+    EXPECT_FALSE(sprint.Advance(settings, 16, true, true, true));
+    EXPECT_FALSE(sprint.Advance(settings, 16, false, true, true));
+    EXPECT_TRUE(sprint.Advance(settings, 16, true, true, true));
+}
+
+TEST(PlayerSprintTest, SmallDownhillGapsKeepForwardSprintSpeed)
+{
+    PlayerSettings settings;
+    settings.sprintSpeedMultiplier = 3.0f;
+    const float sprintSpeed = settings.SprintSpeedLimit();
+    PlayerSprint sprint;
+    float speed = sprintSpeed;
+    constexpr float standingHeight = 220.0f;
+    constexpr float landingHeight = 211.0f;
+    EXPECT_FALSE(sprint.CanSprintAtHeight(landingHeight, standingHeight));
+    for (float clearance : {0.0f, 64.0f, 96.0f, 127.0f, 83.0f, 24.0f, -2.0f}) {
+        sprint.UpdateGroundSupport(clearance, clearance > 0.0f ? -150.0f : 0.0f);
+        const float headHeight = clearance < 0.0f ? landingHeight : standingHeight;
+        const bool sprinting = sprint.Advance(
+            settings, 8, true, sprint.CanSprintAtHeight(headHeight, standingHeight), true);
+        ASSERT_TRUE(sprinting);
+        speed = settings.UpdateAxisSpeed(speed, true, false, 0.008f,
+                                        sprinting ? sprintSpeed : settings.runSpeed,
+                                        settings.backwardSpeedMultiplier, sprinting);
+        EXPECT_FLOAT_EQ(speed, sprintSpeed);
+    }
+    EXPECT_LT(sprint.StaminaPercent(), 100.0);
+    EXPECT_FALSE(sprint.CanSprintAtHeight(110.0f, standingHeight));
+    EXPECT_FALSE(sprint.Advance(settings, 8, false, true, true));
+    EXPECT_FALSE(sprint.CanSprintAtHeight(landingHeight, standingHeight));
+}
+
+TEST(PlayerSprintTest, JumpsAndLargeDropsWaitForGroundContact)
+{
+    const PlayerSettings settings;
+    PlayerSprint sprint;
+    sprint.LeaveGround();
+    sprint.UpdateGroundSupport(4.0f, -100.0f);
+    EXPECT_FALSE(sprint.Advance(settings, 8, true, true, true));
+    EXPECT_EQ(sprint.StaminaPercent(), 100.0);
+
+    sprint.UpdateGroundSupport(0.0f, 0.0f);
+    EXPECT_TRUE(sprint.Advance(settings, 8, true, true, true));
+
+    sprint.UpdateGroundSupport(128.0f, -500.0f);
+    EXPECT_FALSE(sprint.Advance(settings, 8, true, true, true));
+    sprint.UpdateGroundSupport(8.0f, -600.0f);
+    EXPECT_FALSE(sprint.Advance(settings, 8, true, true, true));
+    sprint.UpdateGroundSupport(-2.0f, 0.0f);
+    EXPECT_TRUE(sprint.Advance(settings, 8, true, true, true));
+}
+
 TEST(PlayerSettingsTest, AxisUsesStartReverseAccelerationAndBraking)
 {
     PlayerSettings settings;
@@ -1160,6 +1345,27 @@ TEST(PlayerSettingsTest, AxisUsesStartReverseAccelerationAndBraking)
     EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.50f, false, false, 0.1f, limit), 0.10f);
     EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(-0.20f, false, false, 0.1f, limit), 0.0f);
     EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.0f, true, true, 0.1f, limit), 0.0f);
+}
+
+TEST(PlayerSettingsTest, SprintHasItsOwnForwardAcceleration)
+{
+    PlayerSettings settings;
+    settings.sprintSpeedMultiplier = 3.0f;
+    settings.startAndReverseAcceleration = 2.0f;
+    const float sprintLimit = settings.SprintSpeedLimit();
+
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.70f, true, false, 0.35f, sprintLimit,
+                                            1.0f, true), sprintLimit);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.30f, true, false, 0.35f, settings.runSpeed),
+                    0.65f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.0f, true, false, 0.1f, sprintLimit,
+                                            1.0f, true), 0.20f);
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(-0.5f, true, false, 0.1f, sprintLimit,
+                                            1.0f, true), -0.30f);
+
+    settings.sprintAcceleration = 2.5f;
+    EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0.70f, true, false, 0.2f, sprintLimit,
+                                            1.0f, true), 1.20f);
 }
 
 TEST(PlayerSettingsTest, SwimSpeedIsIndependentOfEitherLandLimit)
@@ -1187,6 +1393,18 @@ TEST(PlayerSettingsTest, CrouchInheritsWalkAndBackwardSpeedHasItsOwnCap)
     EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0, false, true, 1.0f, 0.70f, 0.5f), -0.35f);
     EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(0, true, false, 1.0f, 0.70f, 0.5f), 0.70f);
     EXPECT_FLOAT_EQ(settings.UpdateAxisSpeed(-8, false, true, 1.0f, 8.0f, 2.0f), -8.0f);
+}
+
+TEST(PlayerSettingsTest, ProneSpeedCapsDiagonalMovement)
+{
+    PlayerSettings settings;
+    const float speed = settings.proneSpeed;
+    EXPECT_FLOAT_EQ(settings.ProneMovementScale(0.0f, speed), 1.0f);
+    EXPECT_FLOAT_EQ(settings.ProneMovementScale(speed / 2.0f, -speed / 2.0f), 1.0f);
+    const float scale = settings.ProneMovementScale(-speed, speed);
+    EXPECT_FLOAT_EQ(std::hypot(-speed * scale, speed * scale), speed);
+    settings.proneSpeed = 0.0f;
+    EXPECT_FLOAT_EQ(settings.ProneMovementScale(0.0f, 0.0f), 1.0f);
 }
 
 TEST(PlayerSettingsTest, BinocularRateUsesStockStepsAndClampsBothBounds)
