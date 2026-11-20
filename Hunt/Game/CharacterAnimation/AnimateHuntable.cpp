@@ -223,6 +223,7 @@ NOTHINK:
 		}
 	}
 
+	ApplyHunterSightGlance(*cptr);
 	LookForAWay(cptr, !DinoInfo[cptr->CType].canSwim, true);
 
 	if (cptr->NoWayCnt > AIInfo[cptr->Clone].noWayCntMin)

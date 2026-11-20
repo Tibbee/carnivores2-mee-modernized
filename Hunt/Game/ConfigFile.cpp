@@ -83,6 +83,8 @@ void CreateDefaultConfig()
     "# event and a per-second state line per reacting creature, written to\r\n"
     "# render.log. Independent of verbose_logging, which also enables it.\r\n"
     "ai_logging 0\r\n"
+    "# Experimental movement-based dinosaur sight for standard hunts.\r\n"
+    "sight_overhaul 0\r\n"
     "\r\n"
     "# Recover safe legacy/mod script values by default. For mod validation,\r\n"
     "# use load_mode strict to stop on the first recoverable error.\r\n"
@@ -305,6 +307,7 @@ static void CopyConfigToken(char (&out)[64], std::string_view token)
 
 void LoadConfig()
 {
+  g_SightOverhaul = false;
   g_MovementMode = MovementMode::Modern;
   workbench::ClearShaderTuningConfig();
   const std::string configPath = configpath::ResolveReadPath();
@@ -386,6 +389,13 @@ void LoadConfig()
         char msg[64];
         sprintf_s(msg, sizeof(msg), "Config: ai_logging = %d\n", g_AILogging ? 1 : 0);
         PrintLog(msg);
+      }
+      else if (_stricmp(key, "sight_overhaul") == 0) {
+        int enabled = 0;
+        if (ParseConfigInt(keyval, 0, 1, enabled))
+          g_SightOverhaul = enabled != 0;
+        else
+          PrintLog("Config: sight_overhaul must be 0 or 1, ignoring.\n");
       }
       else if (_stricmp(key, "nightvision_key") == 0) {
         NightVisionKey = value;

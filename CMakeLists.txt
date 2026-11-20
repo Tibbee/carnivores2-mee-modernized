@@ -596,7 +596,9 @@ if(MSVC AND C2_BUILD_TESTS)
     # text values (name/file/gunshot/pic1/picc/bModel) away from the numeric
     # dispatch and the block openers so a modded path cannot halt the load.
     add_executable(Carnivores2ScriptParserContractTests
+        tests/test_hunter_sight.cpp
         tests/test_script_parser_entry.cpp
+        Hunt/Game/CharacterAI.cpp
         Hunt/Loaders/ScriptParser.cpp
         Hunt/Loaders/ScriptParserCommon.cpp
         Hunt/Loaders/ScriptParserTables.cpp

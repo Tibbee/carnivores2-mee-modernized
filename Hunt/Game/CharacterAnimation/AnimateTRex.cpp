@@ -193,6 +193,7 @@ NOTHINK:
 		}
 	}
 
+	ApplyHunterSightGlance(*cptr);
 	LookForAWay(cptr, !DinoInfo[cptr->CType].canSwim, !cptr->State || DinoInfo[cptr->CType].TRexObjCollide);
 	//LookForAWay(cptr, !DinoInfo[cptr->CType].canSwim, true);
 	

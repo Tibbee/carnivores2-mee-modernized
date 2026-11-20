@@ -63,6 +63,9 @@ struct THunterCapabilities
 
 THunterCapabilities GetHunterCapabilities(const TCharacter& character);
 
+// Bias an idle animal's existing turn toward a recently seen glimpse.
+void ApplyHunterSightGlance(TCharacter& character);
+
 // The single kill gate for the hunter-directed animators. The player must be
 // alive (and not a detached observer), the creature must be tracking the
 // hunter exactly or fleeing at contact range, and the hunter must be inside

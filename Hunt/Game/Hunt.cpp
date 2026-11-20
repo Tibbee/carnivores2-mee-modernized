@@ -413,7 +413,12 @@ void ProcessGame()
 
   if (!IsPaused() || !MyHealth)
   {
+    const float startX = PlayerX;
+    const float startZ = PlayerZ;
     ProcessControls();
+    const float hunterSpeed = g_SightOverhaul && TimeDt > 0
+        ? std::hypot(PlayerX - startX, PlayerZ - startZ) / static_cast<float>(TimeDt)
+        : 0.0f;
     AudioSetCameraPos(CameraX, CameraY, CameraZ, CameraAlpha, CameraBeta);
     Audio_UploadGeometry();
     AnimateCharacters();
@@ -421,7 +426,7 @@ void ProcessGame()
 	if (Multiplayer) {
 		AnimateMHunters();
 	}
-    AnimateProcesses();
+    AnimateProcesses(hunterSpeed);
   }
 
   if (DEBUG || ObservMode || g_GameMode == GameMode::TrophyMode)

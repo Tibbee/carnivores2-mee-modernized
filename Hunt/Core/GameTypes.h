@@ -151,6 +151,8 @@ struct TCharacter
   HunterAwarenessState hunterAwareness = HunterAwarenessState::None;
 
   bool aquaticIdle;
+  // Prototype sight exposure uses the alignment gap before tropAnim.
+  std::uint16_t sightExposure = 0;
 
   int tropAnim;
 
@@ -181,6 +183,8 @@ struct TCharacter
   int tempDate;
   float tempRange;
   bool claimed;
+  // 0 means no glance. Other values encode the last visible bearing.
+  std::uint16_t sightGlance = 0;
 
   //poacher
   int ammo;

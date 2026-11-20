@@ -211,7 +211,7 @@ void AnimateElements()
   }
 
 }
-void AnimateProcesses()
+void AnimateProcesses(float hunterSpeed)
 {
   AnimateElements();
 
@@ -259,7 +259,7 @@ void AnimateProcesses()
     if (CallLockTime<0) CallLockTime=0;
   }
 
-  CheckAfraid();
+  CheckAfraid(hunterSpeed);
   AnimateShip();
   AnimateSShip();
   AnimateBag();

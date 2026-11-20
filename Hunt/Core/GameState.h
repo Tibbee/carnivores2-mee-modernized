@@ -664,6 +664,7 @@ GLOBAL bool g_VerboseLogging;
 // working. It writes one line per hunter event plus a roughly per-second state
 // line for every reacting creature to render.log.
 GLOBAL bool g_AILogging;
+GLOBAL bool g_SightOverhaul;
 
 // Runtime toggle for GL perf logging (set via config.cfg "glperf_logging 1").
 // Only effective when GL_PERF_HOOKS is compiled in.

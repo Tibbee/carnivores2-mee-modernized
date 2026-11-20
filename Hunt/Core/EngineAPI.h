@@ -99,7 +99,7 @@ void AnimateCharacters();
 void AnimateMHunters(); //multiplayer
 void MakeNoise(Vector3d, float);
 void ReactToHunterCall(Vector3d, int);
-void CheckAfraid();
+void CheckAfraid(float hunterSpeed);
 void CreateChMorphedModel(TCharacter* cptr);
 void CreateMorphedObject(TModel* mptr, TVTL &vtl, int FTime);
 void CreateMorphedModel(TModel* mptr, TAni *aptr, int FTime, float scale);
@@ -294,7 +294,7 @@ void AddBloodTrail(TCharacter *cptr);
 void AnimateBloodTrails();
 void AddElements(float, float, float, int, int);
 void AddElementsA(float, float, float, int, int, int, bool, float);
-void AnimateProcesses();
+void AnimateProcesses(float hunterSpeed);
 [[noreturn]] void DoHalt(LPSTR);
 [[noreturn]] void DoHalt2(LPSTR);
 // Normal end of a session (leaving the trophy room, quitting a hunt with F9,
