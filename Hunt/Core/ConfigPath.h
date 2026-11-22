@@ -13,7 +13,7 @@
 // Read: the copy next to the EXE when it exists, else the working-directory
 // copy, so a bare launch from elsewhere still finds a config.cfg.
 // Write: the EXE directory is authoritative when the module path can be
-// resolved -- that is the copy the other EXE reads; the relative name is only
+// resolved, that is the copy the other EXE reads; the relative name is only
 // the fallback.
 
 namespace configpath {

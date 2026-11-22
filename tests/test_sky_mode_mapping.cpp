@@ -128,7 +128,7 @@ TEST(SkyModeMappingTest, WorldRayIsNormalisedAndIgnoresCameraPosition)
     const Vector3d corner = ComputeWorldRay(320.0f, 240.0f, 640.0f, 480.0f, basis);
 
     // The screen centre is the view axis, which is the camera's forward
-    // direction in world space -- not world +Z, because the camera is
+    // direction in world space, not world +Z, because the camera is
     // yawed and pitched. (Positive CameraBeta pitches down in this engine.)
     EXPECT_NEAR(Length(centre), 1.0f, 1e-5f);
     EXPECT_NEAR(centre.x, basis.forward.x, 1e-5f);

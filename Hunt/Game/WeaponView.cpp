@@ -1,4 +1,4 @@
-// WeaponView.cpp -- the weapon viewmodel/HUD/screen-overlay pass
+// WeaponView.cpp: the weapon viewmodel/HUD/screen-overlay pass
 // (split from Hunt.cpp)
 // ==========================================================================
 // DrawPostObjects owns the first-person weapon state machine (states 1-7),
@@ -113,7 +113,7 @@ void DrawPostObjects()
       (!WeapInfo[CurrentWeapon].unzoom || Weapon.state == 2) &&
       ScopePower > 1.01f && !WeapInfo[CurrentWeapon].breathaim;
   // The magnification guard matters: optic = 1.0 (red-dot style sights,
-  // no actual zoom) must NOT take the mask treatment -- without it the
+  // no actual zoom) must NOT take the mask treatment, without it the
   // viewmodel pops ~33% bigger at 16:9 the moment the draw finishes,
   // and wind/compass vanish under a mask that was never drawn.
   const bool embeddedScopeActive =
@@ -137,7 +137,7 @@ void DrawPostObjects()
   // The wind indicator and compass sit where the sniper's scope mask covers
   // the screen, so they hide only while the mask is actually up (or under
   // the binocular overlay). A breath-aim weapon keeps both at every
-  // magnification -- including mid breath-zoom.
+  // magnification, including mid breath-zoom.
   if (g_GameMode == GameMode::Binocular || embeddedScopeActive) goto SKIPWIND;
 
   if (g_GameMode != GameMode::TrophyMode && g_GameMode != GameMode::SurvivalMode)
@@ -503,7 +503,7 @@ SKIPWEAPON:
     // The counter follows the weapon's visibility: hide it for the whole
     // put-away animation (state 3), not only once it completes and the
     // state reaches 0. It previously stayed up for the full holster
-    // duration -- after the gun had already left the screen and, on scoped
+    // duration, after the gun had already left the screen and, on scoped
     // weapons, after the FOV had already snapped back (user report:
     // "sometimes when the weapon is put away the ammo counter still
     // remains instead of being hidden"). Stock holster animations run

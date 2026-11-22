@@ -53,7 +53,7 @@ float CalcFogLevel(Vector3d v, int cachedFogIndex)
   CurFogColor = fptr->fogRGB;
 
 #ifdef _gl
-  // Sun-fog colour shift -- modulate fog colour by sun elevation
+  // Sun-fog colour shift: modulate fog colour by sun elevation
   // and cloud visibility.  Delegated to ApplySunFogColourShift() so the
   // SAME shift reaches BOTH the terrain fog colour (via
   // GetFogColorForMapPoint, which now calls it) and the model/water
@@ -73,7 +73,7 @@ float CalcFogLevel(Vector3d v, int cachedFogIndex)
   // Pocket fog improvements (breathing, undulating floor):
   // Apply to pocket fog volumes only (cf 1..126, not underwater).
   float fogFloorY = fptr->YBegin * ctHScale;
-  // Undulating fog floor -- let the fog follow the terrain relief
+  // Undulating fog floor: let the fog follow the terrain relief
   // instead of sitting on a flat horizontal plane.  IMPORTANT: only the
   // SMOOTH terrain-following term is used.  The original used RandomMap
   // for a "fine-scale noise" offset, but RandomMap is white (per-2-cell)
@@ -140,7 +140,7 @@ float CalcFogLevel(Vector3d v, int cachedFogIndex)
 
   float fl = (fla + flb);
 
-  // Fog density breathes over time -- modulate effective Transp by
+  // Fog density breathes over time: modulate effective Transp by
   // a slow sine seeded by the fog volume index.  The breathe factor
   // depends only on (cf, RealTime); RealTime is constant within a
   // frame, so precompute the 256-entry table once per frame and
@@ -189,10 +189,10 @@ float CalcFogLevel(Vector3d v, int cachedFogIndex)
   // vertical gradient so deeper terrain gets foggier.
   if (IsUnderwater())
   {
-    // Base density multiplier -- scales the horizontal-distance fog.
+    // Base density multiplier: scales the horizontal-distance fog.
     fl *= UWFog_BaseDensityMult;
 
-    // Beer-Lambert camera depth multiplier -- fog increases as camera
+    // Beer-Lambert camera depth multiplier: fog increases as camera
     // goes deeper (exponential curve).
     if (UWFog_CameraDepthMult > 0.01f) {
       float extinction = 1.0f - std::exp(-CameraWaterDepthFactor * 3.5f);
@@ -316,8 +316,8 @@ void DrawScene()
   // GL/D3D render the water surface as a POST-PASS, AFTER all world geometry
   // (terrain, models, shadows). The water surface uses glDepthMask(GL_FALSE)
   // (GLWater.cpp), so it does NOT write depth. If it were drawn before the
-  // models, subsequently-drawn underwater creatures -- which are in front of
-  // the terrain in the depth buffer -- would pass the depth test and paint
+  // models, subsequently-drawn underwater creatures (which are in front of
+  // the terrain in the depth buffer) would pass the depth test and paint
   // over the water, making them visible "through" the surface. As a post-pass
   // the water blends correctly on top of the already-drawn models.
   // The software renderer has no Z-buffer and instead draws the surface from
@@ -434,7 +434,7 @@ void ProcessGame()
   if (DEBUG) ShotsLeft[CurrentWeapon] = WeapInfo[CurrentWeapon].Shots;
 
   // Phase 2.1: build per-frame render context and pass to the renderer.
-  // DrawFrame replaces DrawScene() for GL and Soft -- it calls
+  // DrawFrame replaces DrawScene() for GL and Soft, it calls
   // PreCashGroundModel first, then renders ground, water, sky, models,
   // and shadows via the renderer. Other renderers use the free-function
   // DrawScene().

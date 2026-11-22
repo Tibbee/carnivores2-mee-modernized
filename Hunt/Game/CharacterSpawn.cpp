@@ -1,5 +1,5 @@
 // ==========================================================================
-// CharacterSpawn.cpp -- Character placement and spawning logic
+// CharacterSpawn.cpp: Character placement and spawning logic
 // ==========================================================================
 // Extracted from Characters.cpp.
 
@@ -50,8 +50,6 @@ void PlaceTrophy()
 	for (int c = 0; c < TROPHY2_COUNT; c++)
 	{
 
-		//MessageBox(hwndMain, c.tostring(), "boring", IDOK);
-
 		if (!TrophyRoom2.Body[c].ctype) continue;
 
 		// A body slot can reference a dino that no longer exists in this
@@ -70,17 +68,6 @@ void PlaceTrophy()
 			//do this in addshiptask too
 
 		Characters[ChCount].CType = TrophyRoom2.Body[c].ctype;
-//		Characters[ChCount].tropIndex = c;
-
-//		if (DinoInfo[Characters[ChCount].CType].tCounter >= DinoInfo[TrophyIndex[TrophyRoom2.Body[c].ctype]].trophyTypeCount) continue;
-
-		//Characters[ChCount].CType = TrophyRoom.Body[c].ctype;
-
-		/*
-		if (c < 6) Characters[ChCount].alpha = pi / 2;
-		else if (c < 12) Characters[ChCount].alpha = pi;
-		else if (c < 18) Characters[ChCount].alpha = pi * 3 / 2;
-		else			*/
 
 		ResetCharacter(&Characters[ChCount]);
 
@@ -126,7 +113,7 @@ void PlaceTrophy()
 
 		// Mounts are static exhibits, not live animals: remove them from AI
 		// and animation processing (same sentinel the dropship uses for a
-		// carried dino -- skipped by AnimateCharacters, still rendered).
+		// carried dino, skipped by AnimateCharacters, still rendered).
 		// Without this, mounts run the full hunt-AI path on setup-only
 		// state and kill the room load on the first frame. Phase keeps the
 		// mount's display pose (tropAnim) and FTime stays frozen at 0.
@@ -138,7 +125,6 @@ void PlaceTrophy()
 		// exhibit slot through registerDamage, or even submit a trophy score.
 		Characters[ChCount].Health = 0;
 
-		//DinoInfo[Characters[ChCount].CType].tCounter++;
 		ChCount++;
 	}
 }
@@ -337,18 +323,6 @@ void PlaceCharactersSurvival()
 	for (int w = 0; w < SurvivalWave; w++) waveTotal *= 2;
 	for (int d = 0; d < SurvivalIndexCh - 1; d++) dinoCost *= 3;
 	int dinoIndex = SurvivalIndexCh;
-	
-	//char buff[100];
-	//sprintf(buff, "SurvivalIndexCh %i", SurvivalIndexCh);
-	//MessageBox(hwndMain, buff, "TEST", IDOK);
-	//sprintf(buff, "/nSurvivalWave = %i", SurvivalWave);
-	//MessageBox(hwndMain, buff, "TEST", IDOK);
-	//sprintf(buff, "START-waveTotal %i", waveTotal);
-	//MessageBox(hwndMain, buff, "TEST", IDOK);
-	//sprintf(buff, "START-dinoCost  %i", dinoCost);
-	//MessageBox(hwndMain, buff, "TEST", IDOK);
-	//sprintf(buff, "START-dinoIndex %i", dinoIndex);
-	//MessageBox(hwndMain, buff, "TEST", IDOK);
 
 	while (waveTotal < dinoCost) {
 		dinoCost /= 3;
@@ -476,7 +450,6 @@ void PlaceCharacters()
 	}
 
 	for (int sg = 0; sg < TotalSpawnGroup; sg++){
-	//for (TSpawnGroup sg : spawnGroup) {
 
 		if (!spawnGroup[sg].links.empty()) {
 			const auto& links = spawnGroup[sg].links;
@@ -497,10 +470,8 @@ void PlaceCharacters()
 
 			std::vector<float> ratioScores(links.size(), 0.f);
 			float totalRatio = 0;
-			//int counter[256];
 			for (c = 0; c < linkCount; c++) {
 				ratioScores[c] = 0.f;
-				//counter[c] = 0;
 				const float ratio = packType[links[c].packType].SpawnInfo[links[c].spawnInfo].spawnRatio;
 				if (!IsValidSelectionRatio(ratio))
 					DoHalt("Character placement error: spawn ratios must be non-negative.");

@@ -1,7 +1,7 @@
 #pragma once
 
 // ==========================================================================
-// test_support.h -- Shared fixtures for the loader contract tests
+// test_support.h: Shared fixtures for the loader contract tests
 // ==========================================================================
 // LoaderHalt is the seam the loader tests throw in place of the production
 // DoHalt process boundary (each test TU still defines its own DoHalt).

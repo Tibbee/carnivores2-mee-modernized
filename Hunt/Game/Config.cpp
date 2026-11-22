@@ -1,4 +1,4 @@
-// Config.cpp -- holds the ShowFaces runtime toggle (declared extern in EngineInit.cpp).
+// Config.cpp: holds the ShowFaces runtime toggle (declared extern in EngineInit.cpp).
 
 #include "Hunt.h"
 

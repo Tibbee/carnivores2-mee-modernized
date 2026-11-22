@@ -1,4 +1,4 @@
-// test_menu_resource_entry.cpp -- production menu _RES.TXT/_MENU.TXT reader contracts
+// test_menu_resource_entry.cpp: production menu _RES.TXT/_MENU.TXT reader contracts
 //
 // The menu prefers HUNTDAT/_MENU.TXT and falls back to the legacy _RES.TXT.
 // These tests drive the real ReadCharacters()/ReadWeapons()/ReadPrices()
@@ -461,7 +461,7 @@ TEST(MenuResourceEntry, BuiltInFlashlightBlurbFitsTheShopPanel)
 {
     // The accessory panel draws each line unwrapped at x=424 in the 800-wide
     // menu buffer with a ~7px-per-character font, so roughly 48 characters is
-    // the safe ceiling -- the widest line in any stock .nfo is 48. Nothing in
+    // the safe ceiling, the widest line in any stock .nfo is 48. Nothing in
     // the draw path measures or wraps, so an over-long line silently runs off
     // the panel edge instead of failing.
     ASSERT_FALSE(kFlashlightDescription.empty());
@@ -929,7 +929,7 @@ TEST(MenuResourceEntry, IconLookupFindsEveryRowThroughAnySpelling)
 TEST(MenuResourceEntry, MissingIconOverrideKeepsTheOverrideAndReports)
 {
     // Unchanged original behavior: an override wins even when its file is
-    // missing, so the row shows the empty icon box -- but the failure now
+    // missing, so the row shows the empty icon box, but the failure now
     // reaches the load summary instead of dying silently.
     ResetMenuState();
     LoadDiagnostics::Instance().Clear();
@@ -947,7 +947,7 @@ TEST(MenuResourceEntry, AccessoryDescriptionBlockMirrorsTheIconBlock)
 {
     // Same reader, same grammar, second map. The score key and the display
     // name stay two separate stored keys ('tranq' and 'tranquilizers'); the
-    // row's probe order decides which one wins -- the score key first.
+    // row's probe order decides which one wins, the score key first.
     ResetMenuState();
     TempScript script(
         "tranq = 'huntdat/menu/txt/mod_tranq.nfo'\n"

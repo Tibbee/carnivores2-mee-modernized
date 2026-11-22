@@ -3,7 +3,7 @@
 #include "OpenAL_Loader.h"
 
 // ==========================================================================
-// OpenALDevice.h -- Shared default-device and context lifecycle
+// OpenALDevice.h: Shared default-device and context lifecycle
 // ==========================================================================
 // The standalone menu and the engine each open the default playback device
 // with the same sequence and tear it down in the same order; this header is

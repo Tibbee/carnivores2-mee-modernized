@@ -1,15 +1,15 @@
 #pragma once
 
 // Distance falloff for the water-surface wave displacement applied in
-// PreCashGroundModel (Game/Effects.cpp). Pure header -- no engine globals --
+// PreCashGroundModel (Game/Effects.cpp). Pure header (no engine globals),
 // so the curve is unit-testable without a renderer.
 //
 // The displacement is shared engine state: PreCashGroundModel writes the
 // offset vertices into VMap2 before either renderer draws, so this fade
 // applies identically to the OpenGL and software renderers.
 //
-// Legacy behaviour is a hard cutoff -- full amplitude everywhere except the
-// outermost rings -- which leaves a seam where the last displaced ring meets
+// Legacy behaviour is a hard cutoff: full amplitude everywhere except the
+// outermost rings, which leaves a seam where the last displaced ring meets
 // flat water. A positive falloff rings the amplitude smoothly down to zero
 // before that boundary instead.
 

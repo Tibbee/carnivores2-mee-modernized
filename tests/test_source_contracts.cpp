@@ -1,5 +1,5 @@
 // ==========================================================================
-// test_source_contracts.cpp -- Source-text contracts for wiring that has no
+// test_source_contracts.cpp: Source-text contracts for wiring that has no
 // runtime seam: GLSL block copies, renderer call sites and ordering rules.
 // ==========================================================================
 // Grouped by subsystem, so a rename or reorder fails one case with one owner.

@@ -1,4 +1,4 @@
-// SoundLoader.cpp -- shared checked RIFF decoding for gameplay WAV assets.
+// SoundLoader.cpp: shared checked RIFF decoding for gameplay WAV assets.
 #include "Hunt.h"
 #include "../Audio/WaveReader.h"
 #include <fstream>

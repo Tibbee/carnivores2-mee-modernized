@@ -1,4 +1,4 @@
-// ScriptParse.cpp -- menu _MENU.TXT/_RES.TXT parsing (split from Resources.cpp)
+// ScriptParse.cpp: menu _MENU.TXT/_RES.TXT parsing (split from Resources.cpp)
 // ==========================================================================
 // Strict/lenient script readers for weapons, characters, areas, accessories,
 // prices and .c2map discovery. The engine's parser is
@@ -224,7 +224,7 @@ AreaInfo MakeOldAreaInfo(int index, int price)
 
 	// Make sure the map exists. m_ProjectName stays "area6" (the slot's logical
 	// identity, used by launch assembly and saved-hunt restore), but the vanilla
-	// sixth slot stores its assets as external.map/.rsc -- so whichever basename
+	// sixth slot stores its assets as external.map/.rsc, so whichever basename
 	// actually resolved is recorded in m_MapFile and used at launch. Launching a
 	// name whose files do not exist halts the engine with "Error opening resource
 	// file" (reproduced with prj=huntdat/areas/area6 on stock data), and launching
@@ -587,9 +587,9 @@ float LookupAccessoryScoreMod(const std::string& key, float defaultValue)
  * blocks only, accepted spellings are:
  *
  *   - the score-block key ('camo', 'radar', 'scent', 'double', 'tranq',
- *     'nightvision', 'flashlight', 'observe') -- the canonical form,
+ *     'nightvision', 'flashlight', 'observe'), the canonical form,
  *   - the row's display name ('Cover scent', 'Tranquilizers'),
- *   - the full command string without its leading dash -- kept alive so a
+ *   - the full command string without its leading dash, kept alive so a
  *     mod that already used the accidental compound 'tranq -tranquilizer'
  *     key from the first implementation keeps working.
  *
@@ -610,7 +610,7 @@ static std::string NormalizeAccessoryKey(const std::string& key)
 	return out;
 }
 
-// Strip one pair of surrounding single quotes from a script string value --
+// Strip one pair of surrounding single quotes from a script string value:
 // the same 'path' form the .c2map info block and the character reader
 // accept, and the form the block examples are written in.
 static void StripScriptQuotes(std::string& value)
@@ -625,7 +625,7 @@ static void StripScriptQuotes(std::string& value)
  * Parse the optional 'accessory_icons { ... }' / 'accessory_descriptions
  * { ... }' blocks in _MENU.TXT. Same shape as 'accessories { ... }' but the
  * values are file paths, letting a mod supply its own art or blurb for any
- * accessory -- notably the ones the modernization added, which no stock
+ * accessory, notably the ones the modernization added, which no stock
  * data ships art for:
  *
  *     accessory_icons
@@ -637,7 +637,7 @@ static void StripScriptQuotes(std::string& value)
  *     .
  *
  * Put these blocks in _MENU.TXT only. The engine also reads _RES.TXT, does
- * not know these sections, and stops at the block's '.' closer -- a block
+ * not know these sections, and stops at the block's '.' closer; a block
  * placed there silently truncates the engine's script load.
  *
  * Icons must be 16-bit TGA (the menu art format); LoadPicture() rejects
@@ -782,7 +782,7 @@ void ReadAccessoryPrices(FILE* stream)
  * score-block key (canonical), its display name or its legacy
  * command-derived key; the first match wins. Icon overrides replace the
  * built-in path outright and a missing file leaves the row with the empty
- * icon box, matching the original behavior -- the failure is reported so
+ * icon box, matching the original behavior; the failure is reported so
  * the load summary says why. Text overrides must point at an existing
  * file: a missing one is reported and the row keeps its default path, so
  * the description can then fall back to its built-in text where provided.
@@ -929,7 +929,7 @@ void ReadPrices(FILE* stream)
  *
  * Unlike the MEE parser, we use a proper key/value tokeniser (the MEE
  * code does strstr(line, "txt") which only works because "text" is a
- * substring of "txt" -- a real footgun if anyone renames a key).
+ * substring of "txt", a real footgun if anyone renames a key).
  *
  * Discovered maps are appended to g_AreaInfo unless the map's project
  * name already exists (the script-defined entry wins). Maps whose
@@ -942,7 +942,7 @@ void LoadC2Maps()
 
 	std::error_code ec;
 	if (!fs::is_directory(areasDir, ec)) {
-		// No areas directory -- not a hard error, modder may not have any c2maps
+		// No areas directory: not a hard error, modder may not have any c2maps
 		return;
 	}
 

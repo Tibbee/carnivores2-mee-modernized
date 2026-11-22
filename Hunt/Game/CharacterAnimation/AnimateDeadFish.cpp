@@ -1,6 +1,6 @@
-// AnimateDeadFish.cpp -- split from CharacterAnimation.cpp
+// AnimateDeadFish.cpp: split from CharacterAnimation.cpp
 // ==========================================================================
-// One-time split from CharacterAnimation.cpp; no generator -- edit this file.
+// One-time split from CharacterAnimation.cpp; no generator: edit this file.
 // ==========================================================================
 
 #include "Hunt.h"
@@ -59,13 +59,6 @@ void AnimateDeadFish(TCharacter *cptr)
 		{
 			cptr->pos.y = lh;
 
-			//if (cptr->PPMorphTime > 128)
-			//{
-			//	cptr->PrevPhase = cptr->Phase;
-			//	cptr->PrevPFTime = cptr->FTime;
-			//	cptr->PPMorphTime = 0;
-			//}
-			
 			cptr->Phase = DinoInfo[cptr->CType].deathType[cptr->deathType].die;
 			cptr->FTime = 0;
 			ActivateCharacterFxAquatic(cptr);

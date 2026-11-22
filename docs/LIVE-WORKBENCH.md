@@ -1,4 +1,4 @@
-# Live modder workbench — local preview
+# Live modder workbench: local preview
 
 OpenGL only. Overlay began at `af2aee3` (2026-10-06); atmosphere controls at
 `2b53b5d` and combined collision preview at `38efa89` (2026-10-08). The feature

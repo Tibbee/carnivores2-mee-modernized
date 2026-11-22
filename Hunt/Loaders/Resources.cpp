@@ -138,7 +138,7 @@ static LPVOID AllocDispatch(HANDLE hHeap,
 #endif
 
 // 3-arg _HeapAlloc: forwards to the 4-arg overload with MemoryTag::Global.
-// This is the safe default -- untagged allocations land on the persistent
+// This is the safe default: untagged allocations land on the persistent
 // heap where LevelArena->Reset() cannot invalidate them.
 LPVOID _HeapAlloc(HANDLE hHeap,
                   DWORD dwFlags,
@@ -155,8 +155,8 @@ LPVOID _HeapAlloc(HANDLE hHeap,
 //   otherwise → HeapAlloc on the game heap with HEAP_ZERO_MEMORY.
 //
 // HeapAllocated is incremented for ALL allocations (arena + heap),
-// matching C1. The name is a misnomer -- it's really "total bytes
-// allocated" -- but the counter feeds carnivor.log lines that downstream
+// matching C1. The name is a misnomer, it's really "total bytes
+// allocated", but the counter feeds carnivor.log lines that downstream
 // tooling may parse, so the accounting is preserved verbatim.
 LPVOID _HeapAlloc(HANDLE hHeap,
                   DWORD dwFlags,
@@ -167,7 +167,7 @@ LPVOID _HeapAlloc(HANDLE hHeap,
   return AllocDispatch(hHeap, dwFlags, dwBytes, tag);
 #else
   // In MEM_DEBUG builds, every allocation is recorded so the leak report
-  // has complete coverage -- even call sites that don't use _AllocTrack.
+  // has complete coverage, even call sites that don't use _AllocTrack.
   std::lock_guard<std::mutex> lock(g_AllocMutex);
   if (!g_Allocations) g_Allocations = new std::map<void*, AllocationInfo>();
   LPVOID res = AllocDispatch(hHeap, dwFlags, dwBytes, tag);
@@ -564,7 +564,7 @@ void ReleaseResources()
       // gFace and VLight[0] are raw heap pointers allocated by
       // AllocateMemoryForModel. They are not managed by unique_ptr
       // (~TModel() is default) and must be freed explicitly before
-      // the model is destroyed. Shared helper -- see EngineAPI.h.
+      // the model is destroyed. Shared helper, see EngineAPI.h.
       ReleaseModelBuffers(mptr);
 
       MObjects[m].model.reset();
@@ -656,7 +656,7 @@ void ReleaseGlobalResources()
   //
   // Mirrors C1's ReleaseGlobalResources in Carnivores1/Hunt/Resources.cpp
   // (lines 1220-1256), adapted for C2 ME's larger ChInfo[128] array and
-  // the absence of the menu SFX globals (fxMenuGo/Mov/Amb -- C2 ME handles
+  // the absence of the menu SFX globals (fxMenuGo/Mov/Amb: C2 ME handles
   // menu audio differently and doesn't have them as globals).
 
   for (int c = 0; c < ChInfo.size(); c++)
@@ -672,8 +672,8 @@ void ReleaseGlobalResources()
   // set at every clean shutdown (and polluted the MEM_DEBUG report).
   // All release helpers are null-safe, so unconditional release is correct
   // even when an owner was never loaded (e.g. MPlayerInfo in singleplayer).
-  // Releasing everything here -- before PrintMemoryLeaks and before C++
-  // static teardown -- is also what keeps late global destructors from
+  // Releasing everything here (before PrintMemoryLeaks and before C++
+  // static teardown) is also what keeps late global destructors from
   // calling _HeapFree after the leak tracker is gone.
   ReleaseCharacterInfo(WCircleModel);
   ReleaseCharacterInfo(BagModel);
@@ -695,7 +695,7 @@ void ReleaseGlobalResources()
   ReleaseModel(CompasModel);
   ReleaseModel(Binocular);
 
-  // Menu pictures -- unique_heap_ptr<WORD[]>, so .reset() is enough.
+  // Menu pictures: unique_heap_ptr<WORD[]>, so .reset() is enough.
   PausePic.lpImage.reset();
   ExitPic.lpImage.reset();
   TrophyExit.lpImage.reset();
@@ -767,7 +767,7 @@ void LoadResources()
   if (hfile==INVALID_HANDLE_VALUE)
   {
     // Both filenames come from one project string, so a missing .rsc means the
-    // area's data pair is incomplete -- the .map is usually still there, which
+    // area's data pair is incomplete, the .map is usually still there, which
     // is what makes this read as "the whole game is broken" instead of "this
     // one area is". Name the pair and the fix.
     char sz[512];
@@ -874,7 +874,7 @@ void LoadResources()
     int fb = (FogsList[f].fogRGB >> 00) & 0xFF;
     int fg = (FogsList[f].fogRGB >>  8) & 0xFF;
     int fr = (FogsList[f].fogRGB >> 16) & 0xFF;
-    // Night vision green fog tint removed -- handled by per-frame overlay
+    // Night vision green fog tint removed: handled by per-frame overlay
   }
 
   int RdCount = 0, AmbCount = 0, WtrCount = 0;
@@ -922,9 +922,6 @@ void LoadResources()
     int F = Ambient[a].rdata[0].RFreq;
     int E = Ambient[a].rdata[0].REnvir;
 /////////////////
-
-    //sprintf_s(logt, sizeof(logt),"Env=%d  Flag=%d  Freq=%d\n", E, Ambient[a].rdata[0].Flags, F);
-    //PrintLog(logt);
 
     if (OptDayNight==2)
       for (int r=0; r<Ambient[a].RSFXCount; r++)
@@ -1026,7 +1023,6 @@ void LoadResources()
   LoadPictureTGA(ScorePic, "HUNTDAT\\MENU\\score.tga", MemoryTag::Level);
   conv_pic(ScorePic);
 
-//    ReInitGame();
 }
 
 //================ light map ========================//
@@ -1099,7 +1095,6 @@ void SaveScreenShot()
 
   if (WinW>1024) return;
 
-  //MessageBeep(0xFFFFFFFF);
   CopyHARDToDIB();
 
   bmi.biSize = sizeof(BITMAPINFOHEADER);
@@ -1163,7 +1158,6 @@ void SaveScreenShot()
   }
 
   CloseHandle(hf);
-  //MessageBeep(0xFFFFFFFF);
 }
 
 //===============================================================================================

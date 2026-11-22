@@ -1,4 +1,4 @@
-// test_shader_includes.cpp -- the loader's #include expansion contract.
+// test_shader_includes.cpp: the loader's #include expansion contract.
 //
 // GLSL 3.30 has no include mechanism; the shared flashlight/night-lighting
 // block relies on shaderinclude::ExpandFile being an exact splice. These pin

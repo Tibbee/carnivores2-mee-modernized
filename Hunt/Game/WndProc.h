@@ -1,4 +1,4 @@
-// WndProc.h -- Win32 window procedure surface (split from Hunt.cpp)
+// WndProc.h: Win32 window procedure surface (split from Hunt.cpp)
 #pragma once
 
 #include <windows.h>

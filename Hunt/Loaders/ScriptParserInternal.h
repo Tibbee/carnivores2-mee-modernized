@@ -1,5 +1,5 @@
 // ==========================================================================
-// ScriptParserInternal.h -- cross-TU declarations for the _RES.TXT parser
+// ScriptParserInternal.h: cross-TU declarations for the _RES.TXT parser
 // ==========================================================================
 //
 // The parser is split into grammar-scoped translation units (see

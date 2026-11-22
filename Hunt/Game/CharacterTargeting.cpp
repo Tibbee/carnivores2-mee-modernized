@@ -1,4 +1,4 @@
-// CharacterTargeting.cpp -- auto-extracted from Characters.cpp
+// CharacterTargeting.cpp: auto-extracted from Characters.cpp
 // ==========================================================================
 // Auto-extracted from Characters.cpp
 // ==========================================================================
@@ -11,9 +11,7 @@ void SetNewTargetPlace_Icth(TCharacter *cptr, float R)
 	Vector3d p;
 	int tr = 0;
 
-	//PrintLog("iT");//TEST20200412
 replace:
-	//PrintLog("-");//TEST20200412
 	p.x = cptr->pos.x + siRand(static_cast<int>(R));
 	p.z = cptr->pos.z + siRand(static_cast<int>(R));
 
@@ -46,7 +44,7 @@ replace:
 		}
 	}
 
-	//if (tr < 128)
+	// The old retry budget was 128. The current value is 100.
 	if (tr < 100)
 	{
 		if (!waterNear(p.x, p.z, 50)) goto replace;
@@ -62,18 +60,13 @@ replace:
 }
 void SetNewTargetPlace(TCharacter *cptr, float R)
 {
-
-	//if (cptr->AI < 0) {//STILL NEED THIS FOR CLASSIC AMBIENTS
 	SetNewTargetPlaceRegion(cptr, R);
-	//}
-
 }
 void SetNewTargetPlaceRegion(TCharacter *cptr, float R)
 {
 	Vector3d p;
 	int tr = 0;
 replace:
-	//PrintLog("-");//TEST20200415
 	p.x = cptr->pos.x + siRand(static_cast<int>(R));
 	p.z = cptr->pos.z + siRand(static_cast<int>(R));
 
@@ -120,9 +113,7 @@ void SetNewTargetPlace_Brahi(TCharacter *cptr, float R)
 {
 	Vector3d p;
 	int tr = 0;
-	//PrintLog("bT");//TEST202004111501
 replace:
-	//PrintLog("-");//TEST202004111501
 	p.x = cptr->pos.x + siRand(static_cast<int>(R));
 	if (p.x < 512) p.x = 512;
 	if (p.x > 1018 * 256) p.x = 1018 * 256;
@@ -181,7 +172,6 @@ void SetNewTargetPlaceFish(TCharacter *cptr, float R)
 	Vector3d p;
 	int tr = 0;
 replace:
-	//PrintLog("-");//TEST202004091129
 
 	p.x = cptr->pos.x + siRand(static_cast<int>((R)));
 	p.z = cptr->pos.z + siRand(static_cast<int>((R)));
@@ -229,12 +219,7 @@ replace:
 		((p.z - cptr->pos.z) * (p.z - cptr->pos.z)))));
 	tr = 0;
 
-	//PrintLog("fTY");//TEST202004091129
-
 replace2:
-	//PrintLog("-");//TEST202004091129
-	//targetDepthTemp = siRand(static_cast<int>((R/3)));
-
 	if (cptr->aquaticIdle) {
 		targetDepthTemp = rRand(static_cast<int>((GetLandUpH(p.x, p.z) - (cptr->spcDepth * 0.68) - cptr->depth))); //target slightly higher so it doesn't take forever - correct to 0.75 later
 	}
@@ -272,8 +257,6 @@ replace2:
 			targetDepthTemp = GetLandUpH(p.x, p.z) - (cptr->spcDepth * spcdm);
 		}
 	}
-
-	//skipY:
 
 	cptr->tgtime = 0;
 	cptr->tgx = p.x;

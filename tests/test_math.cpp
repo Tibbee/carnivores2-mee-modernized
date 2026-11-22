@@ -1,5 +1,5 @@
 // ==========================================================================
-// test_math.cpp -- Tests linked to the production Hunt/Math/Vector.cpp
+// test_math.cpp: Tests linked to the production Hunt/Math/Vector.cpp
 // ==========================================================================
 // Do not duplicate the math implementations: gameplay distance regressions
 // must fail here even when an optimization originated in rendering work.

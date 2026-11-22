@@ -1,5 +1,5 @@
 // ==========================================================================
-// SoftTerrain.cpp -- Software renderer terrain and ground rendering
+// SoftTerrain.cpp: Software renderer terrain and ground rendering
 //
 // Split from the original monolithic RenderSoft.cpp.
 // ==========================================================================
@@ -15,7 +15,6 @@ void _RenderObject(int x, int y)
 
   if (!MObjects[ob].model)
   {
-    //return;
     sprintf_s(logt, sizeof(logt),"Incorrect model at [%d][%d]!", x, y);
     DoHalt(logt);
   }
@@ -314,7 +313,6 @@ void ClipVector(CLIPPLANE& C, int vn)
     cp[vn+3] = cp[vn+4];
     cp[vn+4] = cp[vn+5];
     cp[vn+5] = cp[vn+6];
-    //memcpy(&cp[vn], &cp[vn+1], (15-vn)*sizeof(ClipPoint));
   }
   if (ClipRes == 1)
   {
@@ -328,7 +326,6 @@ void ClipVector(CLIPPLANE& C, int vn)
   {
     u++;
     vused++;
-    //memcpy(&cp[vn+1], &cp[vn], (15-vn)*sizeof(ClipPoint));
     cp[vn+6] = cp[vn+5];
     cp[vn+5] = cp[vn+4];
     cp[vn+4] = cp[vn+3];
@@ -546,9 +543,8 @@ void DrawTPlaneClip(BOOL SECONT)
   for (u=0; u<vused; u++) ClipVector(ClipD,u);
   if (vused<3) return;
 
-  //float dy = -1.1f;
-
-  //if (WATERREVERSE) dy = 0;
+  // The old water-reverse path used dy = -1.1f, then forced dy = 0 when
+  // WATERREVERSE was set. The current projection handles both cases.
   for (u=0; u<vused; u++)
   {
     cp[u].ev.scrx = VideoCX - static_cast<int>((cp[u].ev.v.x / cp[u].ev.v.z * CameraW));

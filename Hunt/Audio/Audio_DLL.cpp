@@ -1,4 +1,4 @@
-// Audio_DLL.cpp -- OpenAL Soft backend with optional legacy DirectSound DLL support
+// Audio_DLL.cpp: OpenAL Soft backend with optional legacy DirectSound DLL support
 // Keeps the same public API signatures as the original DLL-based system
 // so the call sites in the engine need zero changes.
 
@@ -115,7 +115,7 @@ static void EnsureEnvRuntime() {
     }
 }
 // field: 0=decay (s, 0.1-20), 1=decayHF (ratio, 0.1-2), 2=diffusion (0-1),
-// 3=reverb (mB, -10000-0). room/envID are intentionally not settable -- the
+// 3=reverb (mB, -10000-0). room/envID are intentionally not settable, the
 // EFX path does not consume them, so a knob would be wired to nothing.
 bool Audio_SetEnvParam(int env, int field, float v)
 {
@@ -381,19 +381,19 @@ void InitAudioSystem(HWND hw, HANDLE hlog, int driver)
             iSoundActive = 1;
             return;
         }
-        PrintLog("DirectSound: legacy audio DLL not found — falling back to OpenAL Soft\n");
+        PrintLog("DirectSound: legacy audio DLL not found; falling back to OpenAL Soft\n");
     }
     g_AudioBackend = AudioBackend::OpenALSoft;
     if (!LoadOpenAL()) {
-        PrintLog("OpenAL: loader unavailable — audio disabled\n");
+        PrintLog("OpenAL: loader unavailable; audio disabled\n");
         return;
     }
     const OpenALDeviceResult opened = OpenOpenALDevice(alDevice, alContext);
     if (opened != OpenALDeviceResult::Ok) {
         if (opened == OpenALDeviceResult::NoDevice)
-            PrintLog("OpenAL: no default audio device — audio disabled\n");
+            PrintLog("OpenAL: no default audio device; audio disabled\n");
         else
-            PrintLog("OpenAL: failed to create context — audio disabled\n");
+            PrintLog("OpenAL: failed to create context; audio disabled\n");
         UnloadOpenAL();
         return;
     }
@@ -401,7 +401,7 @@ void InitAudioSystem(HWND hw, HANDLE hlog, int driver)
     g_CurrentEnv = -1;
     iSoundActive = 1; // Common cleanup also handles partial source/thread setup.
     if (!CreateAudioSources()) {
-        PrintLog("OpenAL: source setup failed — audio disabled\n");
+        PrintLog("OpenAL: source setup failed; audio disabled\n");
         Audio_Shutdown();
         return;
     }
@@ -409,7 +409,7 @@ void InitAudioSystem(HWND hw, HANDLE hlog, int driver)
     g_AudioShutdown = false;
     hAudioThread = CreateThread(nullptr, 0, ProcessAudioThread, nullptr, 0, &AudioTId);
     if (!hAudioThread) {
-        PrintLog("OpenAL: ambient worker creation failed — audio disabled\n");
+        PrintLog("OpenAL: ambient worker creation failed; audio disabled\n");
         Audio_Shutdown();
         return;
     }
@@ -785,7 +785,7 @@ void Audio_UploadGeometry()
         return;
     }
 
-    // OpenAL Soft has no terrain-occlusion equivalent -- discard.
+    // OpenAL Soft has no terrain-occlusion equivalent: discard.
 }
 
 namespace c2audio {

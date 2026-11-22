@@ -1,4 +1,4 @@
-// test_sound_loader_entry.cpp -- production WAV-loader failure contract
+// test_sound_loader_entry.cpp: production WAV-loader failure contract
 
 #include <gtest/gtest.h>
 

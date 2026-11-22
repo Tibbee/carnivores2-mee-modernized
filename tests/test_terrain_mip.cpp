@@ -1,4 +1,4 @@
-// Unit tests for Hunt/Core/TerrainMip.h -- the mip-level policy shared by the
+// Unit tests for Hunt/Core/TerrainMip.h: the mip-level policy shared by the
 // software rasterisers and the GL terrain texture array.
 #include <gtest/gtest.h>
 

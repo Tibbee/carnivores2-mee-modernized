@@ -6,28 +6,18 @@
 
 void AddWCircle(float x, float z, float scale)
 {
-  // Bounds guard. WCircles is a fixed-size array (WCircles[2096] in
-  // GameState.h). AddWCircle is the ONLY writer that increments WCCount,
-  // and it is called from AnimateFish's per-particle loop
-  // (CharacterAnimation.cpp ~line 3665), which is gated by
-  //   pdistSq < ((ctViewR + 20) * 256) ^ 2
-  // i.e. "only create particles within player render distance". At high
-  // view distance (180+) on a map with many aquatic ambients (e.g.
-  // plesiosaurs wading on a beach), the activation radius becomes huge,
-  // so many swimmers concurrently spawn water circles every frame.
-  // Circles only expire after FTime >= 2000 (AnimateProcesses in Trophy.cpp),
-  // so the spawn rate outruns the expiry rate and WCCount climbs past 2096,
-  // writing out of bounds and clobbering the globals declared immediately
-  // after WCircles in GameState.h (Snow, DemoPoint, killerDino, Players[],
-  // PlayerPos/CameraPos, DirectDraw pointers...) -> hard crash.
+  // Capacity guard. WCircles is a fixed 2096-entry array, and AddWCircle is
+  // the only writer that increments WCCount. AnimateFish calls it once per
+  // particle burst while the hunter is within the creature's particle range.
+  // At high view distance with many swimmers, the spawn rate can outrun the
+  // 2000 ms ripple lifetime. WCCount then walks past the end of the array and
+  // overwrites the globals declared after it (Snow, DemoPoint, Players, ...),
+  // which crashes the game.
   //
-  // AddElementsA already guards Elements[700] the same way ("if (ElCount
-  // > 697) ..."); this mirrors that protection. Dropping the newest
-  // circle when full is O(1) and visually harmless: the array is only
-  // reached at all in the extreme view-distance + many-swimmer case,
-  // and the dropped ripples are far/short-lived anyway.
-  // Derived from the array rather than repeating its size, so the guard and
-  // the declaration cannot drift apart.
+  // Drop the newest circle when full. The array is only reached in that
+  // extreme case, and the dropped ripple is far away and short-lived. This
+  // mirrors the Elements[700] guard in AddElementsA. The capacity comes from
+  // the array itself, so the guard cannot drift from the declaration.
   static const int kWCircleCapacity =
       static_cast<int>(sizeof(WCircles) / sizeof(WCircles[0]));
   if (WCCount >= kWCircleCapacity) {

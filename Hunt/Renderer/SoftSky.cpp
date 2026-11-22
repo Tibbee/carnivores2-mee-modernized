@@ -1,5 +1,5 @@
 // ==========================================================================
-// SoftSky.cpp -- Software renderer sky plane rendering
+// SoftSky.cpp: Software renderer sky plane rendering
 //
 // Split from the original monolithic RenderSoft.cpp.
 // ==========================================================================
@@ -63,7 +63,7 @@ void RenderSkyPlane()
   //       cloud rows leaned by up to the full offset while turning.
   //   1 = world-level projected plane. Level with the world (no
   //       camera-coupled tilt); sky_horizon_drop lowers the compression
-  //       singularity to a fixed elevation below the true horizon -- the C1
+  //       singularity to a fixed elevation below the true horizon, the C1
   //       offset's effect, but as a world-elevation shift, so the canopy
   //       never leans while turning. Implemented, but banded: there is no
   //       software sky mip chain, so the canopy aliases near the horizon.

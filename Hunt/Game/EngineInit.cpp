@@ -1,4 +1,4 @@
-// EngineInit.cpp -- engine bootstrap (InitEngine/ShutDownEngine + helpers)
+// EngineInit.cpp: engine bootstrap (InitEngine/ShutDownEngine + helpers)
 // ==========================================================================
 // config.cfg creation/loading lives in ConfigFile.cpp (split 2026-10-17).
 // ==========================================================================
@@ -306,7 +306,7 @@ void InitEngine()
   // here instead of in Heap).
   //
   // Defensive: verify the smart pointer layout assumption that all of
-  // Phase 5 depends on -- if sizeof(unique_heap_ptr<T>) ever drifts
+  // Phase 5 depends on, if sizeof(unique_heap_ptr<T>) ever drifts
   // away from a raw pointer, every struct field we migrated will
   // silently change size and break the save-game / multiplayer
   // protocols. C1 has the same static_assert in its InitEngine.
@@ -317,8 +317,8 @@ void InitEngine()
   LevelArena = new MemoryArena(LEVEL_ARENA_SIZE, "LevelArena");
 
   // Phase 5E: tag as MemoryTag::Global. This is a one-time
-  // allocation in InitEngine that lives for the whole session --
-  // it backs the "null" texture at index 255 (used as a fallback
+  // allocation in InitEngine that lives for the whole session. It backs the
+  // "null" texture at index 255 (used as a fallback
   // when a model references a missing texture). It's released by
   // ReleaseGlobalResources at shutdown. Goes to the heap, not the
   // arena, because it must survive all LevelArena->Reset() calls.
@@ -416,7 +416,7 @@ OptFpsLimit = kFpsLimitDefault;  // 0 remains available for unlimited
   // Default key bindings (mirror Menu Options::Default). LoadTrophy()
   // overwrites these from the save; without defaults a missing/short save
   // (first launch, pre-modernization file) leaves KeyMap zeroed and every
-  // bound action -- notably sprint -- dead until the user rebinds in the menu.
+  // bound action (notably sprint), dead until the user rebinds in the menu.
   KeyMap.fkForward = 'W';
   KeyMap.fkBackward = 'S';
   KeyMap.fkSLeft = 'A';
@@ -513,7 +513,7 @@ void ShutDownEngine()
   // down the arena. Must run AFTER Release* (so the per-level
   // allocations and global allocations have been released) and BEFORE
   // delete LevelArena (so the pointer values in the report are still
-  // valid -- the report is informational only, but the doc explicitly
+  // valid, the report is informational only, but the doc explicitly
   // notes that printing after the arena is freed is wasteful). In
   // non-MEM_DEBUG builds the call is a no-op (the function expands to
   // a single branch and returns immediately).

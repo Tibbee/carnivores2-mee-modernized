@@ -1,4 +1,4 @@
-// Unit tests for Hunt/Core/Flashlight.h -- the beam policy the GL shaders and
+// Unit tests for Hunt/Core/Flashlight.h: the beam policy the GL shaders and
 // the game state both read. The shader blocks in shaders/*.frag re-implement
 // ConeTerm/DistanceTerm/SurfaceGain by hand (GLSL has no way to include this
 // header), so the values pinned here are the curve those shaders must match.
@@ -139,7 +139,7 @@ TEST(FlashlightTest, HeadroomCurveKeepsLitTerrainBelowClipping)
     }
 
     // Only the surfaces a hunter needs to see by torchlight have to gain
-    // several stops. Bright ones are meant to be left almost alone -- asking
+    // several stops. Bright ones are meant to be left almost alone, asking
     // for 2x there is what produced the flat wash in the first place.
     EXPECT_GT(0.06f * (1.0f + kPeak * FlashlightSurfaceGain(0.06f)) / 0.06f, 2.0f);
     EXPECT_GT(0.25f * (1.0f + kPeak * FlashlightSurfaceGain(0.25f)) / 0.25f, 1.8f);

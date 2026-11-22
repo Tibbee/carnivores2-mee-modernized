@@ -1,9 +1,9 @@
 #pragma once
 
-// -- Define UNICODE for Wide Characters WCHAR (extra symbols, Japanese Text, etc)
+// Define UNICODE for Wide Characters WCHAR (extra symbols, Japanese Text, etc)
 //#define UNICODE
 
-// -- Define no secure warnings for sanity when compiling
+// Define no secure warnings for sanity when compiling
 #ifndef _CRT_SECURE_NO_WARNINGS
 //#define _CRT_SECURE_NO_WARNINGS
 #endif
@@ -690,7 +690,7 @@ void ShowErrorMessage(const std::string&);
 // Path of the missing half of an area's <basename>.map/.rsc pair, or an empty
 // string when both exist. The engine derives both filenames from the single
 // "prj=" token it is launched with (LaunchArgs.h), so this is the same test the
-// launch itself will run -- not a stricter one.
+// launch itself will run, not a stricter one.
 std::string MissingAreaFile(const std::string& base);
 void PrintLogSeparater();
 void HuntWindowResize();

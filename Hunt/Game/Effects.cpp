@@ -221,7 +221,7 @@ void PreCashGroundModel()
         // where the last displaced ring met flat water. WaterWaveFade ramps the
         // amplitude to zero across OptWaterWaveFadeRings rings before that
         // boundary instead; at 0 rings it reproduces the legacy gate exactly.
-        // Shared engine state -- VMap2 feeds the OpenGL and software renderers
+        // Shared engine state: VMap2 feeds the OpenGL and software renderers
         // alike, so this affects both.
         const float waveFade = WaterWaveFade(r, ctViewR, OptWaterWaveFadeRings);
 

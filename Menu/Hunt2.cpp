@@ -332,7 +332,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdLi
 
 		MenuAudioInit();
 
-		// -- Message Loop
+		// Message Loop
 		std::cout << "Entering Messages Loop." << std::endl;
 
 		while (true)
@@ -347,7 +347,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdLi
 			{
 				ProcessMenu();
 
-				// FPS limiter -- honours the user's FPS limit setting
+				// FPS limiter: honours the user's FPS limit setting
 				// through the shared option table (Core/Constants.h).
 				static framelimiter::FrameLimiter frameLimiter;
 				frameLimiter.WaitUntilFrameEnd(FpsLimitTarget(g_Options.OptFpsLimit));
@@ -367,7 +367,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdLi
 		ss << "An std::runtime_error exception has occurred, here are some details:\r\n" << e.what() << "\r\n";
 		std::cout << ss.str() << std::endl;
 		
-		//MessageBox(HWND_DESKTOP, "A fatal exception has occured and Menu2 must close.\r\nPlease refer to the `menu.log`", "Runtime Exception", MB_OK | MB_ICONERROR);
 		
 		std::string s = ss.str();
 		ss.str(""); ss.clear();
@@ -380,8 +379,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdLi
 		ss << "\r\n! UNCAUGHT EXCEPTION: C++ Standard Exception !\r\n";
 		ss << "An std::exception has occurred but was not handled, here are some details:\r\n" << e.what() << "\r\n";
 		std::cout << ss.str() << std::endl;
-
-		//MessageBox(HWND_DESKTOP, "A fatal exception has occured and Menu2 must close.\r\nPlease refer to the `menu.log`", "Runtime Exception", MB_OK | MB_ICONERROR);
 
 		std::string s = ss.str();
 		ss.str(""); ss.clear();

@@ -1,9 +1,9 @@
 // ==========================================================================
-// CharacterAwareness.h -- Single hunter-stimulus resolver
+// CharacterAwareness.h: Single hunter-stimulus resolver
 // ==========================================================================
 // Migration step 1 of the hunter-awareness redesign (design review:
 // CarnivoresDoc/architecture/hunter-awareness-review.md). The three event
-// channels -- heard gunshot, direct hit and hunter call -- share one resolver
+// channels (heard gunshot, direct hit and hunter call) share one resolver
 // that owns eligibility, awareness priority, the flee/pursue classification,
 // the reaction timer and the stored event position.
 //

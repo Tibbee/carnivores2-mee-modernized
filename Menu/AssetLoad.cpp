@@ -1,4 +1,4 @@
-// AssetLoad.cpp -- TGA/WAV/text asset loading (split from Resources.cpp)
+// AssetLoad.cpp: TGA/WAV/text asset loading (split from Resources.cpp)
 // ==========================================================================
 // The menu's picture, wave and text loaders plus the Picture/SoundFX
 // lifetime helpers they are built on.

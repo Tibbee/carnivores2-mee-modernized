@@ -1,5 +1,5 @@
 // ==========================================================================
-// ScriptParserCommon.cpp -- shared _RES.TXT script-parser helpers
+// ScriptParserCommon.cpp: shared _RES.TXT script-parser helpers
 // ==========================================================================
 //
 // Extracted mechanically from ScriptParser.cpp (see

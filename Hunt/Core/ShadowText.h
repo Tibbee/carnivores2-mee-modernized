@@ -5,7 +5,7 @@
 
 // Shared by the menu EXE and both renderers: every on-screen text pass draws
 // the same 1px drop shadow, but each copy spelled the SetTextColor / TextOut
-// pair out itself. This is the one rule -- transparent background, shadow
+// pair out itself. This is the one rule, transparent background, shadow
 // first at (+1, +1), then the main pass at the exact position.
 //
 // The shadow colour is a parameter because two spellings exist in the tree:

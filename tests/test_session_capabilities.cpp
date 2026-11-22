@@ -1,4 +1,4 @@
-// test_session_capabilities.cpp -- stable session identity for startup policy.
+// test_session_capabilities.cpp: stable session identity for startup policy.
 //
 // GameMode is a mutable overlay slot; these tests pin the capability matrix
 // that startup code must use instead of re-reading the mode after init.

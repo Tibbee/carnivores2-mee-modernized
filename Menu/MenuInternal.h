@@ -1,4 +1,4 @@
-// MenuInternal.h -- state shared by the split menu translation units
+// MenuInternal.h: state shared by the split menu translation units
 // (Menu.cpp keeps the controller; MenuDraw.cpp owns drawing, MenuInput.cpp input)
 // ==========================================================================
 // The standalone menu's UI shell is split across translation units. This
@@ -222,7 +222,7 @@ const char st_DisplayModeText[kDisplayModeCount][16] = { "Windowed", "Fullscreen
 // Accessory indices. MenuHunt[3].Item and g_UtilInfo stay parallel and fully
 // populated (see UtilInfo note in Hunt.h), so launch/smod code can index
 // both arrays with these. NOTE: _iceage inserts "Supply drop" at slot 4
-// and shifts NV/tranq -- these constants are C2-only.
+// and shifts NV/tranq, these constants are C2-only.
 constexpr int kAccCamo = 0;
 constexpr int kAccRadar = 1;
 constexpr int kAccScent = 2;

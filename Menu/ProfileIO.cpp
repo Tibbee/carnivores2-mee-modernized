@@ -1,4 +1,4 @@
-// ProfileIO.cpp -- binary trophy/profile save IO (split from Resources.cpp)
+// ProfileIO.cpp: binary trophy/profile save IO (split from Resources.cpp)
 // ==========================================================================
 // The legacy fixed-size profile blob (1660 bytes on C2, 1664 on Ice Age)
 // that the menu writes and the engine's trophy loader reads.

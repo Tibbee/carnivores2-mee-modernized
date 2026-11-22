@@ -1,4 +1,4 @@
-// CharacterMovement.cpp -- auto-extracted from Characters.cpp
+// CharacterMovement.cpp: auto-extracted from Characters.cpp
 // ==========================================================================
 // Auto-extracted from Characters.cpp
 // ==========================================================================
@@ -69,7 +69,6 @@ replace1:
 }
 void MoveCharacterFish(TCharacter *cptr, float dx, float dz)
 {
-	//return;
 	Vector3d p = cptr->pos;
 
 	if (CheckPlaceCollisionFish(cptr, p, cptr->depth,
@@ -101,14 +100,11 @@ void MoveCharacterFish(TCharacter *cptr, float dx, float dz)
 	p = cptr->pos;
 
 	p.x += dx / 4;
-	//if (!CheckPlaceCollision2(p)) cptr->pos = p;
 	p.z += dz / 4;
-	//if (!CheckPlaceCollision2(p)) cptr->pos = p;
 	cptr->pos = p;
 }
 void MoveCharacter(TCharacter *cptr, float dx, float dz, BOOL wc, BOOL mc)
 {
-	//return;
 	Vector3d p = cptr->pos;
 
 	if (CheckPlaceCollision2(cptr, p, wc))
@@ -134,8 +130,6 @@ void MoveCharacter(TCharacter *cptr, float dx, float dz, BOOL wc, BOOL mc)
 	p = cptr->pos;
 
 	p.x += dx / 4;
-	//if (!CheckPlaceCollision2(p)) cptr->pos = p;
 	p.z += dz / 4;
-	//if (!CheckPlaceCollision2(p)) cptr->pos = p;
 	cptr->pos = p;
 }

@@ -1,5 +1,5 @@
 // ==========================================================================
-// GLFlashlight.cpp -- world-only flashlight beam (GL renderer)
+// GLFlashlight.cpp: world-only flashlight beam (GL renderer)
 // ==========================================================================
 //
 // The beam is forward lighting inside the existing world shaders, not a

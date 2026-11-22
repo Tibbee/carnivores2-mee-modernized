@@ -1,5 +1,5 @@
 // ==========================================================================
-// CharacterInternal.h -- Internal declarations shared across Character module
+// CharacterInternal.h: Internal declarations shared across Character module
 // ==========================================================================
 // Functions declared here are used by multiple Character/*.cpp files but are
 // not exposed to the rest of the engine (not in EngineAPI.h).
@@ -60,7 +60,7 @@ float CorrectedAlpha(float a, float b);
 // `groups`/`groupCount` are `DinoInfo[...].idleGroup` with `idleGroupCount`
 // (or the idle2 pair); `currentGroup` is the matching
 // `cptr->currentIdleGroup`/`currentIdle2Group`. Returns true when the phase
-// came from a group -- the caller must then skip the rest of its phase
+// came from a group, the caller must then skip the rest of its phase
 // selection; false when no group started and `fallbackPhase` was assigned.
 // Callers keep their own gate (state, corpse-carried, water).
 inline int IdleGroupCount(const TDinoIdleType& group)
@@ -228,9 +228,9 @@ inline bool ShouldPromoteFixedPursuitToTracking(const TCharacter* cptr,
         dx * dx + dz * dz, attackReach * attackReach);
 }
 
-// A pack member without its own tracking follows the pack's hunt anchor --
-// the position of the packmate that is currently tracking the hunter, while
-// it is fresh -- and falls back to the leader's live position; when afraid it
+// A pack member without its own tracking follows the pack's hunt anchor (the
+// position of the packmate that is currently tracking the hunter, while it is
+// fresh), and falls back to the leader's live position; when afraid it
 // flees radially away from that point. The leader itself only follows a fresh
 // anchor: without one it keeps its own event or wander destination instead of
 // freezing on its own position. The anchor is a packmate's position, never

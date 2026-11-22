@@ -1,4 +1,4 @@
-// test_legacy_scalar_differential.cpp -- recovered values vs the legacy oracle
+// test_legacy_scalar_differential.cpp: recovered values vs the legacy oracle
 //
 // The hardening regressions happened because the new readers narrowed the
 // accepted grammar instead of preserving it. The contract these tests pin is

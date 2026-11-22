@@ -1,5 +1,5 @@
 // ==========================================================================
-// SoftHUD.cpp -- Software renderer HUD and 2D overlay rendering
+// SoftHUD.cpp: Software renderer HUD and 2D overlay rendering
 //
 // Split from the original monolithic RenderSoft.cpp.
 // ==========================================================================
@@ -22,8 +22,8 @@ void STTextOut(int x, int y, const char* t, int color)
 // The menu input has always been shared engine code (Hunt.cpp handles VK_F10
 // in WM_SYSKEYDOWN and the arrows/PgUp/PgDn/D keys in WM_KEYDOWN, with no
 // #ifdef around either), but only GLUI.cpp ever DREW it. In software mode the
-// keys therefore mutated live parameters -- including the water wave
-// amplitudes -- with nothing on screen showing it, which made F10 look broken
+// keys therefore mutated live parameters, including the water wave
+// amplitudes, with nothing on screen showing it, which made F10 look broken
 // while it was silently changing state.
 //
 // The parameter rows come from Workbench/TuningOverlay.h, the same provider
@@ -546,8 +546,8 @@ void Activate3DHardware()
   // ShutDown3DHardware(), which deletes g_SoftRenderer and nulls it; the game
   // loop then dispatches through the null-guarded
   // `if (g_SoftRenderer) g_SoftRenderer->DrawFrame(ctx)` (Hunt.cpp), so a
-  // renderer that is never re-created silently skips ALL 3D drawing -- no
-  // terrain, sky, water or models -- and the scene stays black after a
+  // renderer that is never re-created silently skips ALL 3D drawing, no
+  // terrain, sky, water or models, and the scene stays black after a
   // reload, while the GDI HUD text (drawn on the window DC, not the DirectDraw
   // surface) keeps appearing normally. GL already re-creates here for exactly
   // this reason; the software path did not, which is why only v_soft showed it.

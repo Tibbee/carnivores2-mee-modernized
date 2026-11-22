@@ -1,4 +1,4 @@
-// WndProc.cpp -- Win32 window procedure and menu/mode transitions
+// WndProc.cpp: Win32 window procedure and menu/mode transitions
 // (split from Hunt.cpp)
 // ==========================================================================
 // The window procedure owns input routing: focus handling, workbench UI
@@ -47,7 +47,7 @@ static void EnterMenuMode() // Escape from gameplay
     g_GameMode = EnterMenuState(g_GameMode, g_SavedOverlayMode);
     CaptureMouse(true);
   }
-  // else: the hunt is ending (evacuation countdown running) -- do not open
+  // else: the hunt is ending (evacuation countdown running), do not open
   // a new prompt onto it and leave the view alone, so a scoped weapon stays
   // scoped through the evacuation like the original.
 }
@@ -185,7 +185,7 @@ LONG APIENTRY MainWndProc( HWND hWnd, UINT message, UINT wParam, LONG lParam)
       SetFullScreen();
       return 0;
     }
-    // F10 is a system key -- handle it here, not in WM_KEYDOWN
+    // F10 is a system key: handle it here, not in WM_KEYDOWN
     if (static_cast<int>(wParam) == VK_F10) {
       UnderwaterDebugMenu = !UnderwaterDebugMenu;
       if (UnderwaterDebugMenu) {
@@ -445,7 +445,7 @@ LONG APIENTRY MainWndProc( HWND hWnd, UINT message, UINT wParam, LONG lParam)
   // DefWindowProc paint anything. If it does, DefWindowProc fills the
   // window with the background brush (black by default), which
   // manifests as a black screen after any event that generates
-  // WM_PAINT -- Alt-tabbing back, uncovering the window, and crucially
+  // WM_PAINT, Alt-tabbing back, uncovering the window, and crucially
   // for the OpenGL renderer, external screenshot tools that send
   // WM_PRINT -> WM_PRINTCLIENT -> WM_PAINT.
   //

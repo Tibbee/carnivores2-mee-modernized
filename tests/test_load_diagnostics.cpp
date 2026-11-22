@@ -1,4 +1,4 @@
-// test_load_diagnostics.cpp -- load policy and recovery diagnostics
+// test_load_diagnostics.cpp: load policy and recovery diagnostics
 //
 // The Lenient/Strict policy is what keeps legacy mod data loadable while
 // still giving CI and mod authors a way to fail on the first recoverable

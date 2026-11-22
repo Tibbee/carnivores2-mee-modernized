@@ -1,5 +1,5 @@
 // ==========================================================================
-// test_idle_group_select.cpp -- Shared idle-group phase selection
+// test_idle_group_select.cpp: Shared idle-group phase selection
 // ==========================================================================
 // Pins SelectIdleGroupPhase(), the merged selector behind the per-dino
 // animators (AnimateBrahi, AnimateBrahiOld, AnimateClassicAmbient,

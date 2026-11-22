@@ -1,6 +1,6 @@
 #pragma once
 // ==========================================================================
-// BoundFit.h -- pure 2D oriented-footprint math for ofBOUND collision boxes
+// BoundFit.h: pure 2D oriented-footprint math for ofBOUND collision boxes
 // ==========================================================================
 // Used by CalcBoundBox (fit at load) and by the three bound consumers for
 // fitted boxes. Header-only and engine-state free so the rules stay

@@ -1,7 +1,7 @@
 #pragma once
 
 // ==========================================================================
-// TgaFormat.h -- Header layout and acceptance rule for 16-bit TGA pictures
+// TgaFormat.h: Header layout and acceptance rule for 16-bit TGA pictures
 // ==========================================================================
 // Shipped and modded picture/menu art is 16-bit uncompressed truecolor (5551)
 // TGA with no palette. The engine's picture loader and the menu's resource

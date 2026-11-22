@@ -1,4 +1,4 @@
-// test_picture_loader_entry.cpp -- production BMP/TGA-loader contracts
+// test_picture_loader_entry.cpp: production BMP/TGA-loader contracts
 
 #include <gtest/gtest.h>
 

@@ -1,5 +1,5 @@
-// AudioTypes.h -- Audio-related type definitions
-// Extracted from Hunt.h (Phase 0.1 -- Split god header into focused headers)
+// AudioTypes.h: Audio-related type definitions
+// Extracted from Hunt.h (Phase 0.1: Split god header into focused headers)
 #pragma once
 
 #include <vector>
@@ -13,7 +13,7 @@ struct TSFX
 
 // Phase 5B.1: sizeof(TSFX) grows from 8 (int + raw pointer) to 16+ bytes.
 static_assert(sizeof(TSFX) > 8,
-              "TSFX is back to its old 8-byte raw-pointer layout — the Phase 5B.1 "
+              "TSFX is back to its old 8-byte raw-pointer layout; the Phase 5B.1 "
               "std::vector migration was reverted. Re-apply the migration or update "
               "the doc.");
 

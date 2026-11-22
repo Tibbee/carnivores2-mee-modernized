@@ -1,6 +1,6 @@
-// AnimateIcth.cpp -- split from CharacterAnimation.cpp
+// AnimateIcth.cpp: split from CharacterAnimation.cpp
 // ==========================================================================
-// One-time split from CharacterAnimation.cpp; no generator -- edit this file.
+// One-time split from CharacterAnimation.cpp; no generator: edit this file.
 // ==========================================================================
 
 #include "Hunt.h"
@@ -43,11 +43,6 @@ TBEGIN:
 	float pdistSq = playerdx * playerdx + playerdz * playerdz;
 	float playerdy = PlayerY - cptr->pos.y;
 	float pdistUpSq = pdistSq + playerdy * playerdy;
-
-	//	if (cptr->AfraidTime && !(_Phase == ICTH_FLY || _Phase == ICTH_LANDING || _Phase == ICTH_FLY2 || _Phase == ICTH_TAKEOFF || _Phase == ICTH_WINGUP_WATER || _Phase == ICTH_WINGUP_LAND))
-	//	{
-	//		cptr->wingUp = true;
-	//	}
 
 	if (GetLandUpH(cptr->pos.x, cptr->pos.z) - GetLandH(cptr->pos.x, cptr->pos.z) > 20)
 		cptr->StateF |= csONWATER;
@@ -471,7 +466,6 @@ ENDPSELECT:
 		}
 	else currspeed = 0;
 
-	//if (cptr->AfraidTime) currspeed *= 1.5;
 	if (dalpha > pi) currspeed *= -1;
 
 	if (cptr->currentIdle2Group >= 0) {

@@ -1,4 +1,4 @@
-// ConfigIO.cpp -- menu-side config.cfg read/write (split from Resources.cpp)
+// ConfigIO.cpp: menu-side config.cfg read/write (split from Resources.cpp)
 // ==========================================================================
 // The menu writes the keys it owns and merges them byte-preservingly with
 // everything else (Core/ConfigMerge.h); the engine reader lives in
@@ -22,7 +22,7 @@
 #include "Core/MovementMode.h"
 
 // ================================================================
-// config.cfg -- text-based settings file
+// config.cfg: text-based settings file
 // ================================================================
 // Format: one setting per line, "key value".
 // Lines starting with '#' are comments.  Unknown keys are ignored.
@@ -49,7 +49,7 @@ void SaveConfig()
 	}
 
 	// Fresh renderings of every key this build owns, in canonical order.
-	// Conditional keys (resolution, hunt_*) are present only when valid --
+	// Conditional keys (resolution, hunt_*) are present only when valid;
 	// a missing entry means "leave any existing line alone, append nothing".
 	std::vector<std::pair<std::string, std::string>> fresh;
 	fresh.emplace_back("renderer", std::to_string(g_Options.RenderAPI));
@@ -94,7 +94,7 @@ void SaveConfig()
 		// First run: canonical file, exactly as before (CRLF like the engine's
 		// CreateDefaultConfig template; written in binary mode below).
 		output = "# Carnivores 2 Modder's Engine configuration\r\n";
-		output += "# Edit by hand if needed — values are validated on load.\r\n";
+		output += "# Edit by hand if needed; values are validated on load.\r\n";
 		output += "# Movement mode: modern or classic. Restart after editing.\r\n";
 		output += "movement_mode modern\r\n";
 		output += "\r\n";
@@ -104,7 +104,7 @@ void SaveConfig()
 		// Merge with the workbench's byte-preserving policy (Core/ConfigMerge.h):
 		// only an owned key's value token is rewritten, comments and unowned
 		// keys pass through verbatim, and absent keys append once. An earlier
-		// duplicate of an owned key is left alone -- the readers let the last
+		// duplicate of an owned key is left alone, the readers let the last
 		// occurrence win, so it is inert.
 		const auto writable = [](const std::pair<std::string, std::string>& kv) {
 			if (kv.first.empty() || kv.second.empty() || kv.first.front() == '#') return false;
@@ -282,7 +282,7 @@ static bool ParseConfigField(const configscan::Field& field)
 		return true;
 	}
 
-	// Unknown key -- ignore gracefully (forward-compat with newer configs)
+	// Unknown key: ignore gracefully (forward-compat with newer configs)
 	return false;
 }
 
@@ -294,7 +294,7 @@ void LoadConfig()
 	std::string configPath = configpath::ResolveReadPath();
 	std::ifstream fs(configPath);
 	if (!fs.is_open()) {
-		std::cout << "Config: " << configPath << " not found — writing defaults." << std::endl;
+		std::cout << "Config: " << configPath << " not found; writing defaults." << std::endl;
 		SaveConfig();
 		return;
 	}

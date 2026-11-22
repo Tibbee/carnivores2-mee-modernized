@@ -1,4 +1,4 @@
-// ConfigFile.h -- engine config.cfg create/load surface (split from EngineInit.cpp)
+// ConfigFile.h: engine config.cfg create/load surface (split from EngineInit.cpp)
 #pragma once
 
 // Writes the first-run config.cfg template when no file exists yet.

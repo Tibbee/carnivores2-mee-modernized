@@ -1,5 +1,5 @@
 // ==========================================================================
-// ScriptParserTables.cpp -- _RES.TXT trophy, snow, area, and weapon readers
+// ScriptParserTables.cpp: _RES.TXT trophy, snow, area, and weapon readers
 // ==========================================================================
 //
 // Extracted mechanically from ScriptParser.cpp (see

@@ -1,5 +1,5 @@
 // ==========================================================================
-// ModelLoader.cpp -- Model loading, conversion, and release
+// ModelLoader.cpp: Model loading, conversion, and release
 // ==========================================================================
 
 #include "Hunt.h"
@@ -67,8 +67,9 @@ void GenerateModelMipMaps(TModel *mptr, MemoryTag tag);
 
 void BrightenTexture(WORD* A, int L)
 {
+  // The old code clamped factor above 256. The per-channel saturation below
+  // already caps the result, so the guard is not needed.
   int factor=OptBrightness + 128;
-  //if (factor > 256) factor = (factor-256)*3/2 + 256;
   for (int c=0; c<L; c++)
   {
     WORD w = *(A +  c);
@@ -95,7 +96,6 @@ void GenerateMipMap(WORD* A, WORD* D, int L)
       int C2 = *(A + x*2+1 + (y*2+0)*2*L);
       int C3 = *(A + x*2 +   (y*2+1)*2*L);
       int C4 = *(A + x*2+1 + (y*2+1)*2*L);
-      //C4 = C1;
       int B = ( ((C1>>0) & 31) + ((C2>>0) & 31) + ((C3>>0) & 31) + ((C4>>0) & 31) +2 ) >> 2;
       int G = ( ((C1>>5) & 31) + ((C2>>5) & 31) + ((C3>>5) & 31) + ((C4>>5) & 31) +2 ) >> 2;
       int R = ( ((C1>>10) & 31) + ((C2>>10) & 31) + ((C3>>10) & 31) + ((C4>>10) & 31) +2 ) >> 2;
@@ -184,7 +184,6 @@ void LoadSky()
   for (int l=1; l<8; l++)
     GenerateShadedSkyMipMap(SkyFade[0], SkyFade[l], l*32-16);
   GenerateShadedSkyMipMap(SkyFade[0], SkyFade[8], 250);
-  //DATASHIFT(SkyPic, 256*256*2);
 }
 
 void LoadSkyMap()
@@ -206,7 +205,7 @@ void CorrectModel(TModel *mptr, MemoryTag tag)
 	// Allocating for 2x the faces here, since the code below could potentially
 	// result in duplicated faces when sfOpacity & sfTransparent is set for the same
 	// face. Load-time scratch freed at the end of this function: always heap
-	// (Global), never the caller's arena tag -- arena space cannot be reclaimed
+	// (Global), never the caller's arena tag, arena space cannot be reclaimed
 	// per-allocation, so borrowing the arena here would inflate the per-level
 	// high-water mark for no reason. `tag` still governs the model's own buffers.
 	(void)tag;
@@ -507,10 +506,6 @@ void LoadBMPModel(TObject &obj)
   // Phase 5E follow-up (Gap #2): LoadBMPModel is per-level (called from
   // LoadResources). Tag as Level so the arena reclaims this allocation.
   obj.bmpmodel.lpTexture.reset(static_cast<WORD*>(_HeapAlloc(Heap, 0, 128 * 128 * 2, MemoryTag::Level)));
-  //WORD * lpT             = static_cast<WORD*>(_HeapAlloc(Heap, 0, 256 * 256 * 2));
-  //ReadFile(hfile, lpT, 256*256*2, &l, nullptr);
-  //DATASHIFT(obj.bmpmodel.lpTexture.get(), 128*128*2);
-  //BrightenTexture(lpT, 256*256);
   ReadModelExact(hfile, obj.bmpmodel.lpTexture.get(), 128*128*2, "billboard texture");
   BrightenTexture(obj.bmpmodel.lpTexture.get(), 128*128);
   DATASHIFT(obj.bmpmodel.lpTexture.get(), 128*128*2);
@@ -559,7 +554,7 @@ void LoadBMPModel(TObject &obj)
 
 // ReleaseModelBuffers: idempotent release of TModel's raw-owned backing
 // blocks (gFace and the single VLight[0..3] allocation created by
-// AllocateMemoryForModel). Smart-pointer members are NOT touched -- the
+// AllocateMemoryForModel). Smart-pointer members are NOT touched, the
 // caller's unique_ptrs own those. Safe for heap and arena backing alike:
 // _HeapFree no-ops arena addresses (erasing only the debug record).
 // Every path that drops a TModel must call this before releasing the
@@ -644,7 +639,7 @@ void LoadCharacterInfo(TCharacterInfo &chinfo, char* FName, MemoryTag tag, const
   {
     char sz[512];
     // Naming the entry that asked for the file is what turns "the game says a
-    // path is missing" into "this line of _RES.TXT is wrong" -- the path alone
+    // path is missing" into "this line of _RES.TXT is wrong", the path alone
     // does not say which of the hundreds of entries produced it.
     if (source && *source)
       sprintf_s(sz, sizeof(sz),
@@ -703,7 +698,6 @@ void LoadCharacterInfo(TCharacterInfo &chinfo, char* FName, MemoryTag tag, const
 
   DATASHIFT(chinfo.mptr->lpTexture.get(), chinfo.mptr->TextureSize);
   GenerateModelMipMaps(chinfo.mptr.get(), tag);
-  //CalcLights(chinfo.mptr.get());
 //============= read animations =============//
   double maxAnimationRadiusSq = 0.0;
   for (int a=0; a<chinfo.AniCount; a++)
@@ -817,8 +811,6 @@ void CreateMipMapMT(WORD* dst, WORD* src, int H)
         continue;
       }
 
-      //C4 = C1;
-
       if (!C2) C2=C1;
       if (!C3) C3=C1;
       if (!C4) C4=C1;
@@ -854,8 +846,6 @@ void CreateMipMapMT2(WORD* dst, WORD* src, int H)
         *(dst + x + y*64) = 0;
         continue;
       }
-
-      //C2 = C1;
 
       if (!C2) C2=C1;
       if (!C3) C3=C1;

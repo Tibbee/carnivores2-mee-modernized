@@ -1,5 +1,5 @@
 // ==========================================================================
-// SoftWater.cpp -- Software renderer water surface rendering
+// SoftWater.cpp: Software renderer water surface rendering
 //
 // Split from the original monolithic RenderSoft.cpp.
 // ==========================================================================
@@ -86,8 +86,8 @@ void ProcessMapW(int x, int y, int r)
   // The legacy source computed this level and then threw it away with an
   // unconditional "ts = 128" on the next line, so ProcessMapW always
   // rasterised water from DataA at full resolution while the terrain path
-  // beside it honoured the result. Water is seen at grazing incidence --
-  // exactly the case mipmapping exists for -- so honour the level now.
+  // beside it honoured the result. Water is seen at grazing incidence,
+  // exactly the case mipmapping exists for, so honour the level now.
   //
   // Safe with respect to model LOD: Hunt.cpp draws RenderGround() (terrain
   // and every RenderObject) before RenderWater(), and the model rasteriser
@@ -159,7 +159,7 @@ void ProcessMapW2(int x, int y, int r)
   // everywhere"): the only caller was ProcessMap2, and RenderGround walks
   // ProcessMap alone. Kept in step with the software renderer in case the
   // 2x2 far-LOD system ever returns. Note this function never consumed the
-  // mip level in the legacy source either -- it draws at a fixed LOD -- so
+  // mip level in the legacy source either (it draws at a fixed LOD), so
   // no ts is computed here.
   if (x >= ctMapSize - 2 || y >= ctMapSize - 2 || x < 0 || y < 0) return;
 

@@ -1,4 +1,4 @@
-// menu_resource_seams.cpp -- narrow test doubles for the production menu
+// menu_resource_seams.cpp: narrow test doubles for the production menu
 // resource readers.
 //
 // The menu resource translation units reference exactly these globals and

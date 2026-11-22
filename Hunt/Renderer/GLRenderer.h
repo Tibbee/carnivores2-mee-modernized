@@ -1,5 +1,5 @@
 // ==========================================================================
-// GLRenderer.h -- OpenGL 3.3 Core Profile renderer for Carnivores 2 ME
+// GLRenderer.h: OpenGL 3.3 Core Profile renderer for Carnivores 2 ME
 // ==========================================================================
 
 #ifndef GLRENDERER_H
@@ -98,12 +98,12 @@ private:
     bool SphereOutsideView(const Vector3d& viewPosition, float radius) const;
 
     // Packed terrain vertex (Phase 1.5). 32 bytes total (was 48).
-    //   offset  0: vec3  aPos                    (12 bytes)  -- attribute 0, float
-    //   offset 12: vec2  aTexCoord                ( 8 bytes)  -- attribute 1, float
-    //   offset 20: float aLayer                   ( 4 bytes)  -- attribute 2, float
-    //   offset 24: vec4  aLightFogAlpha           ( 4 bytes)  -- attribute 3, uint8 normalized
+    //   offset  0: vec3  aPos                    (12 bytes): attribute 0, float
+    //   offset 12: vec2  aTexCoord                ( 8 bytes), attribute 1, float
+    //   offset 20: float aLayer                   ( 4 bytes), attribute 2, float
+    //   offset 24: vec4  aLightFogAlpha           ( 4 bytes), attribute 3, uint8 normalized
     //                 .x = light, .y = fog, .z = alpha, .w = water fade enable for water verts
-    //   offset 28: vec3  aFogColor                ( 3 bytes)  -- attribute 4, uint8 normalized
+    //   offset 28: vec3  aFogColor                ( 3 bytes), attribute 4, uint8 normalized
     //   offset 31: 1 byte explicit padding to round the vertex up to 32 bytes
     struct TerrainVertex {
         float    x, y, z;          // 12
@@ -121,11 +121,11 @@ private:
     static_assert(sizeof(TerrainVertex) == 32, "TerrainVertex must stay 32 bytes (Phase 1.5)");
 
     // Packed model vertex (Phase 1.4). 32 bytes total (was 48).
-    //   offset  0: vec3  aPos                    (12 bytes)  -- attribute 0, float
-    //   offset 12: vec2  aTexCoord                ( 8 bytes)  -- attribute 1, float
-    //   offset 20: vec4  aLightFogAlphaCutout     ( 4 bytes)  -- attribute 2, uint8 normalized
+    //   offset  0: vec3  aPos                    (12 bytes): attribute 0, float
+    //   offset 12: vec2  aTexCoord                ( 8 bytes), attribute 1, float
+    //   offset 20: vec4  aLightFogAlphaCutout     ( 4 bytes), attribute 2, uint8 normalized
     //                 .x = light, .y = fog, .z = alpha, .w = cutout
-    //   offset 24: vec3  aFogColor                ( 3 bytes)  -- attribute 3, uint8 normalized
+    //   offset 24: vec3  aFogColor                ( 3 bytes), attribute 3, uint8 normalized
     //   offset 27: 5 bytes explicit padding to round the vertex up to 32 bytes
     struct ModelVertex {
         float    x, y, z;          // 12
@@ -173,14 +173,14 @@ private:
     // Phase 2.1+2.3: per-instance data layout for geometry instancing.
     // GLSL mat4(col0,col1,col2,col3) takes COLUMN vectors, so the four
     // vec4 attributes must be the columns of the view-from-model matrix.
-    //   attribute 4: vec4 aWorldCol0    (offset  0)  -- matrix column 0
-    //   attribute 5: vec4 aWorldCol1    (offset 16)  -- matrix column 1
-    //   attribute 6: vec4 aWorldCol2    (offset 32)  -- matrix column 2
-    //   attribute 7: vec4 aWorldCol3    (offset 48)  -- matrix column 3
-    //   attribute 8: vec4 aInstanceLight (offset 64) -- .x = base light; .yzw = pocket fog colour
-    //   attribute 9: vec4 aInstanceFlags (offset 80) -- .x = orientation; .y = fogGrad; .z = fogBase; .w = alpha
-    //   attributes 10-13: four vec4 ground-light rows (offset 96) -- 4x4 VMap samples
-    //   attribute 14: vec4 aGroundParams (offset 160) -- .x = enabled; .yz = centre from sample-grid origin
+    //   attribute 4: vec4 aWorldCol0    (offset  0): matrix column 0
+    //   attribute 5: vec4 aWorldCol1    (offset 16), matrix column 1
+    //   attribute 6: vec4 aWorldCol2    (offset 32), matrix column 2
+    //   attribute 7: vec4 aWorldCol3    (offset 48), matrix column 3
+    //   attribute 8: vec4 aInstanceLight (offset 64): .x = base light; .yzw = pocket fog colour
+    //   attribute 9: vec4 aInstanceFlags (offset 80): .x = orientation; .y = fogGrad; .z = fogBase; .w = alpha
+    //   attributes 10-13: four vec4 ground-light rows (offset 96), 4x4 VMap samples
+    //   attribute 14: vec4 aGroundParams (offset 160): .x = enabled; .yz = centre from sample-grid origin
     // Total: 176 bytes per instance, 16-byte aligned.
     //
     // Vertex shader usage:
@@ -191,21 +191,21 @@ private:
         float worldCol1[4];     // 16
         float worldCol2[4];     // 16
         float worldCol3[4];     // 16
-        float instanceLight[4]; // 16 -- .x = base light; .yzw = pocket fog colour
-        float instanceFlags[4]; // 16 -- .x = orientation; .yzw = fog gradient/base + alpha
-        float groundLight[16];  // 64 -- normalized 4x4 VMap samples, row-major
-        float groundParams[4];  // 16 -- .x = enabled; .yz = object centre from sample-grid origin
+        float instanceLight[4]; // 16: .x = base light; .yzw = pocket fog colour
+        float instanceFlags[4]; // 16: .x = orientation; .yzw = fog gradient/base + alpha
+        float groundLight[16];  // 64: normalized 4x4 VMap samples, row-major
+        float groundParams[4];  // 16: .x = enabled; .yz = object centre from sample-grid origin
     };
     static_assert(sizeof(ModelInstance) == 176, "ModelInstance must stay 176 bytes");
 
-    // Phase 2.2: static mesh vertex (data that's truly static per-model --
+    // Phase 2.2: static mesh vertex (data that's truly static per-model:
     // positions in model space, pre-baked UVs, a face-baked normal, and the
     // four legacy model-orientation light variants generated by CalcLights).
-    //   attribute 0: vec3 aPos             (12 bytes) -- model space
-    //   attribute 1: vec3 aNormal          (12 bytes) -- face normal, baked at upload
-    //   attribute 2: vec2 aTexCoord        ( 8 bytes) -- pre-baked UV
-    //   attribute 3: vec4 aVertexLight     (16 bytes) -- signed 0..3 VLight offsets in legacy 0..255 units
-    //   attribute 15: float aCutout         ( 4 bytes) -- per-face sfOpacity classification
+    //   attribute 0: vec3 aPos             (12 bytes): model space
+    //   attribute 1: vec3 aNormal          (12 bytes), face normal, baked at upload
+    //   attribute 2: vec2 aTexCoord        ( 8 bytes), pre-baked UV
+    //   attribute 3: vec4 aVertexLight     (16 bytes), signed 0..3 VLight offsets in legacy 0..255 units
+    //   attribute 15: float aCutout         ( 4 bytes), per-face sfOpacity classification
     // Total: 52 bytes per vertex. The normal is the face
     // normal (flat-shaded); per-vertex smooth shading requires sharing
     // vertices between faces, which is a later optimization.
@@ -214,7 +214,7 @@ private:
         float nx, ny, nz;   // 12
         float u, v;         //  8
         float light[4];     // 16
-        float cutout;       //  4 -- 1.0 for sfOpacity faces, otherwise 0.0
+        float cutout;       //  4: 1.0 for sfOpacity faces, otherwise 0.0
     };
     static_assert(sizeof(StaticMeshVertex) == 52, "StaticMeshVertex must stay 52 bytes");
 
@@ -246,7 +246,7 @@ private:
     void ShutdownInstancingPipeline();
     bool InitializeStaticMeshPipeline();
     void ShutdownStaticMeshPipeline();
-    // Phase 2.2: safe to call every frame -- the first call for a model uploads
+    // Phase 2.2: safe to call every frame, the first call for a model uploads
     // it, later calls are a cache hit.
     StaticMeshEntry UploadStaticMesh(TModel* mptr);
     const StaticMeshEntry* GetStaticMeshEntry(const TModel* mptr) const;
@@ -328,12 +328,12 @@ private:
                             bool additive) const;
     // tintByFogColor marks an additive weapon effect overlay (phong/env-map).
     // The shader uses it to attenuate the overlay with the camera-in-fog
-    // envelope instead of mixing the fog colour into it a second time -- the
+    // envelope instead of mixing the fog colour into it a second time, the
     // body pass underneath already carries that blend (see shaders/model.frag).
     // `worldLit` selects whether this draw participates in world-only effects
     // (the flashlight beam in particular). It defaults to true because almost
     // every caller draws world geometry; pass false for draw paths that borrow
-    // the model program for something that is not part of the world -- shadows,
+    // the model program for something that is not part of the world, shadows,
     // the near-model viewmodel and its Phong/env overlays. Those all sit a few
     // hundred units from the eye, so leaving the beam enabled would light them
     // at point-blank range and wash them out.
@@ -609,7 +609,7 @@ private:
     // (uint32_t); 4 MB = 1M indices = 333K faces. Both grow by
     // doubling when a model doesn't fit (clearing the cache). For a
     // typical custom map these are enough; large maps will trigger
-    // one growth, which is fine -- the cache rebuilds on next access.
+    // one growth, which is fine; the cache rebuilds on next access.
     static const size_t kInitialStaticMeshVBOCapacity = 8 * 1024 * 1024;
     static const size_t kInitialStaticMeshIBOCapacity = 4 * 1024 * 1024;
 
@@ -690,7 +690,7 @@ private:
 
     // camera-in-fog global envelope parameters.  When the camera is
     // submerged in a tall pocket-fog volume, the fog it is embedded in
-    // attenuates the whole scene (terrain, models, sky) by view distance --
+    // attenuates the whole scene (terrain, models, sky) by view distance,
     // not just geometry that sits inside the volume.  Computed once per frame
     // in UpdateCameraFogEnvelope() and consumed by the terrain/model shaders.
     float    m_camEnvelopeAmount = 0.0f;
@@ -739,7 +739,7 @@ private:
     void RenderModelSun(TModel* mptr, float x0, float y0, float z0, int alpha);
     float GetSkyK(int x, int y);
 
-    // HUD/UI overlay pipeline -- uploads lpVideoBuf as a fullscreen quad on top of the 3D scene
+    // HUD/UI overlay pipeline: uploads lpVideoBuf as a fullscreen quad on top of the 3D scene
     GLShader m_uiShader;
     GLuint m_uiVAO = 0;
     GLuint m_uiVBO = 0;
@@ -751,7 +751,7 @@ private:
     void EnsureUITexture();
     void UpdateUIPixels();
 
-    // Dirty-rectangle HUD upload tracking -- avoids uploading the entire
+    // Dirty-rectangle HUD upload tracking: avoids uploading the entire
     // lpVideoBuf every frame when only small regions changed.
     static constexpr int kMaxDirtyRects = 64;
     struct DirtyRect { int x, y, w, h; };
@@ -811,7 +811,7 @@ public:
     //
     // FlashlightEnabled(): purchased AND toggled AND a non-zero intensity.
     // ApplyFlashlightUniforms(): pushes the beam onto ONE program. Every draw
-    // path that renders world geometry must call it -- the world programs are
+    // path that renders world geometry must call it, the world programs are
     // separate objects with their own uniform state, so a skipped path keeps
     // whatever a previous frame left behind. Pass worldLit=false for elements
     // drawn with a world program that are not part of the world (the sun).

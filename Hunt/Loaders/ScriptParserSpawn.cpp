@@ -1,5 +1,5 @@
 // ==========================================================================
-// ScriptParserSpawn.cpp -- _RES.TXT spawn and pack table readers
+// ScriptParserSpawn.cpp: _RES.TXT spawn and pack table readers
 // ==========================================================================
 //
 // Extracted mechanically from ScriptParser.cpp (see

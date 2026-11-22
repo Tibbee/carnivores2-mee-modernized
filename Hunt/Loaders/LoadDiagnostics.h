@@ -4,7 +4,7 @@
 // Data-load policy and recovery diagnostics for the text/binary loaders.
 //
 // Background: the v1.1.8/v1.1.9 hardening pass conflated two different
-// goals -- memory safety (never index or copy out of bounds) and grammar
+// goals, memory safety (never index or copy out of bounds) and grammar
 // strictness (reject anything the legacy parser accepted). Mod data that the
 // original atoi/atof readers loaded (decimal values on integer fields,
 // C-style suffixes, zero spawn ratios, long paths) started halting hunts,

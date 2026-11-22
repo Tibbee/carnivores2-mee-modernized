@@ -1,5 +1,5 @@
 // ==========================================================================
-// test_ai_behavior_math.cpp -- Regression tests for rendering-independent AI range
+// test_ai_behavior_math.cpp: Regression tests for rendering-independent AI range
 // ==========================================================================
 
 #include <gtest/gtest.h>
@@ -182,7 +182,7 @@ TEST(AIBehaviorMathTest, HunterEventFleeRulesCoverAuthoredAndDistanceReasons)
     // kHunterEventRangeScale. Carnotaurus: 72 * 200 * 2.5.
     constexpr float carnoEventRange =
         72.0f * 200.0f * kHunterEventRangeScale;
-    // Pachycephalosaurus: 72 * 60 * 2.5 -- a low-aggression herbivore, even
+    // Pachycephalosaurus: 72 * 60 * 2.5: a low-aggression herbivore, even
     // though it reuses the Allosaurus AI clone.
     constexpr float pachyEventRange =
         72.0f * 60.0f * kHunterEventRangeScale;

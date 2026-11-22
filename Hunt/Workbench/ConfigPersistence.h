@@ -10,7 +10,7 @@
 // This is the only place in the workbench allowed to touch the filesystem, and
 // it never runs on the render path: the panel calls Preview on a button and
 // Apply on a confirmation. The merge itself lives in Core/ConfigMerge.h and is
-// pure; everything here is the protocol around it -- validate, preview, detect a
+// pure; everything here is the protocol around it, validate, preview, detect a
 // concurrent edit, back up, then replace atomically.
 //
 // Only a field the operator actually changed is ever written, and only when the

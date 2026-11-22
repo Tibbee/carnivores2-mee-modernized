@@ -1,4 +1,4 @@
-// MenuInput.cpp -- per-screen menu input: events, key capture, launch paths
+// MenuInput.cpp: per-screen menu input: events, key capture, launch paths
 // (split from Menu.cpp)
 // ==========================================================================
 // Owns the per-frame input handling: menu event start/input, keyboard
@@ -212,7 +212,7 @@ static void RestoreHuntSelections()
 	}
 	if (CalculateDebit() > static_cast<HuntBudget>(g_UserProfile.Score)) {
 		// Saved setup is unaffordable here (e.g. restored onto a poorer
-		// profile, or hand-edited masks) -- fall back to the entry defaults
+		// profile, or hand-edited masks), fall back to the entry defaults
 		// above instead of displaying a negative account. Time-of-day is
 		// free, so it stays as restored.
 		MenuHunt[0].Selected = g_AreaInfo.empty() ? -1 : 0;
@@ -1129,7 +1129,7 @@ static void LaunchSelectedHunt()
 
 	if (MenuHunt[0].Selected == -1)
 	{
-		// -- Don't launch
+		// Don't launch
 		return;
 	}
 

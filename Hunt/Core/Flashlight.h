@@ -3,7 +3,7 @@
 // Flashlight accessory policy: cone maths, clamps and defaults shared by the
 // game state (key/config), the GL shaders and any future software pass.
 //
-// Pure header -- no windows.h, no GL, no engine globals -- so the curve stays
+// Pure header (no windows.h, no GL, no engine globals), so the curve stays
 // unit-testable without a renderer (tests/test_flashlight.cpp). This follows
 // TerrainMip.h and WaterWaveFade.h: the policy lives here, the renderers only
 // consume it.
@@ -13,7 +13,7 @@
 // copied back buffer, so their falloff is a radial screen gradient scaled by
 // linearized depth. This engine has real view-space positions in its world
 // shaders (vViewPos / vViewZ / vRadialDist), so it lights actual geometry with
-// a true cone and a real distance falloff instead -- no framebuffer copy, and
+// a true cone and a real distance falloff instead, no framebuffer copy, and
 // the beam does not bleed onto the sky or the HUD. Two ideas do carry over:
 // the warm tint, and the "blend fix" floor that keeps the beam visible on
 // pure black surfaces (a purely multiplicative boost cannot lift black).
@@ -29,8 +29,8 @@ inline constexpr bool FlashlightShouldIlluminate(bool equipped, bool switchedOn,
     return equipped && switchedOn && intensityPct > 0 && hunterHealth > 0;
 }
 
-// Toggle binding. Stored outside TKeyMap -- which is blobsaved with
-// sizeof(TKeyMap) into trophy0N.sav -- exactly like NightVisionKey, so adding
+// Toggle binding. Stored outside TKeyMap: which is blobsaved with
+// sizeof(TKeyMap) into trophy0N.sav, exactly like NightVisionKey, so adding
 // it cannot shift the profile layout.
 inline constexpr int kFlashlightKeyDefault     = 0x46; // 'F'
 inline constexpr int kFlashlightKeyMin         = 0;
@@ -45,7 +45,7 @@ inline constexpr float kFlashlightAngleDegMin          = 1.0f;
 inline constexpr float kFlashlightAngleDegMax          = 90.0f;
 
 // Beam reach in world units. One terrain cell is 256 units, so the default is
-// about a third of the ~18700-unit view distance OptViewR=128 produces -- far
+// about a third of the ~18700-unit view distance OptViewR=128 produces, far
 // enough to pick out an animal, short enough that the beam reads as a torch
 // rather than a searchlight.
 inline constexpr float kFlashlightRangeDefault = 6000.0f;
@@ -79,7 +79,7 @@ inline std::array<float, 3>& FlashlightTint() {
 
 // Floor added to beam-lit pixels so genuinely black surfaces still show the
 // light. Without it the multiplicative boost leaves black at black and the
-// beam vanishes on unlit night ground -- the same reason the reference port
+// beam vanishes on unlit night ground, the same reason the reference port
 // its "blend fix" (`max(color, (result - 1.0) * 0.001)`). Kept small: with the
 // default intensity this term is what flattens shadowed terrain detail when it
 // is too large, which is precisely the wash-out it replaced.

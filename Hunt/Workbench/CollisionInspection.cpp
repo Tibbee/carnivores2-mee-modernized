@@ -22,7 +22,7 @@ bool ObjectAt(int x,int z,int object) {
 // A selection is an identity the operator picked, so walking away from it must
 // not discard it: F8 exists precisely to walk around an object and compare the
 // wire with what can actually be crossed. Only resource lifetime ends a
-// selection -- a released slot, a cleared placement, a restarted hunt -- and
+// selection (a released slot, a cleared placement, a restarted hunt) and
 // every one of those reports its status instead of clearing silently.
 NearbyCollisions ReadNearbyCollisions() {
 	NearbyCollisions result;int x,z;if(!PlayerCell(x,z))return result;

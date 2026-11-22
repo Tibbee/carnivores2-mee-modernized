@@ -1,23 +1,23 @@
 // ==========================================================================
-// GLPerf.h -- OpenGL renderer performance harness
+// GLPerf.h: OpenGL renderer performance harness
 //
 // Lightweight in-engine profiling hooks for the OpenGL renderer only. All
 // hooks compile to no-ops when GL_PERF_HOOKS is not defined, so non-GL
 // renderer builds and normal builds pay zero cost.
 //
 // Frame contract:
-//   GL_PERF_FRAME_BEGIN()  -- once at the start of DrawScene, before
+//   GL_PERF_FRAME_BEGIN(): once at the start of DrawScene, before
 //                             PreCashGroundModel
-//   GL_PERF_FRAME_END()    -- once in ShowVideo, after scene/post-processing
+//   GL_PERF_FRAME_END(), once in ShowVideo, after scene/post-processing
 //                             and immediately before SwapBuffers
 //
 // Scope/counter contract:
-//   GL_PERF_SCOPE("name")      -- CPU scope plus an asynchronous GPU pair
-//   GL_PERF_CPU_SCOPE("name")  -- CPU-only scope (use for collection work)
-//   GL_PERF_DRAW(n)             -- n = triangles submitted by one draw call
-//   GL_PERF_TERRAIN_WORKLOAD(...) -- aggregate terrain cull/geometry counters
-//   GL_PERF_TEXTURE_BIND(h)     -- an instrumented render-time texture bind
-//   GL_PERF_STATE_CHANGE()      -- an instrumented render-state change
+//   GL_PERF_SCOPE("name"): CPU scope plus an asynchronous GPU pair
+//   GL_PERF_CPU_SCOPE("name"), CPU-only scope (use for collection work)
+//   GL_PERF_DRAW(n), n = triangles submitted by one draw call
+//   GL_PERF_TERRAIN_WORKLOAD(...), aggregate terrain cull/geometry counters
+//   GL_PERF_TEXTURE_BIND(h), an instrumented render-time texture bind
+//   GL_PERF_STATE_CHANGE(), an instrumented render-state change
 //
 // GPU queries are resolved only with GL_QUERY_RESULT_AVAILABLE polling. The
 // rolling log reports resolved GPU samples; the F11 CSV deliberately writes
@@ -142,7 +142,7 @@ private:
 #define GL_PERF_TEXTURE_BIND(h)     ::glperf_note_texture_bind(static_cast<uint32_t>(h))
 #define GL_PERF_STATE_CHANGE()      ::glperf_note_state_change()
 
-#else  // GL_PERF_HOOKS not defined -- release builds
+#else  // GL_PERF_HOOKS not defined: release builds
 
 #define GL_PERF_FRAME_BEGIN()       ((void)0)
 #define GL_PERF_FRAME_END()         ((void)0)

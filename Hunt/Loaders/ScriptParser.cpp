@@ -1,5 +1,5 @@
 // ==========================================================================
-// ScriptParser.cpp -- _RES.TXT / _MENU.TXT script file parser
+// ScriptParser.cpp: _RES.TXT / _MENU.TXT script file parser
 // ==========================================================================
 
 #include "Hunt.h"
@@ -501,7 +501,6 @@ static void LoadResourcesScriptImpl()
 
   FILE *stream;
   char line[256];
-
 
   std::unique_ptr<FILE, decltype(&fclose)> file(fopen("HUNTDAT\\_res.txt", "r"), &fclose);
   stream = file.get();

@@ -1,5 +1,5 @@
 // ==========================================================================
-// AIBehavior.h -- Dependency-free hunter awareness state helpers
+// AIBehavior.h: Dependency-free hunter awareness state helpers
 // ==========================================================================
 #pragma once
 
@@ -66,7 +66,7 @@ inline bool ShouldInitializeDirectHitAlert(bool survived, bool wasAware)
 // a defensive species at full health, a species that fears injury once hurt,
 // and a species that fears shot sounds always flee from the stimulus instead
 // of investigating or retaliating. Evaluating the same inputs at event time
-// and per frame keeps the two decisions from disagreeing -- a disagreement
+// and per frame keeps the two decisions from disagreeing, a disagreement
 // used to leave an injured fearShotHit species fleeing from the live hunter
 // coordinates while its state said "fixed shot investigation".
 inline bool FearsHunterEvent(bool fearsShotSound, bool defensiveAtFullHealth,
@@ -79,7 +79,7 @@ inline bool FearsHunterEvent(bool fearsShotSound, bool defensiveAtFullHealth,
 // passive detection: the species' authored aggression range is scaled up for
 // the reaction (see GetCharacterHunterEventRange). Authored fear and
 // passivity always flee. A species whose authored range does not cover the
-// event -- a low-aggression herbivore, for example -- also flees instead of
+// event (a low-aggression herbivore, for example) also flees instead of
 // charging the source. `alwaysRespondAggressively` is the T-Rex exception
 // (its `aggress` value is intentionally omitted).
 inline bool ShouldFleeFromHunterEvent(int aggression, bool fearsEvent,
@@ -166,8 +166,8 @@ inline bool IsPackHuntAnchorFresh(int now, int reportedAt, int maxAge)
     return reportedAt != 0 && now - reportedAt < maxAge;
 }
 
-// The pack follows a fresh hunt anchor -- the position of the member that
-// found the hunter -- and falls back to the leader position without one. The
+// The pack follows a fresh hunt anchor, the position of the member that
+// found the hunter, and falls back to the leader position without one. The
 // leader itself only follows an anchor: it never takes a leader-relative
 // target, or it would freeze on its own position.
 inline bool ShouldFollowPackTarget(bool anchorFresh, bool isLeader)
@@ -221,7 +221,7 @@ inline bool ShouldRestartTRexHitPursuit(HunterAwarenessState priorAwareness)
 }
 
 // The look/smell notice animation plays only for a new detection. Any active
-// reaction -- a timed shot/hit response or an established tracking lock -- must
+// reaction (a timed shot/hit response or an established tracking lock) must
 // not be interrupted by a replay of the notice; the awareness upgrade or the
 // timer refresh still happens underneath. This is what lets the T-Rex keep
 // re-perceiving (and so refresh its tracking lock) mid-pursuit without
@@ -264,8 +264,8 @@ inline float HunterLookOffset(int clone, float scale, bool carnivore)
 // (AnimateHuntable, AnimateBrahi). The engine wrapper derives the inputs from
 // the species flags and the current reaction, so the rule itself stays a pure,
 // testable predicate instead of a per-animator if-chain. Any authored fear
-// response -- a defensive species at full health, a shot-fearing species that
-// is already hurt, or a creature told to flee the shot -- overrides aggression.
+// response, a defensive species at full health, a shot-fearing species that
+// is already hurt, or a creature told to flee the shot, overrides aggression.
 inline bool ShouldFleeFromAuthoredThreat(bool outsideAggressionRange,
                                          bool passive,
                                          bool aware,

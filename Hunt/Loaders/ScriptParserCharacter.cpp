@@ -1,5 +1,5 @@
 // ==========================================================================
-// ScriptParserCharacter.cpp -- _RES.TXT character-section readers
+// ScriptParserCharacter.cpp: _RES.TXT character-section readers
 // ==========================================================================
 //
 // Extracted mechanically from ScriptParser.cpp (see

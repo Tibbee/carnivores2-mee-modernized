@@ -1,4 +1,4 @@
-// GameState.h -- All global state declarations (replaces _EXTORNOT pattern)
+// GameState.h: All global state declarations (replaces _EXTORNOT pattern)
 // GLOBAL=extern normally, empty when GLOBAL_DEFINE is defined (StateDefs.cpp)
 #pragma once
 
@@ -385,7 +385,7 @@ GLOBAL   int  WinW,WinH,WinEX,WinEY,VideoCX,VideoCY,VideoPitch,VideoPitchB,iByte
 // of a tile different offsets, so the quad is non-planar and its two
 // triangles can end up with opposing normals. At grazing angles the
 // rejection then drops one half, and with no depth buffer anywhere in the
-// software rasteriser nothing redraws it -- the terrain behind shows through
+// software rasteriser nothing redraws it, the terrain behind shows through
 // as a diagonal tear. GL has no equivalent problem because it culls nothing
 // (glDisable(GL_CULL_FACE), GLRenderer.cpp).
 GLOBAL   int  WaterTileDraw;
@@ -538,7 +538,7 @@ GLOBAL float OptSkyDomeScale;
 // Mode 1 (world-level plane) horizon drop, in degrees: lowers the plane's
 // compression singularity to a fixed elevation below the true horizon, the
 // way C1's fixed pitch offset did (~17 deg), but as a world-elevation shift
-// applied uniformly in azimuth -- so the cloud layer stays world-anchored
+// applied uniformly in azimuth, so the cloud layer stays world-anchored
 // and never leans while turning.  0 disables the drop (plain level plane).
 constexpr float kSkyHorizonDropDefault = 12.0f;
 constexpr float kSkyHorizonDropMin     = 0.0f;
@@ -548,8 +548,8 @@ GLOBAL float OptSkyHorizonDrop;
 GLOBAL int  NightVisionKey;
 
 // Flashlight accessory.
-//   FlashlightMode -- purchased/equipped for this hunt (menu sends -flashlight)
-//   FlashlightOn   -- player-toggled; only meaningful while FlashlightMode
+//   FlashlightMode: purchased/equipped for this hunt (menu sends -flashlight)
+//   FlashlightOn, player-toggled; only meaningful while FlashlightMode
 // Like night vision this is an orthogonal renderer flag, not a GameMode: it
 // must never touch g_GameMode or toggling it while scoped would clobber the
 // zoom state.
@@ -611,7 +611,7 @@ GLOBAL int  OptBoundBoxSlope;
 // ── GPU performance-optimization feature flags (global runtime kill-switch) ──
 // Single bitmask read by each new GPU optimization. Set the mask to 0 in
 // config.cfg ("gpufeatures 0") to disable ALL new GPU optimizations at once;
-// individual bits toggle features granularly. This is a runtime switch only --
+// individual bits toggle features granularly. This is a runtime switch only;
 // no per-feature build tasks / presets.
 enum GpuFeature : uint32_t {
     GPUF_ELEMENTS_INSTANCING   = 1u << 0,  // 2.17 elements batching

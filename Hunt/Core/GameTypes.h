@@ -1,5 +1,5 @@
-// GameTypes.h -- Gameplay-related type definitions
-// Extracted from Hunt.h (Phase 0.1 -- Split god header into focused headers)
+// GameTypes.h: Gameplay-related type definitions
+// Extracted from Hunt.h (Phase 0.1: Split god header into focused headers)
 #pragma once
 
 #include "Core/AIBehavior.h"
@@ -69,7 +69,6 @@ struct TBullet
 	bool Danger;//damage hunter
 	bool cDanger;//damage creature
 	bool enemy;//damage creature
-//	float power, speed, fall;
 };
 
 struct TWCircle
@@ -120,7 +119,6 @@ struct TCharacter
 
   //ICTH
   bool gliding = false;
-  //  bool wingUp = false;
   bool notFlushed = false;
   int deathPhase;
   bool canSleep = false;
@@ -170,8 +168,6 @@ struct TCharacter
   BOOL showSonar;
 
   bool cpcpAquatic;//checkplacecollisionaquatic - can spawn in water,brach,icth,mosa,fish
-
-//  int tropIndex;
 
   float packDensity;
 
@@ -389,7 +385,6 @@ struct TDinoInfo
   BOOL survivalDino;
 
   BOOL dontBend;
-  //float bendOffset;
 
   float weaveRange;
   BOOL dontWeave;
@@ -398,9 +393,6 @@ struct TDinoInfo
   BOOL fearShot;
   BOOL fearHearShot;
 
-  //BOOL noMoveNoRot;
-
-  //int hunterDeathAnim, hunterDeathOffset;
   int aggress, killDist, flyDist;
 
   bool onRadar;
@@ -408,9 +400,6 @@ struct TDinoInfo
 
   int maxGrad;
   float rotspdmulti;
-
-//  int packMax, packMin;
-//  float packDensity;
 
   int jumpRange;
 
@@ -424,13 +413,8 @@ struct TDinoInfo
   TDinoKill killType[32];
   int killTypeCount;
 
-//  int tCounter;
-//  int trophyCode;
-//  int trophyLocTotal1;//CURRENTLY IN SAVE FILE
-//  int trophyLocTotal2;//CURRENTLY IN SESSION - REPLACE WITH tlt1 UPON RESTART
  
   bool trophy = false;//counts the number of trophy slots
-//  int tCounter; // used to count off trophy locs
 
   int waterDieAnim[32];
   int waterDieCount;
@@ -454,8 +438,6 @@ struct TDinoInfo
   int waterLevel;
 
   BOOL dogSmell;
-
-  //bool trophySession;
 
   int partFrame1[50], partFrame2[50], partDist[50], partCnt[50], partMag[50], partOffset[50];
   bool partAngled[50], partCircle[50];
@@ -718,46 +700,46 @@ struct TMenuDinoInfo
 	TPicture CallIcon;
 };
 
-// Phase 1.3 -- Binary struct layout assertions
+// Phase 1.3: Binary struct layout assertions
 // These lock the sizes of I/O-sensitive structs to prevent silent
 // binary format breakage. Update if struct fields change intentionally.
 // Values are for MSVC x86 (32-bit).
 
-static_assert(sizeof(TTrophyRoom)    == 1516, "TTrophyRoom size changed — trophy .sav binary compat break");
-static_assert(sizeof(TTrophyItem)    == 56,   "TTrophyItem size changed — trophy item binary compat break");
-static_assert(sizeof(TTrophyRoom2)   == 7176, "TTrophyRoom2 size changed — trophy .sab binary compat break");
-static_assert(sizeof(TTrophyItem2)   == 56,   "TTrophyItem2 size changed — trophy item2 binary compat break");
-static_assert(sizeof(TCharacter)     == 344,  "TCharacter size changed — character state save compat break");
-static_assert(sizeof(TBullet)        == 96,   "TBullet size changed — projectile state");
-static_assert(sizeof(TDinoInfo)      == 13896,"TDinoInfo size changed — dino configuration data compat");
-static_assert(sizeof(TWeapInfo)      == 708,  "TWeapInfo size changed — weapon configuration");
-static_assert(sizeof(TPack)          == 8,    "TPack size changed — pack state");
+static_assert(sizeof(TTrophyRoom)    == 1516, "TTrophyRoom size changed: trophy .sav binary compat break");
+static_assert(sizeof(TTrophyItem)    == 56,   "TTrophyItem size changed: trophy item binary compat break");
+static_assert(sizeof(TTrophyRoom2)   == 7176, "TTrophyRoom2 size changed: trophy .sab binary compat break");
+static_assert(sizeof(TTrophyItem2)   == 56,   "TTrophyItem2 size changed: trophy item2 binary compat break");
+static_assert(sizeof(TCharacter)     == 344,  "TCharacter size changed: character state save compat break");
+static_assert(sizeof(TBullet)        == 96,   "TBullet size changed: projectile state");
+static_assert(sizeof(TDinoInfo)      == 13896,"TDinoInfo size changed: dino configuration data compat");
+static_assert(sizeof(TWeapInfo)      == 708,  "TWeapInfo size changed: weapon configuration");
+static_assert(sizeof(TPack)          == 8,    "TPack size changed: pack state");
 // TTrophyType is runtime-only and owns dynamic membership; never raw-serialize it.
-static_assert(sizeof(TDinoKill)      == 32,   "TDinoKill size changed — kill tracking record");
-static_assert(sizeof(TStats)         == 16,   "TStats size changed — statistics record");
-static_assert(sizeof(TObjInfo)       == 64,   "TObjInfo size changed — object info binary compat");
-static_assert(sizeof(TWind)          == 20,   "TWind size changed — wind state");
-static_assert(sizeof(TWaterEntity)   == 16,   "TWaterEntity size changed — water entity");
-static_assert(sizeof(TElements)      == 1072, "TElements size changed — elements state");
-static_assert(sizeof(TBloodP)        == 20,   "TBloodP size changed — blood particle");
-static_assert(sizeof(TBTrail)        == 10244,"TBTrail size changed — blood trail (affects save format)");
-static_assert(sizeof(THitBox)        == 32,   "THitBox size changed — hitbox data");
-static_assert(sizeof(TBag)           == 32,   "TBag size changed — bag state");
-static_assert(sizeof(TShip)          == 96,   "TShip size changed — ship state");
-static_assert(sizeof(TDemoPoint)     == 20,   "TDemoPoint size changed — demo playback");
-static_assert(sizeof(TLevelDef)      == 200,  "TLevelDef size changed — level definition");
+static_assert(sizeof(TDinoKill)      == 32,   "TDinoKill size changed: kill tracking record");
+static_assert(sizeof(TStats)         == 16,   "TStats size changed: statistics record");
+static_assert(sizeof(TObjInfo)       == 64,   "TObjInfo size changed: object info binary compat");
+static_assert(sizeof(TWind)          == 20,   "TWind size changed: wind state");
+static_assert(sizeof(TWaterEntity)   == 16,   "TWaterEntity size changed: water entity");
+static_assert(sizeof(TElements)      == 1072, "TElements size changed: elements state");
+static_assert(sizeof(TBloodP)        == 20,   "TBloodP size changed: blood particle");
+static_assert(sizeof(TBTrail)        == 10244,"TBTrail size changed: blood trail (affects save format)");
+static_assert(sizeof(THitBox)        == 32,   "THitBox size changed: hitbox data");
+static_assert(sizeof(TBag)           == 32,   "TBag size changed: bag state");
+static_assert(sizeof(TShip)          == 96,   "TShip size changed: ship state");
+static_assert(sizeof(TDemoPoint)     == 20,   "TDemoPoint size changed: demo playback");
+static_assert(sizeof(TLevelDef)      == 200,  "TLevelDef size changed: level definition");
 // TSpawnGroup is runtime-only and owns dynamic links; saved structs stay locked above.
-static_assert(sizeof(TSpawnInfo)     == 8,    "TSpawnInfo size changed — spawn info");
-static_assert(sizeof(TSpawnRegion)   == 16,   "TSpawnRegion size changed — spawn region");
-static_assert(sizeof(TAIInfo)        == 92,   "TAIInfo size changed — AI info");
-// TCharacterInfo size is range-checked in Hunt.h (Phase 5 -- ~3KB-8KB)
-static_assert(sizeof(TPackType)      == 532,  "TPackType size changed — pack type config");
-static_assert(sizeof(TPackMember)    == 8,    "TPackMember size changed — pack member");
-static_assert(sizeof(TPackMember2)   == 8,    "TPackMember2 size changed — pack member 2");
+static_assert(sizeof(TSpawnInfo)     == 8,    "TSpawnInfo size changed: spawn info");
+static_assert(sizeof(TSpawnRegion)   == 16,   "TSpawnRegion size changed: spawn region");
+static_assert(sizeof(TAIInfo)        == 92,   "TAIInfo size changed: AI info");
+// TCharacterInfo size is range-checked in Hunt.h (Phase 5: ~3KB-8KB)
+static_assert(sizeof(TPackType)      == 532,  "TPackType size changed: pack type config");
+static_assert(sizeof(TPackMember)    == 8,    "TPackMember size changed: pack member");
+static_assert(sizeof(TPackMember2)   == 8,    "TPackMember2 size changed: pack member 2");
 #ifndef _DEBUG
-static_assert(sizeof(TWeapon)        == 88328,"TWeapon size changed — weapon instance (large arrays)");
+static_assert(sizeof(TWeapon)        == 88328,"TWeapon size changed: weapon instance (large arrays)");
 #endif
-static_assert(sizeof(TElement)       == 32,   "TElement size changed — world element");
-static_assert(sizeof(TSnowType)      == 28,   "TSnowType size changed — snow type");
-static_assert(sizeof(TSnowElement)   == 20,   "TSnowElement size changed — snow element");
+static_assert(sizeof(TElement)       == 32,   "TElement size changed: world element");
+static_assert(sizeof(TSnowType)      == 28,   "TSnowType size changed: snow type");
+static_assert(sizeof(TSnowElement)   == 20,   "TSnowElement size changed: snow element");
 

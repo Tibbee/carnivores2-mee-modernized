@@ -1,4 +1,4 @@
-// test_command_line_entry.cpp -- production ProcessCommandLine contracts
+// test_command_line_entry.cpp: production ProcessCommandLine contracts
 
 #include <gtest/gtest.h>
 

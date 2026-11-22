@@ -1,8 +1,11 @@
 // ==========================================================================
-// SoftEntities.cpp -- Software renderer character and entity rendering
+// SoftEntities.cpp: Software renderer character and entity rendering
 //
 // Split from the original monolithic RenderSoft.cpp.
 // ==========================================================================
+// The soft renderer does not draw dynamic shadow circles. The old calls used
+// AddShadowCircle(..., 1200, 24) for ships, offset by height above ground,
+// and AddShadowCircle(..., 360, 16) for creatures, offset by 100 units.
 
 #include "Hunt.h"
 #include "SoftInternal.h"
@@ -31,13 +34,6 @@ void CreateChRenderList()
   float r = static_cast<float>((std::max)(fabs(Ship.rpos.x), fabs(Ship.rpos.z)));
   int ri = -1 + static_cast<int>((r / 256.f + 1.6f));
 
-  if (Ship.State!=-1)
-    if (ri < ctViewR-6)
-    {
-      int h = static_cast<int>(((Ship.pos.y - GetLandUpH(Ship.pos.x, Ship.pos.z)) / 1.8));
-//           AddShadowCircle(static_cast<int>(Ship.pos.x)+h, static_cast<int>(Ship.pos.z)+h, 1200, 24);
-    }
-
   if (HARD3D) return;
   for (int c=0; c<=ctViewR; c++)
     ChRenderList[c].ICount = 0;
@@ -64,16 +60,7 @@ NOSHIP:
   r = static_cast<float>((std::max)(fabs(SShip.rpos.x), fabs(SShip.rpos.z)));
   ri = -1 + static_cast<int>((r / 256.f + 1.6f));
 
-  if (SShip.State < 1)
-	  if (ri < ctViewR - 6)
-	  {
-		  int h = static_cast<int>(((SShip.pos.y - GetLandUpH(SShip.pos.x, SShip.pos.z)) / 1.8));
-		  //           AddShadowCircle(static_cast<int>(Ship.pos.x)+h, static_cast<int>(Ship.pos.z)+h, 1200, 24);
-	  }
-
   if (HARD3D) return;
-  //for (int c = 0; c <= ctViewR; c++)
-  //  ChRenderList[c].ICount = 0;
 
   //=========== sship ================//
 
@@ -97,16 +84,7 @@ NOSSHIP:
   r = static_cast<float>((std::max)(fabs(AmmoBag.rpos.x), fabs(AmmoBag.rpos.z)));
   ri = -1 + static_cast<int>((r / 256.f + 1.6f));
 
-  if (AmmoBag.State < 1)
-	  if (ri < ctViewR - 6)
-	  {
-		  int h = static_cast<int>(((AmmoBag.pos.y - GetLandUpH(AmmoBag.pos.x, AmmoBag.pos.z)) / 1.8));
-		  //           AddShadowCircle(static_cast<int>(Ship.pos.x)+h, static_cast<int>(Ship.pos.z)+h, 1200, 24);
-	  }
-
   if (HARD3D) return;
-  //for (int c = 0; c <= ctViewR; c++)
-  //	  ChRenderList[c].ICount = 0;
 
   //=========== bag ================//
 
@@ -134,8 +112,6 @@ NOBAG:
 		  ri = -1 + static_cast<int>((r / 256.f + 1.6f));
 
 		  if (HARD3D) return;
-		  //for (int c = 0; c <= ctViewR; c++)
-		  //  ChRenderList[c].ICount = 0;
 
 		  //=========== sship ================//
 
@@ -175,8 +151,6 @@ NOBAG:
     if ( fabs(cptr->rpos.x) > -cptr->rpos.z + br ) continue;
     if ( fabs(cptr->rpos.y) > -cptr->rpos.z + br ) continue;
 
-//      AddShadowCircle(static_cast<int>(cptr->pos.x)+100, static_cast<int>(cptr->pos.z)+100, 360, 16);
-
     AddChRenderItem(ri, 0, c);
   }
 
@@ -205,8 +179,6 @@ NOBAG:
 		  if (cptr->rpos.z > br) continue;
 		  if (fabs(cptr->rpos.x) > -cptr->rpos.z + br) continue;
 		  if (fabs(cptr->rpos.y) > -cptr->rpos.z + br) continue;
-
-		  //      AddShadowCircle(static_cast<int>(cptr->pos.x)+100, static_cast<int>(cptr->pos.z)+100, 360, 16);
 
 		  AddChRenderItem(ri, 4, 0); //increase for each extra player
 	  }
@@ -347,7 +319,7 @@ void RenderBullet(int b)
 
 	CreateMorphedModelBetaGamma(Weapon.Bullet[bullet[b].parent].mptr.get(), &Weapon.Bullet[bullet[b].parent].Animation[0], bullet[b].FTime, 1.0, bullet[b].beta, 0);
 
-	// Vanilla formula (ship convention -- see GLRenderer.cpp): the morph above
+	// Vanilla formula (ship convention: see GLRenderer.cpp): the morph above
 	// already applied the trajectory pitch; render adds only yaw + camera.
 	if (fabs(bullet[b].rpos.z) < 4000)
 		RenderModelClip(Weapon.Bullet[bullet[b].parent].mptr.get(),

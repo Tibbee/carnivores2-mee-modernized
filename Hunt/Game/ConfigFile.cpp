@@ -1,4 +1,4 @@
-// ConfigFile.cpp -- engine config.cfg creation and loading (split from EngineInit.cpp)
+// ConfigFile.cpp: engine config.cfg creation and loading (split from EngineInit.cpp)
 // ==========================================================================
 // The engine reads config.cfg (single source of truth for settings that are
 // not part of the legacy binary trophy format). The menu writes the keys it
@@ -59,7 +59,7 @@ void CreateDefaultConfig()
   int len2 = snprintf(buf, sizeof(buf),
     "# Carnivores 2 Modder's Engine - Configuration\r\n"
     "# This file is auto-generated on first launch.\r\n"
-    "# Edit values as needed — they are validated on load.\r\n"
+    "# Edit values as needed; they are validated on load.\r\n"
     "#\r\n"
     "# The menu updates the settings it owns when you change them.\r\n"
     "# Comments and other keys (including audio overrides) are preserved.\r\n"
@@ -620,7 +620,7 @@ void LoadConfig()
           PrintLog(msg);
 #ifdef _soft
           // Only the OpenGL dome mode consumes this. The software renderer
-          // has no dome, so the value parses and validates but is inert --
+          // has no dome, so the value parses and validates but is inert;
           // say so instead of logging it as if it were effective.
           PrintLog("Config: sky_dome_scale has no effect in the software renderer (dome mode is OpenGL-only).\n");
 #endif
@@ -716,7 +716,7 @@ void LoadConfig()
         // Runtime reverb preset tuning: env<0-8>_<decay|decayhf|diffusion|reverb>.
         // Floats (e.g. env0_decay 1.49). Unset fields read compiled defaults;
         // out-of-range values are rejected with a log line. room/envID have
-        // no keys -- the EFX path does not consume them.
+        // no keys, the EFX path does not consume them.
         // Require one preset digit and consume the entire numeric token.
         // Parsing after the case-insensitive prefix also permits ENV0_decay.
         const int env = key[3] - '0';

@@ -1,5 +1,5 @@
 // ==========================================================================
-// Projectiles.cpp -- bullets, impact effects and damage resolution
+// Projectiles.cpp: bullets, impact effects and damage resolution
 // ==========================================================================
 
 #include "Hunt.h"
@@ -148,9 +148,7 @@ int AnimateBullet(float ax, float ay, float az,
 	  
 	  //underwater model/ground impact sounds?
 
-	  //if (sres != tresChar) return sres;
 	  // add in underwater body impact sounds
-	  //if (!Characters[ShotDino].Health) return sres;
   
 	  if (sres == tresGround) {
 		  if (!poon) AddElements(bx, by, bz, partGround, 6 + powerL * 4);
@@ -168,8 +166,6 @@ int AnimateBullet(float ax, float ay, float az,
 	  if (sres == tresWater)
 	  {
 		  AddElements(bx, by, bz, partWater, 4 + powerL * 3);
-		  //AddElements(bx, GetLandH(bx, bz), bz, partBubble);
-		  //AddWCircle(bx, bz, 1.2);
 		  AddWCircle(bx, bz, 1.2);
 		  int sNo = rRand(2);
 		  AddVoice3dv(fxImpactWater[sNo].length, fxImpactWater[sNo].lpData.data(), bx, by, bz, 256);

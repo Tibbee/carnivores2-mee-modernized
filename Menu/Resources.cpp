@@ -72,7 +72,7 @@ void LoadResources()
 		// Icon override hook: mods can point any accessory at their own art via
 		// the 'accessory_icons { }' block. Both blocks address the row by its
 		// score key ('scent', 'tranq'), its display name or its legacy
-		// command-derived key -- see the accessory key comment above.
+		// command-derived key, see the accessory key comment above.
 		// The shop icon is optional: some accessories (e.g. tranquilizers in
 		// both stock C2 and Triassic) have no dedicated image, and the
 		// original game shows them with an empty icon box. Never guess a
@@ -127,7 +127,7 @@ void LoadResources()
 	// Flashlight: a modernization accessory, priced like the other entries but
 	// listed last on purpose. Stock _MENU.TXT ships six 'acces' price lines
 	// (camo/radar/scent/double/NV/tranq), so accIdx is already 6 here and there
-	// is no seventh slot to consume -- it must fall back to its own default
+	// is no seventh slot to consume, it must fall back to its own default
 	// rather than steal a line meant for a future accessory. The .nfo and icon
 	// are both optional (no stock data ships either), so the row always shows,
 	// with a built-in description and an empty icon box as the worst case.
@@ -178,7 +178,7 @@ void Options::Default()
 	this->Shadows = true;
 	this->MouseSensitivity = 128;
 	this->FOV = kFovDefault;
-	// -- Set default controls
+	// Set default controls
 	this->KeyMap.fkForward = 'W';
 	this->KeyMap.fkBackward = 'S';
 	this->KeyMap.fkSLeft = 'A';

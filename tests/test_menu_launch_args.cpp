@@ -1,4 +1,4 @@
-// test_menu_launch_args.cpp -- production menu launch argument contracts
+// test_menu_launch_args.cpp: production menu launch argument contracts
 
 #include <gtest/gtest.h>
 

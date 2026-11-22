@@ -1,4 +1,4 @@
-// test_script_parser_entry.cpp -- production _RES.TXT line-reader contracts
+// test_script_parser_entry.cpp: production _RES.TXT line-reader contracts
 //
 // ReadWeaponLine()/ReadCharacterLine() dispatch free-form text fields
 // (name/file/gunshot/pic1/picc/bModel) before the numeric/flag dispatch and

@@ -64,8 +64,8 @@ bool IsPointInRect(POINT& p, RECT& rc)
 void ChangeMenuState(int32_t ms)
 {
 	// NOTE: the ambient bed keeps playing across submenus (hunt, options,
-	// briefing...). It is silenced only around external processes -- hunts
-	// and the trophy room -- by LaunchProcess, which also resumes it.
+	// briefing...). It is silenced only around external processes (hunts
+	// and the trophy room) by LaunchProcess, which also resumes it.
 	g_PrevMenuState = g_MenuState;
 	g_MenuState = ms;
 	g_LastHoverId = -1;

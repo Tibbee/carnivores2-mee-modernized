@@ -121,7 +121,6 @@ void CreateTMap()
         LandingList.list[LandingList.PCount].x = x;
         LandingList.list[LandingList.PCount].y = y;
         LandingList.PCount++;
-		//MessageBox(hwndMain, "FOUND A LANDER!", "Woah wee", IDOK);
         OMap[y][x]=255;
       }
 
@@ -138,7 +137,6 @@ void CreateTMap()
 
   if (!LandingList.PCount && g_GameMode != GameMode::TrophyMode)
   {
-	//MessageBox(hwndMain, "URRRR WHAT?", "Woah what the fuck", IDOK);
     LandingList.list[LandingList.PCount].x = 256;
     LandingList.list[LandingList.PCount].y = 256;
     LandingList.PCount=1;

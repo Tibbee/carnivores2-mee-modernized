@@ -1,5 +1,5 @@
 // test_config_scan.cpp
-// Parity corpus for Hunt/Core/ConfigScan.h -- the config.cfg field scanner
+// Parity corpus for Hunt/Core/ConfigScan.h, the config.cfg field scanner
 // shared by the readers. Every expectation mirrors the behavior of the code
 // the scanner will replace, so each migration commit can prove it changed
 // nothing:

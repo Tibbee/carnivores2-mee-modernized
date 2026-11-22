@@ -1,5 +1,5 @@
 // ==========================================================================
-// GLPerf.cpp -- OpenGL renderer performance harness
+// GLPerf.cpp: OpenGL renderer performance harness
 //
 // The harness is intentionally single-threaded: all hooks execute on the
 // render thread while its GL context is current. CPU scope samples are
@@ -644,7 +644,7 @@ void InitializePerfOutput() {
                     g_state.logTimestamp);
 
     if (FILE* file = std::fopen(g_state.logFilename, "w")) {
-        std::fprintf(file, "GLPerf harness v2 -- started\n");
+        std::fprintf(file, "GLPerf harness v2; started\n");
         std::fprintf(file, "  gpu_timers=%s\n", gpuOk ? "timestamp" : "n/a");
         char cwd[MAX_PATH] = {};
         if (GetCurrentDirectoryA(MAX_PATH, cwd) > 0) {

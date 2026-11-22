@@ -1,4 +1,4 @@
-// test_command_line_parse.cpp -- bounded, anchored command-line contracts
+// test_command_line_parse.cpp: bounded, anchored command-line contracts
 
 #include <gtest/gtest.h>
 

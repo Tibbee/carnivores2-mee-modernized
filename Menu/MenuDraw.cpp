@@ -1,4 +1,4 @@
-// MenuDraw.cpp -- menu drawing: widgets, text helpers and per-screen draws
+// MenuDraw.cpp: menu drawing: widgets, text helpers and per-screen draws
 // (split from Menu.cpp)
 // ==========================================================================
 // Owns the GDI drawing surface (background compositing, widget primitives,

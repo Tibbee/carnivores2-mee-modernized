@@ -1,6 +1,6 @@
-// AnimateFish.cpp -- split from CharacterAnimation.cpp
+// AnimateFish.cpp: split from CharacterAnimation.cpp
 // ==========================================================================
-// One-time split from CharacterAnimation.cpp; no generator -- edit this file.
+// One-time split from CharacterAnimation.cpp; no generator: edit this file.
 // ==========================================================================
 
 #include "Hunt.h"
@@ -31,11 +31,6 @@ TBEGIN:
 
 	float tdist2Sq = targetdx * targetdx + targetdz * targetdz;
 
-	//float attackDist = 1024.f;
-	//if (DinoInfo[cptr->CType].DangerFish) {
-	//	attackDist = DinoInfo[cptr->CType].aggress;
-	//}
-
 	const THunterGeometry hunter = GetHunterGeometry(cptr);
 	const bool fixedPursuit = IsFixedHunterPursuit(cptr);
 	const bool fixedFlee = IsFixedHunterFlee(cptr);
@@ -49,13 +44,6 @@ TBEGIN:
 		}
 	}
 
-	//REMOVED - turny !!!
-	//if (cptr->State == 2)
-	//{
-	//	NewPhase = true;
-	//	cptr->State = 1;
-	//}
-
 	float tv = 1024.f;   // AI_FISH default; AI_MOSA overrides below
 	switch (cptr->Clone) {
 	 case AI_FISH: tv = 1024.f; break;
@@ -64,7 +52,6 @@ TBEGIN:
 
 	// JUMP & IDLE PARTICLES
 
-	//int Scal = ((cptr->scale * 2) - 1);
 	// NOTE: float-first arithmetic is load-bearing: ((ctViewR+20)*256)^2 overflows
 	// int32 above ctViewR 161 (wraps negative, killing all fish particles at high
 	// view distance). Same bug class as the MakeCall dminSq overflow (issue #1).
@@ -123,8 +110,6 @@ TBEGIN:
 			cptr->State = 1;
 			cptr->turny = 0;
 			cptr->lastTBeta = cptr->beta;
-			//cptr->AfraidTime = static_cast<int>((10.f)) * 1024;
-			//goto TBEGIN;
 		} else {
 
 			TCharacter* leader = PackLeader(cptr);
@@ -270,7 +255,6 @@ TBEGIN:
 				cptr->State = 1;
 				cptr->Phase = DinoInfo[cptr->CType].killType[cptr->killType].anim;
 				if (DinoInfo[cptr->CType].killType[cptr->killType].dontloop) cptr->FTime = 0;
-				//cptr->FTime = 0;
 				AddDeadBody(cptr,
 					DinoInfo[cptr->CType].killType[cptr->killType].hunteranim,
 					DinoInfo[cptr->CType].killType[cptr->killType].scream);
@@ -380,9 +364,6 @@ NOTHINK:
 
 	}
 
-	//if (cptr->StateF & csONWATER) cptr->Phase = RAP_SWIM;
-	//if (cptr->Slide > 40) cptr->Phase = RAP_SLIDE;
-
 ENDPSELECT:
 
 	//====== process phase changing ===========//
@@ -398,17 +379,14 @@ ENDPSELECT:
 
 	if (_Phase != cptr->Phase)
 	{
-		//==== set proportional FTime for better morphing =//
-		//if (MORPHP)
-		//	if (_Phase <= 3 && cptr->Phase <= 3)
-		
+		// Fish blend run and walk times unconditionally. The other animators
+		// gate this on MORPHP; this path does not.
 		if ((_Phase == DinoInfo[cptr->CType].runAnim ||
 			_Phase == DinoInfo[cptr->CType].walkAnim) &&
 			(cptr->Phase == DinoInfo[cptr->CType].runAnim ||
 				cptr->Phase == DinoInfo[cptr->CType].walkAnim)) {
 			cptr->FTime = _FTime * cptr->pinfo->Animation[cptr->Phase].AniTime / cptr->pinfo->Animation[_Phase].AniTime + 64;
 		}
-		//else if (!NewPhase) cptr->FTime = 0;
 
 		if (cptr->PPMorphTime > 128)
 		{
@@ -421,8 +399,6 @@ ENDPSELECT:
 	cptr->FTime %= cptr->pinfo->Animation[cptr->Phase].AniTime;
 
 	//========== rotation to tgalpha ===================//
-
-	//OLD BACKUP
 
 	float rspd, currspeed, tgbend;
 	float dalpha = static_cast<float>(fabs(cptr->tgalpha - cptr->alpha));
@@ -443,8 +419,8 @@ ENDPSELECT:
 		if (cptr->tgalpha > cptr->alpha) currspeed = 0.6f + drspd * 1.2f;
 		else currspeed = -0.6f - drspd * 1.2f;
 	else currspeed = 0;
-	//if (cptr->AfraidTime) currspeed *= 2.5;
 
+	// The old path multiplied turn speed by 2.5 while AfraidTime was set.
 	if (dalpha > pi) currspeed *= -1;
 	currspeed /= 1.4f;
 
@@ -516,7 +492,6 @@ SKIPROT:
 	DeltaFunc(cptr->beta,tbeta, cptr->vspeed * TimeDt * cptr->scale*(pi/5000));
 
 	if (cptr->Clone == AI_MOSA && cptr->Phase == DinoInfo[cptr->CType].walkAnim) {
-		//cptr->depth -= cptr->beta * 10;
 		cptr->depth -= cptr->beta * 25 * curspeed;
 
 	} else {
@@ -530,11 +505,9 @@ SKIPROT:
 	if (fabs(cptr->bdepth - newBend) > maxIt) {
 		if (newBend > cptr->bdepth) {
 			cptr->bdepth += maxIt;
-			//if (cptr->bdepth > max) cptr->bdepth = max; - see below
 		}
 		else {
 			cptr->bdepth -= maxIt;
-			//if (cptr->bdepth < -max) cptr->bdepth = -max; - see below
 		}
 	}
 	else {

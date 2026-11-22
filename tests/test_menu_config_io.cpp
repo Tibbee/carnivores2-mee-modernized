@@ -1,4 +1,4 @@
-// test_menu_config_io.cpp -- production menu config.cfg read/write contracts
+// test_menu_config_io.cpp: production menu config.cfg read/write contracts
 //
 // ConfigIO.cpp writes next to the test executable (ConfigPath::ResolveWritePath),
 // so ConfigFileGuard backs up and restores that file. The deployed game config

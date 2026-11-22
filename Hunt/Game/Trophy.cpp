@@ -1,4 +1,4 @@
-// Trophy.cpp -- auto-extracted from Game.cpp
+// Trophy.cpp: auto-extracted from Game.cpp
 // ==========================================================================
 // Auto-extracted from Game.cpp
 // ==========================================================================
@@ -36,10 +36,7 @@ void ProcessTrophy()
   const int slot = Characters[c].State;
   if (slot < 0 || slot >= TROPHY2_COUNT) continue;
 
-	  //Vector3d p = Characters[c].pos;
 	  Vector3d p;
-    //p.x+=Characters[c].lookx * 256*2.5f;
-    //p.z+=Characters[c].lookz * 256*2.5f;
 	  p.x = Characters[c].xdata;
 	  p.z = Characters[c].zdata;
 	  p.y = GetLandH(p.x, p.z) + Characters[c].ydata;
@@ -59,9 +56,6 @@ void ProcessTrophy()
 	}
   }
 
-  //if (TrophyBody==-1) return;
-
-  //TrophyBody = Characters[TrophyBody].State;
 }
 void RespawnSnow(int st, int s, BOOL rand)
 {
@@ -322,7 +316,6 @@ void RemoveCurrentTrophy()
   if (p == ChCount) return;
 
   PrintLogVerbose("Trophy removed: ");
-  //PrintLog(DinoInfo[TrophyRoom.Body[TrophyBody].ctype].Name);
   PrintLogVerbose(DinoInfo[TrophyRoom2.Body[TrophyBody].ctype].Name);
   PrintLogVerbose("\n");
 
@@ -423,7 +416,7 @@ void LoadTrophy()
     }
   }
   if (!ReadExact(hfile, &REVERSEMS, 4)) tailOk = false;
-  //  Ignore savefile settings for equipment -- skip 4 DWORDs
+  //  Ignore savefile settings for equipment: skip 4 DWORDs
   SetFilePointer(hfile, 16, nullptr, FILE_CURRENT);
   if (!ReadExact(hfile, &OPT_ALPHA_COLORKEY, 4)) tailOk = false;
 
@@ -465,9 +458,8 @@ void SaveTrophy2(int RegNumber) {
 }
 void SaveTrophy()
 {
-
-	//if (SurvivalMode) return;
-
+  // Survival mode used to skip this. WndProc now calls SaveTrophy() on Escape
+  // in survival, so the old guard is gone.
   DWORD l;
   char fname[128];
   sprintf_s(fname, sizeof(fname), "trophy%02d.sav", TrophyRoom.RegNumber);

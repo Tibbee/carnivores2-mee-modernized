@@ -1,5 +1,5 @@
 // ==========================================================================
-// test_bound_fit.cpp -- Unit tests for Hunt/Core/BoundFit.h
+// test_bound_fit.cpp: Unit tests for Hunt/Core/BoundFit.h
 // ==========================================================================
 // BoundFit.h is pure, so no engine linkage is needed. The equivalence cases
 // pin the oriented wall helper against a local re-implementation of

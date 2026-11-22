@@ -207,7 +207,7 @@ compiled default.
 
 The engine creates `config.cfg` only when the file doesn't exist, so a config
 that predates a new feature keeps silently running that key on its default. The
-menu and the OpenGL F10 workbench can also rewrite it on request — the menu when
+menu and the OpenGL F10 workbench can also rewrite it on request; the menu when
 you change a setting it owns, the workbench through its explicit save review and
 only for the keys it recognizes. To check effective settings, read the startup `Config effective:` entries in
 `render.log`, then compare omitted keys with the documented defaults and

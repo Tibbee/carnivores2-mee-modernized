@@ -1,5 +1,5 @@
 // ============================================================================
-// test_sky_fog_projection.cpp -- Optic-invariant legacy sky fog projection
+// test_sky_fog_projection.cpp: Optic-invariant legacy sky fog projection
 // ============================================================================
 
 #include <gtest/gtest.h>

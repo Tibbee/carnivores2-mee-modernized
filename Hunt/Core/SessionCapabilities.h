@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-// SessionCapabilities.h -- stable session identity for startup policy.
+// SessionCapabilities.h: stable session identity for startup policy.
 //
 // GameMode is a single mutable slot: movement, overlays, pause and the exit
 // countdown all replace it. Session-lifetime rules (does this launch require a

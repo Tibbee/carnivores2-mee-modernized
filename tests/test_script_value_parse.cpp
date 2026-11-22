@@ -1,4 +1,4 @@
-// test_script_value_parse.cpp -- strict _RES.TXT scalar parsing
+// test_script_value_parse.cpp: strict _RES.TXT scalar parsing
 
 #include <cstdio>
 

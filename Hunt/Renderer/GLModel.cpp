@@ -1,5 +1,5 @@
 // ==========================================================================
-// GLModel.cpp -- 3D model rendering pipeline
+// GLModel.cpp: 3D model rendering pipeline
 // ==========================================================================
 
 #include "Hunt.h"
@@ -176,7 +176,7 @@ void GLRenderer::RenderNearModel(TModel* mptr, float x0, float y0, float z0,
     //
     // The weapon's specular/env-map overlays (RenderModelClipPhongMap /
     // RenderModelClipEnvMap) re-draw these exact triangles, so they must
-    // reuse kViewmodelDepthRangeMax too -- see GLUtils.h.
+    // reuse kViewmodelDepthRangeMax too, see GLUtils.h.
     glDepthRange(0.0, kViewmodelDepthRangeMax);
     DrawModelVertices(item.texture, item.opaqueVertices, projection, true, false, false,
                        /*tintByFogColor=*/false, /*worldLit=*/false, NightDrawKind::Viewmodel);
@@ -200,7 +200,7 @@ void GLRenderer::RenderModelClipWater(TModel* mptr, float x0, float y0, float z0
     // The water surface itself is alpha-blended on top of the model
     // in RenderWaterSurface() (drawn later in DrawScene), so the
     // underwater portion of the model remains visible through the
-    // water -- this matches the reference 3dfx screenshot.
+    // water, this matches the reference 3dfx screenshot.
     //
     // The previous GL implementation called ClipTriangleAgainstWater
     // for every face, which dropped entire triangles below the water
@@ -275,7 +275,7 @@ void GLRenderer::RenderBMPModel(TBMPModel* mptr, float x0, float y0, float z0, i
 
     // Unrotate view-space (x0,y0,z0) back to world-relative
     // coordinates for fog sampling. RotateVector was applied in
-    // RenderMappedObject -- we invert it here so SampleFogAtPoint
+    // RenderMappedObject, we invert it here so SampleFogAtPoint
     // sees a stable world-space position independent of camera
     // angle. Regular models do this in BuildModelDrawItem; BMP
     // models must do it here since they bypass that path.
@@ -537,7 +537,7 @@ void GLRenderer::RenderInstancedModels()
     // Phase 2.9: orphan the instance VBO once (glBufferData with
     // nullptr) to avoid per-group stalls.  Size to the largest group
     // in bytes.  The per-group loop then uses glBufferSubData without
-    // further orphans -- the buffer was just orphaned so the driver
+    // further orphans, the buffer was just orphaned so the driver
     // knows all content is being replaced.
     GLsizeiptr maxGroupBytes = 0;
     for (const auto& g : groups) {
@@ -549,7 +549,7 @@ void GLRenderer::RenderInstancedModels()
 
     glBindBuffer(GL_ARRAY_BUFFER, m_instanceVBO);
     glBufferData(GL_ARRAY_BUFFER, maxGroupBytes, nullptr, GL_STREAM_DRAW);
-    // Keep m_instanceVBO bound -- the VAO references it for attributes
+    // Keep m_instanceVBO bound: the VAO references it for attributes
     // 4-14. The per-group loop glBufferSubData's into this same buffer.
 
     // Bind the static IBO for indexed drawing.
@@ -617,7 +617,7 @@ void GLRenderer::RenderInstancedModels()
     // Phase 2.3: unbind the VAO to avoid leaking instance-attribute
     // state into subsequent draws (e.g., the legacy model path in
     // RenderWorldModels).  Do NOT reset glVertexAttribDivisor on
-    // m_instanceVAO -- VAO state is persistent and we need divisor=1
+    // m_instanceVAO, VAO state is persistent and we need divisor=1
     // for the next frame's instanced draws.
     glBindVertexArray(0);
     glUseProgram(0);
@@ -914,7 +914,7 @@ void GLRenderer::RenderObject(int x, int y)
 
     // Safety cap. The map-cell marker keeps the terrain and oversized-object
     // collectors from queuing a placement twice. Dense custom maps at max
-    // view distance may still push beyond 8K unique objects --
+    // view distance may still push beyond 8K unique objects.
     // 32K is a generous upper bound (~256 KB in m_objectList, ~6 MB in
     // m_instanceData).
     if (m_objectList.size() >= 32768) {
@@ -953,7 +953,7 @@ void GLRenderer::RenderWorldModels()
     // dispatch order (which is back-to-front for transparent), so the
     // within-texture order is still back-to-front. Across textures the order
     // becomes texture-handle order, which can put a far item of texture A
-    // before a near item of texture B -- the same tie-breaking the original
+    // before a near item of texture B, the same tie-breaking the original
     // dispatch order had for items of equal distance, just made explicit.
     struct BucketKey {
         int pass;
@@ -1087,7 +1087,7 @@ void GLRenderer::DrawModelVertices(GLuint texture,
         GL_PERF_STATE_CHANGE();
 #endif
         if (additive) {
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE);  // additive -- used by water circles
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE);  // additive: used by water circles
         } else {
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         }
@@ -1255,7 +1255,7 @@ bool GLRenderer::BuildModelDrawItem(ModelDrawItem& outItem,
         // them back to [0,1] in the vertex shader) and the per-vertex fog
         // color as a vec3 of uint8. The float->uint8 conversion is the only
         // CPU cost of the new layout; it's a single clamp+multiply+cast.
-        // Each of a, b, c gets its own light byte -- using a single
+        // Each of a, b, c gets its own light byte, using a single
         // lightByte for all three causes flat shading (every triangle
         // would inherit vertex a's lighting).
         const uint8_t lightAByte = Light255ToByte(a.light);

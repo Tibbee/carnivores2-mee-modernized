@@ -9,7 +9,7 @@
 // Byte-preserving "key value" merge for config.cfg, used by both writers: the
 // workbench's ConfigPersistence save path and the menu's SaveConfig(). The two
 // writers are kept from colliding by a disjoint key set (ConfigRegistry test).
-// This header stays pure -- no I/O, no platform headers -- so the rules remain
+// This header stays pure (no I/O, no platform headers), so the rules remain
 // unit-testable without a filesystem.
 //
 // The engine reader (Game/ConfigFile.cpp LoadConfig) splits on \r and \n, skips
@@ -42,8 +42,8 @@ struct Report {
 	// Updated lines in file order, then appended keys in caller order.
 	std::vector<Change> changes;
 	// Owned keys that appeared more than once as an active line. The earlier
-	// occurrences are left byte-identical on purpose -- they are inert because
-	// the last one wins -- but a preview must say they exist so the operator is
+	// occurrences are left byte-identical on purpose (they are inert because
+	// the last one wins), but a preview must say they exist so the operator is
 	// not surprised by a stale-looking duplicate. Keys the caller does not own
 	// are never reported: their duplicates are none of this writer's business.
 	std::vector<std::string> duplicates;
@@ -61,7 +61,7 @@ inline bool IsBlank(char c)
 	// sscanf_s's %s treats the C-locale isspace set as separators. Lines cannot
 	// contain \r or \n (they terminate the line), so '\v' and '\f' are the only
 	// extra whitespace the loader sees but a merge that checked only ' '/'\t'
-	// would miss -- and a missed occurrence can let a later line silently
+	// would miss, and a missed occurrence can let a later line silently
 	// override a value this writer just reported as updated.
 	return c == ' ' || c == '\t' || c == '\v' || c == '\f';
 }
@@ -91,8 +91,8 @@ inline std::vector<Line> SplitLines(std::string_view text)
 
 struct Fields {
 	// A '#' line is a comment, never a setting. This matters because the loader
-	// tests only column 0 for '#' -- an indented comment reaches its key table as
-	// "#..." -- so the two agree only because a '#'-prefixed token can never
+	// tests only column 0 for '#' (an indented comment reaches its key table as
+	// "#..."), so the two agree only because a '#'-prefixed token can never
 	// equal a real key. Merge rejects '#'-prefixed entry keys to keep that
 	// guarantee explicit rather than incidental.
 	bool comment = false;
@@ -145,8 +145,8 @@ inline bool EndsWithTerminator(std::string_view text)
 // Only an owned key's own value token is ever rewritten. Indentation, key
 // spelling and case, separator whitespace, trailing text on the line, comments,
 // blank lines, unknown keys and every terminator are preserved byte for byte.
-// A key the loader would ignore -- "key=value", a bare "key", a commented line,
-// or a key with no second token -- is not an occurrence, so it neither receives
+// A key the loader would ignore ("key=value", a bare "key", a commented line,
+// or a key with no second token) is not an occurrence, so it neither receives
 // the new value nor blocks an append.
 inline Result Merge(std::string_view text, const std::vector<Entry>& owned)
 {

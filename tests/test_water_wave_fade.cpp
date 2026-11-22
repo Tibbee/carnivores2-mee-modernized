@@ -1,4 +1,4 @@
-// Unit tests for Hunt/Core/WaterWaveFade.h -- the distance falloff applied to
+// Unit tests for Hunt/Core/WaterWaveFade.h: the distance falloff applied to
 // the water-surface wave displacement in PreCashGroundModel.
 #include <gtest/gtest.h>
 
@@ -7,7 +7,7 @@
 TEST(WaterWaveFadeTest, ZeroRingsAndTheOutermostRingsReproduceTheLegacyCutoff)
 {
 	// Independent of the ramp width, the outermost kWaterWaveCutoffRings
-	// stay flat -- that is the pre-existing rule and this change only softens
+	// stay flat, that is the pre-existing rule and this change only softens
 	// the approach to it.
 	for (int viewRadius : {24, 48, 96, 230}) {
 		for (int falloff : {0, 1, 8, 32, 64}) {

@@ -1,5 +1,5 @@
 // ==========================================================================
-// CharacterAwareness.cpp -- Single hunter-stimulus resolver
+// CharacterAwareness.cpp: Single hunter-stimulus resolver
 // ==========================================================================
 // Extracted from MakeNoise(), ReactToHunterCall() and registerDamage() as
 // migration step 1 of the hunter-awareness redesign. Behavior is intentionally
@@ -601,7 +601,7 @@ void UpdateHunterNavigation(TCharacter& character)
 	// member does. The per-animator alarm writes are guarded by
 	// !fixedReaction, so an investigating or retaliating member used to leave
 	// its packmates wandering instead of moving with it. The alarm is
-	// coordination only -- leader-follow or scatter -- and publishes no hunter
+	// coordination only (leader-follow or scatter) and publishes no hunter
 	// coordinates and grants no tracking or kill authority.
 	if (cptr->packId >= 0 && ShouldAlarmPack(cptr->hunterAwareness))
 		Packs[cptr->packId].alert = true;

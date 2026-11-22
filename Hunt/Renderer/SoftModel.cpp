@@ -1,5 +1,5 @@
 // ==========================================================================
-// SoftModel.cpp -- Software renderer model rendering
+// SoftModel.cpp: Software renderer model rendering
 //
 // Split from the original monolithic RenderSoft.cpp.
 // ==========================================================================
@@ -26,15 +26,14 @@ void BuildTree()
     if (v[1].x == 0xFFFFFF) continue;
     if (v[2].x == 0xFFFFFF) continue;
 
-    //fptr->Flags &= 0x00FF;
+    // The old path masked fptr->Flags here when NODARKBACK was set. The soft
+    // renderer now keeps the flags and lets the face test below decide.
 
     if (fptr->Flags & (sfDarkBack + sfNeedVC) )
     {
       sg = (v[1].x-v[0].x)*(v[2].y-v[1].y) - (v[1].y-v[0].y)*(v[2].x-v[1].x);
       if (sg<0) continue;
     }
-
-    //if (NODARKBACK) fptr->Flags &= 0x00FF;
 
     fptr->Distant = static_cast<int>((-(rVertex[fptr->v1].z + rVertex[fptr->v2].z + rVertex[fptr->v3].z)));
     fptr->Next=-1;
@@ -267,7 +266,6 @@ void RenderModelClip(TModel* _mptr, float x0, float y0, float z0, int light, int
     if (gScrp[fptr->v1].x == 0xFFFFFF) CMASK|=gScrp[fptr->v1].y;
     if (gScrp[fptr->v2].x == 0xFFFFFF) CMASK|=gScrp[fptr->v2].y;
     if (gScrp[fptr->v3].x == 0xFFFFFF) CMASK|=gScrp[fptr->v3].y;
-//  CMASK = 0xFF;
 
     cp[0].ev.v = rVertex[fptr->v1];
     cp[0].tx = fptr->tax;
@@ -639,9 +637,7 @@ void RenderBMPModel(TBMPModel* _mptr, float x0, float y0, float z0, int light)
   if (minx == 10241024) return;
   if (minx>WinW || maxx<0 || miny>WinH || maxy<0) return;
 
-  //int w  =  gScrp[1].x - gScrp[0].x;
   int h  =  gScrp[2].y - gScrp[1].y;
-  //int xo = (gScrp[1].x + gScrp[0].x) / 2;
   int yo =  gScrp[0].y;
 
   if (!h) return;
@@ -675,7 +671,6 @@ void RenderNearModel(TModel* _mptr, float x0, float y0, float z0, int light, flo
   float cb = static_cast<float>(cos(bt));
   float sb = static_cast<float>(sin(bt));
 
-  //light = 0;
   __asm
   {
     mov eax,light

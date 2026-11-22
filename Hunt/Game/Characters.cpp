@@ -33,14 +33,6 @@ void ActivateCharacterFxAquatic(TCharacter *cptr)
 void ActivateCharacterFx(TCharacter *cptr)
 {
 	
-	//char buff[100];
-	//sprintf(buff, "\n AI= %i", DinoInfo[cptr->CType].Clone);
-	//PrintLog(buff);
-
-	//char buff2[100];
-	//sprintf(buff2, " Ph= %i", cptr->Phase);
-	//PrintLog(buff2);
-
 	if (cptr->CType) //== not hunter ==//
 		if (IsUnderwater()) return;
 	int fx = cptr->pinfo->Anifx[cptr->Phase];
@@ -56,7 +48,6 @@ void ActivateCharacterFx(TCharacter *cptr)
 
 void ResetCharacter(TCharacter *cptr)
 {
-	//cptr->AI = DinoInfo[cptr->CType].AI;
 	cptr->pinfo = &ChInfo[cptr->CType];
 	cptr->Clone = DinoInfo[cptr->CType].Clone;
 	cptr->State = 0;
@@ -125,7 +116,6 @@ void ResetCharacter(TCharacter *cptr)
 	cptr->scale = static_cast<float>((DinoInfo[cptr->CType].Scale0 + rRand(DinoInfo[cptr->CType].ScaleA))) / 1000.f;
 
 	//When does need to get set? not here huh?
-	//cptr->RType = spawnGroup[cptr->SpawnGroupType].spawnRegionCh;
 
 	cptr->followLeader = false;
 
@@ -272,13 +262,6 @@ void ThinkY_Beta_Gamma(TCharacter *cptr, float blook, float glook, float blim, f
 	if (cptr->tggamma < -glim) cptr->tggamma = -glim;
 }
 
-//OLD
-
-/*
-*/
-
-//OLD
-
 BOOL ReplaceCharacterForward(TCharacter *cptr)
 {
 
@@ -322,11 +305,8 @@ BOOL ReplaceCharacterForward(TCharacter *cptr)
 				DinoInfo[cptr->CType].maxDepth)) return false;
 	} else if (CheckPlaceCollisionP(p, cptr->cpcpAquatic)) return false;
 
-//	cptr->State = 0;
 	cptr->pos = p;
 	ResetCharacter(cptr);
-	//cptr->tgx = cptr->pos.x + siRand(2048);
-	//cptr->tgz = cptr->pos.z + siRand(2048);
 	if (cptr->Clone == AI_BRACH || cptr->Clone == AI_BRACHDANGER || cptr->Clone == AI_LANDBRACH) SetNewTargetPlace_Brahi(cptr, 2048.f);
 	else if (cptr->Clone == AI_MOSA) SetNewTargetPlaceFish(cptr, 5048.f);
 	else if (cptr->Clone == AI_FISH) SetNewTargetPlaceFish(cptr, 1024.f);
@@ -340,6 +320,4 @@ BOOL ReplaceCharacterForward(TCharacter *cptr)
 		cptr->pos.y += DinoInfo[cptr->CType].minDepth;
 	return true;
 }
-
-//old
 

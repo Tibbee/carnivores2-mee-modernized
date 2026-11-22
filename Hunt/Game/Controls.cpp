@@ -81,7 +81,6 @@ void ChangeViewR(int d1, int d2, int d3)
   if (ctViewRM > kObjectDetailMax) ctViewRM = kObjectDetailMax;
 
   sprintf_s(buf, sizeof(buf),"ViewR = %d BMP at %d", ctViewR, ctViewRM);
-  //MessageBeep(0xFFFFFFFF);
   AddMessage(buf);
 
 }
@@ -96,9 +95,6 @@ void ChangeCall()
       if (TargetCall>32) TargetCall=10;
       if (TargetDino & (1<<TargetCall)) break;
     }
-  //sprintf_s(logt, sizeof(logt),"Call: %s", DinoInfo[ AI_to_CIndex[TargetCall] ].Name);
-  //AddMessage(logt);
-  //CallLockTime+= 1024;
   ChCallTime = 2048;
 }
 
@@ -110,7 +106,7 @@ void ToggleBinocular()
   g_GameMode = (g_GameMode == GameMode::Binocular) ? GameMode::Normal : GameMode::Binocular;
   // Note: unlike the original engine's separate MapMode flag, g_GameMode is a
   // single enum, so raising binoculars over an open map already replaces the
-  // map with the binocular view (the map closes) -- no extra handling needed.
+  // map with the binocular view (the map closes), no extra handling needed.
   // The weapon case is different (HideWeapon does not touch g_GameMode) and is
   // handled by the per-frame close in Hunt.cpp's weapon block.
   if (g_GameMode == GameMode::Binocular) AddMessage("Binocular view");
@@ -189,9 +185,9 @@ void ProcessDemoMovement()
 {
   // Bug fix: previously stomped g_GameMode = GameMode::Normal here
   // three times in a row, every frame during the death cinematic.
-  // That silently reverted any user-initiated overlay state -- most
+  // That silently reverted any user-initiated overlay state, most
   // importantly ExitCountdown, which is what the WndProc sets when
-  // the player presses Escape -- so the exit prompt wouldn't show
+  // the player presses Escape, so the exit prompt wouldn't show
   // up until the 6-second auto-transition below kicked in. The
   // cinematic movement itself is camera/health/animation state and
   // does not read GameMode, so the per-frame outer reset was
@@ -215,9 +211,6 @@ void ProcessDemoMovement()
 
   if (DemoPoint.DemoTime>12*1000)
   {
-    //ResetMousePos();
-    //DemoPoint.DemoTime = 0;
-    //LoadTrophy();
     DoQuit("hunt ended (death cinematic)");
     return;
   }
@@ -259,8 +252,6 @@ void ProcessDemoMovement()
 	  }
   } else base = 824; //for drowning/poison fog
 
-  //if (Characters[DemoPoint.CIndex].Clone ==AI_TREX) DemoPoint.pos.y+=512;
-
   Vector3d nv = SubVectors(DemoPoint.pos,  CameraPos);
   Vector3d pp = DemoPoint.pos;
   pp.y = CameraPos.y;
@@ -281,7 +272,6 @@ void ProcessDemoMovement()
     CameraAlpha+=TimeDt / 1224.f;
     ca = static_cast<float>(cos(CameraAlpha));
     sa = static_cast<float>(sin(CameraAlpha));
-    //float k = (base - l) / 350.f;
     DeltaFunc(CameraX, DemoPoint.pos.x  - sa * base, static_cast<float>(TimeDt) );
     DeltaFunc(CameraZ, DemoPoint.pos.z  + ca * base, static_cast<float>(TimeDt) );
   }
@@ -335,8 +325,9 @@ void ProcessControls()
 
 	if (KeyboardState [KeyMap.fkForward ] & 128) KeyFlags+=kfForward;
 	if (KeyboardState [KeyMap.fkBackward] & 128) KeyFlags+=kfBackward;
-	//if (KeyboardState[KeyMap.fkCrouch] & 128) KeyFlags += kfDown;
 
+  // Crouch used to be added to KeyFlags here. CrouchMode and PlayerProne own
+  // the stance now.
   if (KeyboardState [KeyMap.fkSLeft]  & 128) KeyFlags+=kfSLeft;
   if (KeyboardState [KeyMap.fkSRight] & 128) KeyFlags+=kfSRight;
 
@@ -469,7 +460,7 @@ SKIPYMOVE:
 
   if (PlayerBeta> 1.46f) {
     PlayerBeta= 1.46f;
-    // Don't let rbv keep accumulating against the clamp -- when the user
+    // Don't let rbv keep accumulating against the clamp, when the user
     // reverses direction the accumulated positive rbv would otherwise
     // need 3-10 frames to decay before the new negative deltas can move
     // PlayerBeta back down, causing a sluggish "push through" section
@@ -528,7 +519,7 @@ SKIPYMOVE:
   // "Standing in water" requires the feet to be at or below the water
   // surface, not merely a flooded tile underneath. The legacy test (water
   // level > terrain height) is true for every flooded tile, so walking on an
-  // object above water -- a bridge/causeway deck over a river -- played the
+  // object above water (a bridge/causeway deck over a river) played the
   // water footstep set and spawned ripple circles on the water surface below
   // the player. Sampling the water at the feet position keeps shallow-water
   // wading and surface swimming on the water footsteps (feet below the
@@ -542,7 +533,7 @@ SKIPYMOVE:
   // (e.g. Tab -> map, Escape -> exit prompt). Stomping on it every frame
   // makes the map and exit menu unreachable while the camera is submerged,
   // and breaks other overlays similarly. We still apply the side effects
-  // (camera tweak, splash sound, water circle) when transitioning -- they're
+  // (camera tweak, splash sound, water circle) when transitioning, they're
   // pure visual feedback from the physical state change, independent of
   // whether the logical game mode also flips to Underwater.
   const bool canEnterUnderwaterFrom = IsInWorldMovementMode(g_GameMode);
@@ -585,7 +576,7 @@ SKIPYMOVE:
       AddWCircle(CameraX, CameraZ, 2.0);
       // Only transition to the underwater GameMode when the player was
       // actually moving around. If the player is in an overlay mode
-      // (MapMode, ExitCountdown, Paused, ...) we leave them alone -- they
+      // (MapMode, ExitCountdown, Paused, ...) we leave them alone, they
       // should still be able to use the map/exit menu even while their
       // camera is physically under water. The visual submersion cues draw
       // independently via the renderer / underwater fog; g_GameMode is
@@ -662,7 +653,7 @@ SKIPYMOVE:
     // (see ModulateWaterColorByDepth in Core/WaterColor.h).  The dominant
     // channel(s) of the surface colour are transmitted (survive with depth)
     // while the weaker channels are absorbed, so blue ocean deepens to dark
-    // blue and brown swamp water deepens to dark brown -- a darker shade of
+    // blue and brown swamp water deepens to dark brown, a darker shade of
     // the water's OWN hue, instead of always shifting toward navy.
     //
     // The mutation is self-correcting: the per-water-body update above resets

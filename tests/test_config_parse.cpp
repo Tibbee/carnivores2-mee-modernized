@@ -1,5 +1,5 @@
 // test_config_parse.cpp
-// Unit tests for Hunt/Core/ConfigParse.h -- the strict scalar rules behind
+// Unit tests for Hunt/Core/ConfigParse.h, the strict scalar rules behind
 // config.cfg's sky_mode / sky_dome_scale / sky_horizon_drop.  A bare
 // strtol/strtof maps garbage to 0/0.0 and accepts trailing junk, which would
 // silently select a valid-looking sky mode; these tests pin that down.

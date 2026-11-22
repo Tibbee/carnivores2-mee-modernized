@@ -1,5 +1,5 @@
 // ============================================================================
-// SkyFogProjection.h -- Legacy sky-plane projection coefficients
+// SkyFogProjection.h: Legacy sky-plane projection coefficients
 // ============================================================================
 #pragma once
 

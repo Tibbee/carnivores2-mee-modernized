@@ -2,7 +2,7 @@
 
 // Sky cloud-texture placement policy, shared by both renderers.
 //
-// Pure header -- no windows.h, no GL, no engine globals -- so the selection
+// Pure header (no windows.h, no GL, no engine globals), so the selection
 // rules and the projection maths stay unit-testable without a renderer
 // (tests/test_sky_mode_mapping.cpp).
 //
@@ -52,7 +52,7 @@ inline constexpr float kPlaneAnchorScale = 0.004f;
 inline constexpr float kTexCoordScale = 65536.0f;  // 1 << 16
 
 // The software rasteriser masks the coordinate to 24 bits, so it wraps every
-// 2^24 units -- 256 texels, matching the 256x256 sky texture and the shader's
+// 2^24 units, 256 texels, matching the 256x256 sky texture and the shader's
 // REPEAT wrap.
 inline constexpr int kTexCoordMask = (256 << 16) - 1;
 
@@ -74,7 +74,7 @@ inline int ResolveSoftwareSkyMode(int requested)
 //
 // This is also the canonical fog basis in every mode: the inherited sky fog is
 // a scanline-width proxy that must not change when sky_mode changes. The
-// software renderer keeps the frozen offset below instead -- see
+// software renderer keeps the frozen offset below instead, see
 // ComputeSoftwareLegacySkyPitch for why the two differ.
 inline float ComputeLegacySkyPitch(float cameraBeta, float cameraY, float heightScale)
 {
@@ -174,8 +174,8 @@ inline Vector3d ComputeWorldRay(float sx, float sy, float cameraW, float cameraH
 //
 // The result is pre-multiplied by kTexCoordScale: the maths is in texels,
 // but the caller feeds fixed-point coordinates to the scanline routines.
-// Omitting that scale is a silent failure -- the whole sky collapses to one
-// texel -- so it lives here rather than at the call site.
+// Omitting that scale is a silent failure, the whole sky collapses to one
+// texel, so it lives here rather than at the call site.
 inline void ComputeLevelPlaneTexel(const Vector3d& ray, float planeScale, float dropSin,
                                    float anchorX, float anchorY,
                                    float* outU, float* outV)
