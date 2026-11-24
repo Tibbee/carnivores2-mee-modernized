@@ -3,6 +3,7 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/HunterHearing.h"
 #include "Core/KeyBindings.h"
 #include "Core/MovementMode.h"
 #include "Core/PlayerProne.h"
@@ -12,6 +13,15 @@
 #ifdef _gl
 #include "Workbench/WorkbenchUI.h"
 #endif
+
+static void PlayWeaponHandlingSound(TWeapon& wptr, int fx)
+{
+	if (fx < 0) return;
+	AddVoicev(wptr.chinfo[CurrentWeapon].SoundFX[fx].length,
+		wptr.chinfo[CurrentWeapon].SoundFX[fx].lpData.data(), 256);
+	NotifyHunterMovementNoise({PlayerX, PlayerY, PlayerZ},
+		WeaponHandlingNoiseRange(), "hear_weapon");
+}
 
 void ProcessReload() {
 
@@ -45,8 +55,7 @@ void ProcessReload() {
 						else {
 							int fx = FindWeaponAnimationSound(*wptr, CurrentWeapon,
 								WeapInfo[CurrentWeapon].rldAnimPart);
-							if (fx >= 0) AddVoicev(wptr->chinfo[CurrentWeapon].SoundFX[fx].length,
-								wptr->chinfo[CurrentWeapon].SoundFX[fx].lpData.data(), 256);
+							PlayWeaponHandlingSound(*wptr, fx);
 						}
 					}
 
@@ -70,8 +79,7 @@ void ProcessReload() {
 						else {
 							int fx = FindWeaponAnimationSound(*wptr, CurrentWeapon,
 								WeapInfo[CurrentWeapon].rldAnim);
-							if (fx >= 0) AddVoicev(wptr->chinfo[CurrentWeapon].SoundFX[fx].length,
-								wptr->chinfo[CurrentWeapon].SoundFX[fx].lpData.data(), 256);
+							PlayWeaponHandlingSound(*wptr, fx);
 						}
 					}
 
@@ -101,8 +109,7 @@ void ProcessReload() {
 					else {
 						int fx = FindWeaponAnimationSound(*wptr, CurrentWeapon,
 							WeapInfo[CurrentWeapon].rldAnimPart);
-						if (fx >= 0) AddVoicev(wptr->chinfo[CurrentWeapon].SoundFX[fx].length,
-							wptr->chinfo[CurrentWeapon].SoundFX[fx].lpData.data(), 256);
+						PlayWeaponHandlingSound(*wptr, fx);
 					}
 				}
 			}
@@ -125,8 +132,7 @@ void ProcessReload() {
 					else {
 						int fx = FindWeaponAnimationSound(*wptr, CurrentWeapon,
 							WeapInfo[CurrentWeapon].rldAnim);
-						if (fx >= 0) AddVoicev(wptr->chinfo[CurrentWeapon].SoundFX[fx].length,
-							wptr->chinfo[CurrentWeapon].SoundFX[fx].lpData.data(), 256);
+						PlayWeaponHandlingSound(*wptr, fx);
 					}
 
 				}
@@ -185,8 +191,7 @@ void ProcessPump() {
 			else {
 				int fx = FindWeaponAnimationSound(*wptr, CurrentWeapon,
 					WeapInfo[CurrentWeapon].pmpAnim);
-				if (fx >= 0) AddVoicev(wptr->chinfo[CurrentWeapon].SoundFX[fx].length,
-					wptr->chinfo[CurrentWeapon].SoundFX[fx].lpData.data(), 256);
+				PlayWeaponHandlingSound(*wptr, fx);
 			}
 		}
 }
@@ -214,7 +219,11 @@ void ProcessShoot()
   {
 	  int clickNo = rRand(2);
 	  if (!Chambered[CurrentWeapon]) {
-		  if (!alreadyFired && !IsUnderwater()) AddVoicev(fxClick[clickNo].length, fxClick[clickNo].lpData.data(), 256);
+		  if (!alreadyFired && !IsUnderwater()) {
+			  AddVoicev(fxClick[clickNo].length, fxClick[clickNo].lpData.data(), 256);
+			  NotifyHunterMovementNoise({PlayerX, PlayerY, PlayerZ},
+				  WeaponHandlingNoiseRange(), "hear_weapon");
+		  }
 		  return;
 	  }
 

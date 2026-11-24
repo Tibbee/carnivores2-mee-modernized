@@ -7,6 +7,7 @@
 // event handlers are thin callers.
 
 #include "Hunt.h"
+#include "Core/HunterHearing.h"
 #include "Game/CharacterAwareness.h"
 #include "Game/CharacterInternal.h"
 
@@ -106,9 +107,7 @@ bool ApplyGunshotHeard(TCharacter& character, const THunterStimulus& stimulus)
 
 	// Do not replace exact awareness from sight or direct damage with the
 	// less precise information supplied by a subsequent gunshot.
-	if (IsHunterAware(cptr)
-		&& cptr->hunterAwareness != HunterAwarenessState::InvestigatingShot
-		&& cptr->hunterAwareness != HunterAwarenessState::FleeingFromShot)
+	if (!CanAcceptSoundAwarenessUpdate(cptr))
 		return false;
 
 	const bool isTRex = cptr->Clone == AI_TREX;
@@ -275,6 +274,50 @@ bool ApplyContact(TCharacter& character, const THunterStimulus& stimulus)
 	TraceHunterEvent(cptr, "contact",
 		static_cast<float>(sqrt(contactDx * contactDx + contactDz * contactDz)),
 		GetCharacterHunterEventRange(cptr), 0.0f);
+	return true;
+}
+
+bool ApplyMovementHeard(TCharacter& character, const THunterStimulus& stimulus)
+{
+	TCharacter* cptr = &character;
+	if (cptr->StateF == 0xFF) return false;
+	if (!cptr->Health) return false;
+	if (!GetHunterCapabilities(character).hearsShots) return false;
+
+	// Do not replace exact tracking, direct damage, or fear-call responses
+	// with a less precise movement sound.
+	if (!CanAcceptSoundAwarenessUpdate(cptr))
+		return false;
+
+	Vector3d position = stimulus.position;
+	const float distance = VectorLength(SubVectors(cptr->pos, position));
+	const bool isTRex = cptr->Clone == AI_TREX;
+	const TDinoInfo& dino = DinoInfo[cptr->CType];
+
+	const bool fearsSound = FearsHunterEvent(
+		dino.fearHearShot,
+		dino.defensive && cptr->Health == dino.Health0,
+		dino.fearShot && cptr->Health < dino.Health0);
+	const bool fleesSound = ShouldFleeFromHunterEvent(
+		dino.aggress, fearsSound, distance,
+		GetCharacterHunterEventRange(cptr), isTRex);
+
+	const float travelSpeed = dino.runspd * cptr->scale;
+	cptr->AfraidTime = MovementNoiseReactionTime(
+		distance, stimulus.soundRange, travelSpeed, fleesSound, isTRex);
+	cptr->NoFindCnt = 0;
+	if (!cptr->State) cptr->State = 2;
+	cptr->hunterAwareness = HeardShotReactionState(fleesSound);
+	if (fleesSound) {
+		SetHunterFleeTargetAway(cptr, cptr->pos.x - position.x,
+			cptr->pos.z - position.z);
+	} else {
+		cptr->tgx = ClampCharacterTargetCoordinate(position.x);
+		cptr->tgz = ClampCharacterTargetCoordinate(position.z);
+	}
+	cptr->tgtime = 0;
+	TraceHunterEvent(cptr, stimulus.soundLabel ? stimulus.soundLabel : "hear_move",
+		distance, GetCharacterHunterEventRange(cptr), stimulus.soundRange);
 	return true;
 }
 
@@ -470,6 +513,8 @@ bool ApplyHunterStimulus(TCharacter& character, const THunterStimulus& stimulus)
 		return ApplyHunterCall(character, stimulus);
 	case HunterStimulusKind::Contact:
 		return ApplyContact(character, stimulus);
+	case HunterStimulusKind::MovementHeard:
+		return ApplyMovementHeard(character, stimulus);
 	}
 	return false;
 }

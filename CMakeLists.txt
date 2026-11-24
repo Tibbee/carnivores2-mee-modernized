@@ -612,6 +612,17 @@ if(MSVC AND C2_BUILD_TESTS)
     add_test(NAME Carnivores2Tests.ScriptParserContracts
              COMMAND Carnivores2ScriptParserContractTests)
 
+    add_executable(Carnivores2HunterHearingTests
+        tests/test_hunter_hearing.cpp
+        Hunt/Game/CharacterAI.cpp
+    )
+    target_include_directories(Carnivores2HunterHearingTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Hunt
+    )
+    target_link_libraries(Carnivores2HunterHearingTests PRIVATE gtest_main c2_test_support)
+    add_test(NAME Carnivores2Tests.HunterHearing
+             COMMAND Carnivores2HunterHearingTests)
+
     find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
     add_test(NAME Carnivores2Tests.ConfigDefaults
              COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_config_defaults.py)

@@ -4,6 +4,7 @@
 // Extracted from Characters.cpp.
 
 #include "Hunt.h"
+#include "Core/HunterHearing.h"
 #include "Core/HunterSight.h"
 #include "Core/PlayerSettings.h"
 #include "Game/CharacterAwareness.h"
@@ -58,6 +59,13 @@ void ClearSightSuspicion(TCharacter& character)
 {
 	character.sightExposure = 0;
 	character.sightGlance = 0;
+}
+
+void ClearHearingSuspicion(TCharacter& character)
+{
+	character.hearSuspicion = 0;
+	character.hearGlance = 0;
+	character.hearGlanceTimer = 0;
 }
 
 float PrototypeSightCost(TCharacter& character, const TDinoInfo& dino, float range,
@@ -115,9 +123,71 @@ void TrackDetectedHunter(TCharacter& character, float range, float sight, float 
 
 void ApplyHunterSightGlance(TCharacter& character)
 {
-	if (character.sightGlance && g_SightOverhaul && MyHealth &&
-	    !character.State && !IsHunterAware(&character)) {
+	if (!MyHealth || character.State || IsHunterAware(&character))
+		return;
+
+	if (character.sightGlance && g_SightOverhaul)
 		character.tgalpha = (character.sightGlance - 1) / 1024.0f;
+	else if (character.hearGlance && character.hearGlanceTimer && g_HearingOverhaul)
+		character.tgalpha = (character.hearGlance - 1) / 1024.0f;
+}
+
+void NotifyHunterMovementNoise(Vector3d pos, float baseRange, const char* kind)
+{
+	if (!g_HearingOverhaul || baseRange <= 0.0f || !MyHealth ||
+	    g_GameMode == GameMode::TrophyMode || DEBUG || IsUnderwater() ||
+	    ObservMode || InSurvivalSession() || InTrophyRoom() || Multiplayer) {
+		return;
+	}
+
+	const float sensitivity = 2.5f / static_cast<float>(1.5 + OptSens / 128.f);
+	const float maxWorldRange = static_cast<float>(GameplayViewRadiusCells(ctViewR)) * 256.0f;
+
+	for (int c = 0; c < ChCount; ++c) {
+		TCharacter& character = Characters[c];
+		if (character.StateF == 0xFF || !character.Health ||
+		    !GetHunterCapabilities(character).hearsShots) {
+			continue;
+		}
+		if (!CanAcceptSoundAwarenessUpdate(&character)) {
+			continue;
+		}
+
+		const auto& dino = DinoInfo[character.CType];
+		const float effectiveRange = EffectiveMovementHearingRange(
+			baseRange, dino.HearK, sensitivity, maxWorldRange);
+		if (effectiveRange <= 0.0f) continue;
+
+		const float distance = VectorLength(SubVectors(pos, character.pos));
+		if (distance >= effectiveRange) continue;
+
+		const bool occluded = TraceLook(character.pos.x, character.pos.y + 220.0f, character.pos.z,
+			pos.x, pos.y + HeadY, pos.z) != 0;
+		const float strength = MovementSoundStrength(distance, effectiveRange, occluded);
+		const bool immediate = IsImmediateLoudMovementAlert(strength, baseRange, occluded);
+		const auto temperament = HunterSightTemperament(character.Clone == AI_TREX,
+			dino.aggress, dino.defensive, AIInfo[character.Clone].carnivore);
+		const auto response = AdvanceHunterHearing(
+			character.hearSuspicion, temperament, strength, immediate);
+
+		if (response == HearingResponse::Alert) {
+			character.hearGlance = 0;
+			character.hearGlanceTimer = 0;
+			THunterStimulus stimulus;
+			stimulus.kind = HunterStimulusKind::MovementHeard;
+			stimulus.position = pos;
+			stimulus.soundRange = effectiveRange;
+			stimulus.soundLabel = kind;
+			ApplyHunterStimulus(character, stimulus);
+		}
+		else if (response == HearingResponse::Glance && !character.State && !IsHunterAware(&character)) {
+			const bool wasGlancing = character.hearGlance != 0 && character.hearGlanceTimer > 0;
+			const float bearing = FindVectorAlpha(pos.x - character.pos.x, pos.z - character.pos.z);
+			character.hearGlance = static_cast<std::uint16_t>(1 + bearing * 1024.0f);
+			character.hearGlanceTimer = kHearingGlanceDurationMs;
+			if (!wasGlancing)
+				TraceHunterEvent(&character, "hear_glance", distance, 0.0f, effectiveRange);
+		}
 	}
 }
 
@@ -126,10 +196,14 @@ void CheckAfraid(float hunterSpeed)
 	if (!MyHealth || g_GameMode == GameMode::TrophyMode || DEBUG || IsUnderwater() || ObservMode) {
 		if (g_SightOverhaul)
 			for (int c = 0; c < ChCount; ++c) ClearSightSuspicion(Characters[c]);
+		if (g_HearingOverhaul)
+			for (int c = 0; c < ChCount; ++c) ClearHearingSuspicion(Characters[c]);
 		return;
 	}
 
 	const bool prototype = g_SightOverhaul && !InSurvivalSession() &&
+		!InTrophyRoom() && !Multiplayer;
+	const bool hearingActive = g_HearingOverhaul && !InSurvivalSession() &&
 		!InTrophyRoom() && !Multiplayer;
 	const float camouflage = CamoMode ? 1.5f : 1.0f;
 	const float scentCover = ScentMode ? 1.5f : 1.0f;
@@ -138,6 +212,16 @@ void CheckAfraid(float hunterSpeed)
 
 	for (int c = 0; c < ChCount; ++c) {
 		TCharacter& character = Characters[c];
+		// Decay hearing suspicion and glance timers before sight-range skips so
+		// timers keep draining when the hunter leaves sight range.
+		if (g_HearingOverhaul) {
+			if (!hearingActive || character.StateF == 0xFF || !character.Health ||
+			    !CanAcceptSoundAwarenessUpdate(&character))
+				ClearHearingSuspicion(character);
+			else
+				DecayHunterHearing(character.hearSuspicion, character.hearGlance,
+					character.hearGlanceTimer, TimeDt);
+		}
 		if (character.StateF == 0xFF || !character.Health || !GetHunterCapabilities(character).sniffs) {
 			if (prototype) ClearSightSuspicion(character);
 			continue;

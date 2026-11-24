@@ -86,6 +86,9 @@ void ResetCharacter(TCharacter *cptr)
 	cptr->hunterAwareness = HunterAwarenessState::None;
 	cptr->sightExposure = 0;
 	cptr->sightGlance = 0;
+	cptr->hearSuspicion = 0;
+	cptr->hearGlance = 0;
+	cptr->hearGlanceTimer = 0;
 
 	if (DinoInfo[cptr->CType].killTypeCount > 1) {
 		cptr->killType = rRand(DinoInfo[cptr->CType].killTypeCount - 1);

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include "Core/CameraBob.h"
+#include "Core/HunterHearing.h"
 #include "Core/PlayerProne.h"
 #include "Core/PlayerSettings.h"
 #include "Core/PlayerSprint.h"
@@ -422,9 +423,13 @@ void ProcessControls()
     if (PlayerY < h-80) PlayerY = h - 80;
     PlayerY+=(h-PlayerY+32)*DeltaT*4;
     if (PlayerY>h) PlayerY = h;
-    if (YSpeed<-600)
+    if (YSpeed<-600) {
+      const float impactSpeed = -YSpeed;
       AddVoicev(fxStep[stepIndex].length,
                 fxStep[stepIndex].lpData.data(), 64);
+      NotifyHunterMovementNoise({PlayerX, PlayerY, PlayerZ},
+        LandingNoiseRange(impactSpeed, ONWATER != 0), "hear_land");
+    }
     YSpeed = 0;
   }
   g_PlayerSprint.UpdateGroundSupport(PlayerY - h, YSpeed);
@@ -456,6 +461,10 @@ SKIPYMOVE:
     else
       AddVoicev(fxStep[stepIndex].length,
                 fxStep[stepIndex].lpData.data(), FootstepVolume(VSpeed, false));
+    const float moveSpeed = std::hypot(VSpeed, SSpeed);
+    NotifyHunterMovementNoise({PlayerX, PlayerY, PlayerZ},
+      FootstepNoiseRange(moveSpeed, g_PlayerSettings.runSpeed, IsCrouching(), ONWATER != 0),
+      ONWATER ? "hear_splash" : "hear_step");
   }
 
   if (PlayerBeta> 1.46f) {

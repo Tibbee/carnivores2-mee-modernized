@@ -98,6 +98,7 @@ void PlaceTrophy();
 void AnimateCharacters();
 void AnimateMHunters(); //multiplayer
 void MakeNoise(Vector3d, float);
+void NotifyHunterMovementNoise(Vector3d pos, float baseRange, const char* kind);
 void ReactToHunterCall(Vector3d, int);
 void CheckAfraid(float hunterSpeed);
 void CreateChMorphedModel(TCharacter* cptr);

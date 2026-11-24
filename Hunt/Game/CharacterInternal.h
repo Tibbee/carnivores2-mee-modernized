@@ -195,6 +195,16 @@ inline bool IsHunterAware(const TCharacter* cptr)
     return cptr->hunterAwareness != HunterAwarenessState::None;
 }
 
+// Shot and movement sounds can initiate a reaction from idle or update an
+// existing shot/movement investigation or flee, but never replace exact
+// tracking, direct-hit, or fear-call reactions.
+inline bool CanAcceptSoundAwarenessUpdate(const TCharacter* cptr)
+{
+    return !IsHunterAware(cptr)
+        || cptr->hunterAwareness == HunterAwarenessState::InvestigatingShot
+        || cptr->hunterAwareness == HunterAwarenessState::FleeingFromShot;
+}
+
 // Contact-range awareness: while a creature follows a remembered event
 // position it still notices a hunter who physically enters its attack reach.
 // The horizontal reach is the authored attack distance (scaled, matching the

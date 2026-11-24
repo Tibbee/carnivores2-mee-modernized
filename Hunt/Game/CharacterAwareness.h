@@ -20,7 +20,8 @@ enum class HunterStimulusKind
     GunshotHeard,
     DirectHit,
     HunterCall,
-    Contact
+    Contact,
+    MovementHeard
 };
 
 struct THunterStimulus
@@ -28,10 +29,12 @@ struct THunterStimulus
     HunterStimulusKind kind = HunterStimulusKind::GunshotHeard;
     // World position of the stimulus: shot origin, damage source or call origin.
     Vector3d position = {};
-    // GunshotHeard only: authored weapon noise range before the species HearK.
+    // GunshotHeard / MovementHeard: authored or effective noise range before / after HearK.
     float soundRange = 0.0f;
     // HunterCall only: index into the species fearCall table.
     int callIndex = -1;
+    // MovementHeard only: event label for ai_logging traces.
+    const char* soundLabel = nullptr;
 };
 
 // Resolves one stimulus for one creature. Returns true when the creature was

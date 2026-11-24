@@ -85,6 +85,8 @@ void CreateDefaultConfig()
     "ai_logging 0\r\n"
     "# Experimental movement-based dinosaur sight for standard hunts.\r\n"
     "sight_overhaul 0\r\n"
+    "# Experimental movement and action dinosaur hearing for standard hunts.\r\n"
+    "hearing_overhaul 0\r\n"
     "\r\n"
     "# Recover safe legacy/mod script values by default. For mod validation,\r\n"
     "# use load_mode strict to stop on the first recoverable error.\r\n"
@@ -308,6 +310,7 @@ static void CopyConfigToken(char (&out)[64], std::string_view token)
 void LoadConfig()
 {
   g_SightOverhaul = false;
+  g_HearingOverhaul = false;
   g_MovementMode = MovementMode::Modern;
   workbench::ClearShaderTuningConfig();
   const std::string configPath = configpath::ResolveReadPath();
@@ -396,6 +399,13 @@ void LoadConfig()
           g_SightOverhaul = enabled != 0;
         else
           PrintLog("Config: sight_overhaul must be 0 or 1, ignoring.\n");
+      }
+      else if (_stricmp(key, "hearing_overhaul") == 0) {
+        int enabled = 0;
+        if (ParseConfigInt(keyval, 0, 1, enabled))
+          g_HearingOverhaul = enabled != 0;
+        else
+          PrintLog("Config: hearing_overhaul must be 0 or 1, ignoring.\n");
       }
       else if (_stricmp(key, "nightvision_key") == 0) {
         NightVisionKey = value;

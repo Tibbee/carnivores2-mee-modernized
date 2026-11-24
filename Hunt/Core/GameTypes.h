@@ -137,6 +137,8 @@ struct TCharacter
 
   int packId;
   bool followLeader;
+  // Prototype hearing glance uses the alignment gap before killType.
+  std::uint16_t hearGlance = 0;
 
   int killType;
   int deathType;
@@ -157,6 +159,8 @@ struct TCharacter
   int xdata, zdata, ydata;
 
   bool animateTrophy;
+  // Prototype hearing suspicion uses the alignment gap before _PhaseM.
+  std::uint16_t hearSuspicion = 0;
 
   int _PhaseM;
 
@@ -168,6 +172,8 @@ struct TCharacter
   BOOL showSonar;
 
   bool cpcpAquatic;//checkplacecollisionaquatic - can spawn in water,brach,icth,mosa,fish
+  // Prototype hearing glance timer uses the alignment gap before packDensity.
+  std::uint16_t hearGlanceTimer = 0;
 
   float packDensity;
 

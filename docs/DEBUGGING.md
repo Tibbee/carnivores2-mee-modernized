@@ -153,6 +153,16 @@ sighting, and `sight` or `scent` when it acquires you. Compare a walk, run and
 sprint past the same dinosaur at the same distance. Approach from downwind so
 scent is less likely to decide the encounter first.
 
+Set `hearing_overhaul 1` to enable experimental movement and action hearing in
+standard single-player hunts (`hearing_overhaul 0` disables it). Prone crawling
+is silent, crouching is quiet, running and sprinting carry farther, shallow water
+splashes and hard landings are louder, and reloads/pumps/dry-fire clicks carry a
+short distance. Faint sounds make idle creatures glance toward the noise
+(`hear_glance`), while repeated or close loud sounds trigger a fixed-position
+investigation or flee reaction (`hear_step`, `hear_splash`, `hear_land`,
+`hear_weapon`) without revealing your live position. Test by sneaking downwind
+behind a dinosaur while prone vs. sprinting or splashing behind its blind spot.
+
 Generated with inline documentation on first launch if it doesn't exist. The
 menu rewrites only the keys it owns; your comments and any keys it doesn't know
 about survive. Values are validated on load.
