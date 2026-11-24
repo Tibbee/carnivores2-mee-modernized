@@ -7,6 +7,20 @@
 enum class SightTemperament { Skittish, Defensive, Predator };
 enum class SightResponse { None, Glance, Identified };
 
+inline constexpr float kSightBlindCost = 100.0f;
+
+// Predators have forward-facing eyes with a wider rear blind spot (210 deg FOV);
+// herbivores and defensive species have side-set eyes (270 deg FOV).
+inline float SightConeMinFacing(SightTemperament temperament)
+{
+    return temperament == SightTemperament::Predator ? -0.26f : -0.71f;
+}
+
+inline bool IsWithinSightCone(SightTemperament temperament, float facing)
+{
+    return facing >= SightConeMinFacing(temperament);
+}
+
 inline SightTemperament HunterSightTemperament(bool tyrannosaur, int aggression,
                                               bool defensive, bool carnivore)
 {
@@ -18,12 +32,17 @@ inline SightTemperament HunterSightTemperament(bool tyrannosaur, int aggression,
 
 // Lower values make the hunter easier to see. The existing range,
 // camouflage, and species eyesight still set the scale of the check.
-inline float HunterSightCost(float range, float facing, float headHeight,
-                            float speed, float runSpeed, float camouflage,
-                            float eyesight)
+inline float HunterSightCost(SightTemperament temperament, float range, float facing,
+                             float headHeight, float speed, float runSpeed,
+                             float camouflage, float eyesight)
 {
-    const float away = (1.0f - std::clamp(facing, -1.0f, 1.0f)) * 0.5f;
-    const float angle = 0.7f + 3.1f * away * away;
+    if (!IsWithinSightCone(temperament, facing))
+        return kSightBlindCost;
+
+    const float minFacing = SightConeMinFacing(temperament);
+    const float t = std::clamp((1.0f - facing) / (1.0f - minFacing), 0.0f, 1.0f);
+    const float edgeScale = temperament == SightTemperament::Predator ? 2.5f : 2.7f;
+    const float angle = 0.7f + edgeScale * t * t;
     const float lowStance = std::clamp((110.0f - headHeight) / 60.0f, 0.0f, 1.0f);
     const float highStance = std::clamp((headHeight - 110.0f) / 110.0f, 0.0f, 1.0f);
     const float posture = 1.20f + 0.35f * lowStance - 0.40f * highStance;

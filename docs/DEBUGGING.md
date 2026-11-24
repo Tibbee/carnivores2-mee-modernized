@@ -146,10 +146,12 @@ and the eased camera bob. Modern-only Walk and Prone bindings stay in
 
 Set `sight_overhaul 1` and restart the game to try experimental sight in
 standard single-player hunts. Use `sight_overhaul 0` for the legacy comparison.
-With `ai_logging 1`, `render.log` records `sight_glance` when an idle creature
-turns toward a partial sighting, and `sight` or `scent` when it acquires you.
-Compare a walk, run and sprint past the same dinosaur at the same distance.
-Approach from downwind so scent is less likely to decide the encounter first.
+Predators use a 210-degree vision cone with a 150-degree rear blind spot, while
+herbivores and defensive animals use a 270-degree cone. With `ai_logging 1`,
+`render.log` records `sight_glance` when an idle creature turns toward a partial
+sighting, and `sight` or `scent` when it acquires you. Compare a walk, run and
+sprint past the same dinosaur at the same distance. Approach from downwind so
+scent is less likely to decide the encounter first.
 
 Generated with inline documentation on first launch if it doesn't exist. The
 menu rewrites only the keys it owns; your comments and any keys it doesn't know

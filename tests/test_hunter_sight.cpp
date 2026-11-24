@@ -191,10 +191,29 @@ TEST_F(HunterSightTest, SurvivalAndFamiliesWithoutPassiveSensesKeepTheirRules)
     EXPECT_EQ(Characters[0].sightExposure, 0);
 }
 
+TEST_F(HunterSightTest, RearBlindSpotPreventsVisualDetectionBehindCreature)
+{
+    auto& trex = Characters[0];
+    trex.Clone = AI_TREX;
+    trex.lookx = 1.0f;
+    trex.lookz = 0.0f;
+    DinoInfo[0].SmellK = 0.01f;
+    DinoInfo[0].LookK = 1.0f;
+
+    // Stand close directly behind the T-Rex (downwind/low smell).
+    SetDistance(-900.0f);
+    for (int frame = 0; frame < 10; ++frame)
+        CheckAfraid(2.1f);
+    EXPECT_EQ(trex.sightExposure, 0);
+    EXPECT_EQ(trex.sightGlance, 0);
+    EXPECT_EQ(trex.hunterAwareness, HunterAwarenessState::None);
+}
+
 TEST(HunterSightMath, MotionPostureFacingAndCoverChangeVisualExposure)
 {
-    const auto cost = [](float facing, float height, float pace) {
-        return HunterSightCost(0.7f, facing, height, pace, 0.7f, 1.0f, 1.0f);
+    const auto cost = [](float facing, float height, float pace,
+                         SightTemperament temperament = SightTemperament::Predator) {
+        return HunterSightCost(temperament, 0.7f, facing, height, pace, 0.7f, 1.0f, 1.0f);
     };
     EXPECT_LT(cost(1.0f, 220.0f, 2.1f), cost(1.0f, 220.0f, 0.7f));
     EXPECT_LT(cost(1.0f, 220.0f, 0.7f), cost(1.0f, 220.0f, 0.3f));
@@ -202,6 +221,16 @@ TEST(HunterSightMath, MotionPostureFacingAndCoverChangeVisualExposure)
     EXPECT_LT(cost(1.0f, 110.0f, 0.3f), cost(1.0f, 50.0f, 0.12f));
     EXPECT_LT(cost(1.0f, 220.0f, 0.3f), cost(0.0f, 220.0f, 0.3f));
     EXPECT_LT(cost(0.0f, 220.0f, 0.3f), cost(-1.0f, 220.0f, 0.3f));
+
+    // Predators (210 deg FOV) are blind past +/-105 deg; herbivores (270 deg) see to +/-135 deg.
+    EXPECT_TRUE(IsWithinSightCone(SightTemperament::Predator, 0.0f));
+    EXPECT_FALSE(IsWithinSightCone(SightTemperament::Predator, -0.3f));
+    EXPECT_FLOAT_EQ(cost(-0.3f, 220.0f, 2.1f, SightTemperament::Predator), kSightBlindCost);
+    EXPECT_TRUE(IsWithinSightCone(SightTemperament::Skittish, -0.5f));
+    EXPECT_LT(cost(-0.5f, 220.0f, 0.3f, SightTemperament::Skittish), kSightBlindCost);
+    EXPECT_FALSE(IsWithinSightCone(SightTemperament::Skittish, -0.8f));
+    EXPECT_FLOAT_EQ(cost(-0.8f, 220.0f, 2.1f, SightTemperament::Defensive), kSightBlindCost);
+
     EXPECT_GT(HunterSightCoverCost(0.6f, true, 2), HunterSightCoverCost(0.6f, false, 0));
     EXPECT_FALSE(IsClearCloseSighting(0.2f, 900.0f, -1.0f, false));
     EXPECT_FALSE(IsClearCloseSighting(0.2f, 900.0f, 1.0f, true));

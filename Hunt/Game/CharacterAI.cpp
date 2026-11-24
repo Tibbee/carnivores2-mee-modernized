@@ -63,11 +63,13 @@ void ClearSightSuspicion(TCharacter& character)
 float PrototypeSightCost(TCharacter& character, const TDinoInfo& dino, float range,
                          float distance, float facing, float hunterSpeed, float camouflage)
 {
+	const auto temperament = HunterSightTemperament(character.Clone == AI_TREX,
+		dino.aggress, dino.defensive, AIInfo[character.Clone].carnivore);
 	float cost = 1.0f;
 	bool clearClose = false;
 	if (dino.LookK > 0.0f) {
-		cost = HunterSightCost(range, facing, HeadY, hunterSpeed, g_PlayerSettings.runSpeed,
-			camouflage, dino.LookK);
+		cost = HunterSightCost(temperament, range, facing, HeadY, hunterSpeed,
+			g_PlayerSettings.runSpeed, camouflage, dino.LookK);
 		if (cost < 1.0f) {
 			const bool bodyBlocked = HunterSightBlocked(character, HeadY / 2.f);
 			if (HunterSightBlocked(character, HeadY))
@@ -79,8 +81,6 @@ float PrototypeSightCost(TCharacter& character, const TDinoInfo& dino, float ran
 		}
 	}
 
-	const auto temperament = HunterSightTemperament(character.Clone == AI_TREX,
-		dino.aggress, dino.defensive, AIInfo[character.Clone].carnivore);
 	const auto response = AdvanceHunterSight(character.sightExposure, temperament, TimeDt,
 		cost, clearClose, TracksHunterExactly(&character));
 	character.sightGlance = 0;
