@@ -33,9 +33,9 @@ set(CARNIVORES_LEGACY_DIR "" CACHE PATH
     "Deployed C2 game directory used by the optional smoke test")
 
 # The unit tests (GoogleTest plus the test executables) are gated by this
-# option. It defaults ON so a developer build keeps the full suite; the CI
-# release legs configure with -DC2_BUILD_TESTS=OFF because the ogl-debug leg
-# already compiles and runs every test target.
+# option. It defaults ON for custom/developer builds; the debug presets keep
+# the full suite while routine release presets set it OFF to avoid duplicating
+# every test executable, object, PDB and incremental-link database.
 option(C2_BUILD_TESTS "Build the unit test targets" ON)
 
 # Renderer and game-only definitions are applied to the game target below;
@@ -670,6 +670,16 @@ if(MSVC AND C2_BUILD_TESTS)
             )
         endif()
     endif()
+endif()
+
+if(MSVC AND C2_BUILD_TESTS)
+    # Preserve test debugger symbols without retaining one large ILK database
+    # per test executable. Game/menu incremental linking remains unchanged.
+    foreach(C2_TEST_TARGET Carnivores2Tests Carnivores2FogTests Carnivores2UITests Carnivores2LoaderContractTests Carnivores2PictureLoaderContractTests Carnivores2CommandLineContractTests Carnivores2MenuResourceTests Carnivores2ScriptParserContractTests Carnivores2AudioBackendTests Carnivores2MenuAudioBackendTests Carnivores2WorkbenchTests Carnivores2WorkbenchGPUTests Carnivores2HunterHearingTests)
+        if(TARGET ${C2_TEST_TARGET})
+            target_link_options(${C2_TEST_TARGET} PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+        endif()
+    endforeach()
 endif()
 
 # Apply the project warning policy only to project-owned targets. GoogleTest

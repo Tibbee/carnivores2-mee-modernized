@@ -31,7 +31,8 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "RENDERER": "SOFT"
+        "RENDERER": "SOFT",
+        "C2_BUILD_TESTS": "OFF"
       }
     },
     {
@@ -51,7 +52,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "RENDERER": "GL",
-        "GL_PERF_HOOKS": "ON"
+        "GL_PERF_HOOKS": "ON",
+        "C2_BUILD_TESTS": "OFF"
       }
     },
     {
@@ -59,7 +61,8 @@
       "displayName": "OpenGL (Release, Shipping)",
       "inherits": "ogl-release",
       "cacheVariables": {
-        "GL_PERF_HOOKS": "OFF"
+        "GL_PERF_HOOKS": "OFF",
+        "C2_BUILD_TESTS": "OFF"
       }
     },
     {
@@ -67,7 +70,8 @@
       "displayName": "Menu (Release)",
       "inherits": "base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "C2_BUILD_TESTS": "OFF"
       }
     },
     {

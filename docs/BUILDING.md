@@ -17,7 +17,7 @@ Python **3.10 or newer** is required when building the default test configuratio
 non-destructive config completion helper. Put `python` on `PATH` for deployment.
 The engine executable itself does not require Python; configure with
 `-DC2_BUILD_TESTS=OFF` to skip the test targets (and this requirement), as the
-release presets in CI do.
+routine local release presets and CI release legs do.
 
 ### Why 32-bit
 
@@ -56,16 +56,27 @@ by the presets). Each engine binary has a fixed backend. The `renderer` key in
 
 ## Tests
 
-Twelve native test executables, two PowerShell validator suites and two Python
-suites register with CTest (sixteen default suites in a GL build, fifteen
-without the hidden-GPU one), plus two integration smoke tests that are off
-by default. `-DC2_BUILD_TESTS=OFF` skips building the test targets entirely.
+`C2_BUILD_TESTS` defaults to `ON` for custom/developer builds. The Debug presets
+keep the full native, PowerShell and Python test suite; the routine Release,
+Shipping, Software Release and Menu Release presets set it to `OFF` to avoid
+duplicating test executables, objects and linker metadata in every build tree.
+The exact registered-suite count depends on the branch and whether the GL-only
+hidden-GPU target exists. Two integration smoke tests remain opt-in.
+
+To build and run the tests explicitly in the Shipping configuration, override
+the preset default:
 
 ```powershell
-cmake --preset ogl-release-shipping
+cmake --preset ogl-release-shipping -DC2_BUILD_TESTS=ON
 cmake --build build/ogl-release-shipping
 ctest --test-dir build/ogl-release-shipping --output-on-failure
 ```
+
+Debug test executables link with `/INCREMENTAL:NO`, so they retain debugger
+symbols without test-specific ILK databases. Game and menu executables keep
+incremental linking for faster iteration. Reconfiguring an existing tree does
+not remove stale outputs from an older configuration; use a fresh build
+folder or remove those generated test artifacts explicitly.
 
 Turning on the smoke tests requires a real installation with an MEE data set:
 
