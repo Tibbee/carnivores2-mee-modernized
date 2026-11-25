@@ -9,6 +9,7 @@
 #include "Renderer/SoftRenderer.h"
 #include "Renderer/UIText.h"
 #include "Core/ShadowText.h"
+#include "Core/TrophySave.h"
 #include "Workbench/TuningOverlay.h"
 
 #ifdef _soft
@@ -378,7 +379,8 @@ void DrawTrophyText(int x0, int y0)
   if (OptSys) sprintf_s(tLength, sizeof(tLength), "%3.2fft", DinoInfo[dtype].Length * scale / 0.3f);
   else        sprintf_s(tLength, sizeof(tLength), "%3.2fm", DinoInfo[dtype].Length * scale);
 
-  sprintf_s(tWeapon, sizeof(tWeapon), "%s", WeapInfo[wep].Name);
+  const char* weaponName = IsValidTrophyWeaponIndex(wep) ? WeapInfo[wep].Name : "Unknown";
+  sprintf_s(tWeapon, sizeof(tWeapon), "%s", weaponName);
   sprintf_s(tScore,  sizeof(tScore),  "%d", score);
 
   if (OptSys) sprintf_s(tRange, sizeof(tRange), "%3.1fft", range / 0.3f);

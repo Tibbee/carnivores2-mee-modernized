@@ -246,6 +246,26 @@ TEST(SourceContracts, UnarmedSessionPolicyRunsBeforeMissingHuntWeaponGuard) {
     EXPECT_LT(guard, hidden);
 }
 
+TEST(SourceContracts, TrophyWeaponMetadataIsNormalizedAtLoadAndCheckedByBothHUDs) {
+    const auto trophy = Source("Hunt/Game/Trophy.cpp");
+    const auto loader = trophy.find("void LoadTrophy2(");
+    const auto read = trophy.find("ReadExact(hfile2", loader);
+    const auto normalize = trophy.find("NormalizeTrophyWeaponIndices(TrophyRoom2)", read);
+    const auto version = trophy.find("TrophyRoom2.versionID", normalize);
+    ASSERT_NE(loader, std::string::npos);
+    ASSERT_NE(read, std::string::npos);
+    ASSERT_NE(normalize, std::string::npos);
+    ASSERT_NE(version, std::string::npos);
+    EXPECT_LT(read, normalize);
+    EXPECT_LT(normalize, version);
+
+    for (const char* renderer : {"Hunt/Renderer/GLHUD.cpp", "Hunt/Renderer/SoftHUD.cpp"}) {
+        const auto hud = Source(renderer);
+        EXPECT_NE(hud.find("IsValidTrophyWeaponIndex(wep)"), std::string::npos) << renderer;
+        EXPECT_NE(hud.find("\"Unknown\""), std::string::npos) << renderer;
+    }
+}
+
 TEST(SourceContracts, SurvivalIdentityIsCapturedOncePerLaunch) {
     // The stable Survival predicate must be captured from -survival, and the
     // capture must run after the launcher loop's -survival branch and after

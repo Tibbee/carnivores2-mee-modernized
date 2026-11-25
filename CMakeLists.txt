@@ -261,6 +261,7 @@ set(CORE_FILES
     Hunt/Core/RenderTypes.h
     Hunt/Core/ModelTypes.h
     Hunt/Core/GameTypes.h
+    Hunt/Core/TrophySave.h
     Hunt/Core/GameState.h
     Hunt/Core/GameMode.h
     Hunt/Core/ConfigText.h
@@ -416,6 +417,7 @@ if(MSVC AND C2_BUILD_TESTS)
         tests/test_bound_fit.cpp
         tests/test_object_bounds.cpp
         tests/test_trophy_mode.cpp
+        tests/test_trophy_save.cpp
         tests/test_key_bindings.cpp
         tests/test_load_validate.cpp
         tests/test_memory_arena.cpp

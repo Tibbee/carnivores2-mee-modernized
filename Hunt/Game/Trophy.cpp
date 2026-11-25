@@ -6,6 +6,7 @@
 #include "Hunt.h"
 #include <mmsystem.h>
 #include "Loaders/LoadValidate.h"
+#include "Core/TrophySave.h"
 
 // Constants from Projectiles.cpp
 #define partBlood   1
@@ -347,6 +348,15 @@ void LoadTrophy2(int RegNumber) {
 	}
 
 	CloseHandle(hfile2);
+
+	const int repairedWeapons = NormalizeTrophyWeaponIndices(TrophyRoom2);
+	if (repairedWeapons) {
+		char message[160];
+		sprintf_s(message, sizeof(message),
+			"TrophyB: %d invalid weapon index(es); affected plaques will show Unknown.\n",
+			repairedWeapons);
+		PrintLog(message);
+	}
 
 	TrophyRoom2.versionID = MODDERS_EDITION_VERSION_ID;
 
