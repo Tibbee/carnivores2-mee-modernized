@@ -234,8 +234,10 @@ void ShowVideo()
         }
     }
 
-    // Apply night vision green overlay (toggleable via equipment + keybind)
-    if (NightVisionOn) {
+    // Night vision presentation: one fullscreen grade over the composed frame.
+    // The additive green wash is only the fallback for a failed shader load;
+    // it adds a fixed +green to every pixel and cannot keep black black.
+    if (NightVisionOn && !g_GLRenderer->RenderNightVision()) {
         g_GLRenderer->RenderFSRect(0x6000FF00);
     }
 

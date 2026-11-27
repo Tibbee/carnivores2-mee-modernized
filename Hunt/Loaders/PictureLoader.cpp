@@ -31,6 +31,11 @@ static void PicLoadFail(const char* what, int value, int limit)
 
 int conv_xGx(int c)
 {
+#ifdef _soft
+  // Software renderer only: fold a loaded picture to the green monochrome
+  // channel while night vision is on. The OpenGL renderer grades the finished
+  // frame in the night-vision pass instead, so baking the fold into textures
+  // here would tint art by load order and then be graded again.
   if (!NightVisionOn) return c;
   DWORD a = c;
   int r = ((c>> 0) & 0xFF);
@@ -39,6 +44,10 @@ int conv_xGx(int c)
   c = MAX(r,g);
   c = MAX(c,b);
   return (c<<8) + (a & 0xFF000000);
+#else
+  (void)c;
+  return c;
+#endif
 }
 
 void conv_pic(TPicture &pic)

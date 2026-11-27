@@ -43,6 +43,72 @@ ignored (with a log message), whether it says 0 or 1. Existing configs need not
 be rewritten. The selector removal is built/tested and deployed as an
 owner-authorized Shipping preview; manual acceptance remains pending.
 
+## Night vision
+
+Night vision is one fullscreen presentation pass over the composed frame, not
+an additive green rectangle. The old rectangle added a fixed amount of green to
+every pixel, so the darkest shadow started at a mid-green and bright areas
+clipped; the image lost its contrast, and because the world kept its full colour
+under the wash, saturated surfaces read as muddy patches.
+
+The pass converts the frame to luminance, applies a gain, a soft shoulder that
+rolls highlights instead of clipping them, and a shadow-lift gamma, then tints
+along a dark-tube to phosphor ramp, adds halation around above-shoulder pixels,
+and finishes with grain, a vignette and optional raster lines. Black input stays
+black. `Hunt/Core/NightVision.h` is the tested reference for the level and tint
+maths; `shaders/night_vision.frag` is the look itself.
+
+The keys are `config.cfg` scalars, whole integers. A hand-edited config is read
+at load, so restart the hunt. The same nine settings are live in the F10
+workbench's Night tab (the tint as a colour picker): edits apply to the running
+hunt immediately, and
+**Save to config.cfg** writes them through these keys with the usual backup
+and byte-preserving merge.
+
+```text
+night_vision_gain 100
+night_vision_lift 60
+night_vision_bloom 30
+night_vision_grain 10
+night_vision_vignette 45
+night_vision_scanlines 0
+night_vision_red 0.20
+night_vision_green 1.00
+night_vision_blue 0.36
+```
+
+| Key | Default | Accepted values |
+|---|---:|---|
+| `night_vision_gain` | 100 | 100-800 percent of scene luminance; 100 leaves it unchanged |
+| `night_vision_lift` | 60 | 0-100 shadow lift; the gamma exponent is `1 - lift/200` |
+| `night_vision_bloom` | 30 | 0-100 halation strength around highlights |
+| `night_vision_grain` | 10 | 0-100 sensor noise; multiplicative, so black stays black |
+| `night_vision_vignette` | 45 | 0-100 edge darkening |
+| `night_vision_scanlines` | 0 | 0-100 raster-row darkening |
+| `night_vision_red` | 0.20 | 0.0-1.0 linear phosphor red channel |
+| `night_vision_green` | 1.00 | 0.0-1.0 linear phosphor green channel |
+| `night_vision_blue` | 0.36 | 0.0-1.0 linear phosphor blue channel |
+
+The F10 Night tab exposes the same three channels as one **Phosphor tint**
+colour picker (`ColorEdit3`); saving writes the three float keys with full
+precision so a picked value round-trips exactly. The colour is the bright end of
+the tube ramp; the dark end is the same colour at 9 percent, so a single hue
+choice tints shadows and highlights consistently. The defaults are the stock
+green tube. Amber goggles are `1.00 0.60 0.00`, a white/neutral tube
+`1.00 1.00 1.00`, and a dim red tube `0.80 0.10 0.00`.
+
+Night vision still bypasses the Moonlit world/sky grade, so the pass grades the
+un-darkened scene and `night_vision_gain` is a look control rather than the
+usual way to reach a dark night. The workbench UI is drawn after the pass and
+stays ungraded. In the software renderer only, pictures are still folded to
+green at load time (`conv_xGx`); the OpenGL build no longer does that, because
+load-time tinting used to depend on when a picture was loaded and would be
+graded a second time here.
+
+If `shaders/night_vision.*` fail to load, the renderer logs the error and keeps
+the old additive rectangle for that session, so a missing shader cannot silently
+remove the accessory.
+
 ## Flashlight restoration
 
 Terrain, water, dinosaurs and scenery retain their color after normal
@@ -69,7 +135,7 @@ wind indicator and near-models (weapon, binoculars and their related passes):
 |---|---|---|
 | Neither | World brightness setting | Night desaturation setting |
 | Flashlight | Pre-night brightness | Original color |
-| Night vision | Pre-night brightness | Retain night desaturation; green overlay follows |
+| Night vision | Pre-night brightness | Retain night desaturation; the fullscreen pass grades afterwards |
 | Both | Same as night vision | Same as night vision (NV takes priority) |
 
 The flashlight must be purchased, on, have nonzero intensity and belong to a
@@ -107,10 +173,12 @@ brightness/desaturation grade as the world, once per fog source, retaining the
 existing 35-percent night fog blend. Golden terrain scatter/fog warming is
 disabled in Moonlit night. The moon disc/halo keep their separate rendering.
 
-Night vision bypasses the extra WORLD grade and new sky treatment, retaining
-the previous green-overlay behavior. In-game UI/held models follow the rule
-above; the standalone menu is unaffected.
-No new framebuffer copy, render target or PerFrame UBO layout is required.
+Night vision bypasses the extra WORLD grade and new sky treatment, so the
+fullscreen night-vision pass grades the un-darkened scene. In-game UI/held
+models follow the rule above; the standalone menu is unaffected. Night vision
+copies the composed framebuffer once per displayed frame while it is on (a GPU
+blit, no CPU readback), but adds no render target and no PerFrame UBO layout
+change. See [Night vision](#night-vision).
 
 The sun/moon halo uses the current camera/optic projection before the sky draw;
 missing or behind-camera bodies emit no halo. Night visibility starts at the
@@ -184,8 +252,11 @@ toggles. Do not interpret unit tests as proof of identical cloud/moon dynamics.
 
 Tests cover settings/ranges, obsolete-selector handling, dawn/day/NV bypass, full/partial
 beam restoration, cone/range endpoints, sky/fog grading, shader-copy parity and
-draw-path uniform contracts, equipment-state priority, readability bounds and
-UI transparency. They do not establish a good-looking final image.
+draw-path uniform contracts, equipment-state priority, readability bounds,
+night-vision gain/lift/shoulder/tint ranges and UI transparency. A hidden-GPU
+probe compiles the shipped `night_vision.vert`/`.frag` pair and matches rendered
+pixels against the reference maths across gain, lift and grey levels, including
+black-at-maximum-gain. None of it establishes a good-looking final image.
 
 Deploy the matching OpenGL executable and all shaders together. Shader defaults
 now match Moonlit; mixing them with older executables is not supported.
@@ -194,6 +265,10 @@ Manual acceptance should check the single Moonlit look at repeatable locations:
 - Clear ground, dense vegetation, animal silhouettes and water.
 - Flashlight off/on; center, edge and range falloff; zero intensity.
 - NV off/on, including NV plus flashlight.
+- NV gain/lift at their limits: dark ground must not lift to a flat green, and
+  bright sky, moon and muzzle flash must roll off rather than clip. Bloom at 0
+  and 100; grain and scanlines visible but not distracting; vignette corners.
+  Check the workbench overlay stays ungraded and the HUD remains readable.
 - Die with the flashlight on: the beam and flashlight-driven UI restoration
   stop at death; pressing the flashlight key during the kill animation does
   not relight it. Check a new hunt still starts with the flashlight off.

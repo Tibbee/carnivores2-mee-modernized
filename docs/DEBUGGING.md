@@ -185,6 +185,15 @@ about survive. Values are validated on load.
 | `night_world_brightness` | `22` | Moonlit world gain, 5-100 percent. |
 | `night_desaturation` | `85` | Moonlit desaturation, 0-100 percent. |
 | `night_sky_brightness` | `60` | Moonlit authored sky texture gain, 5-100 percent. |
+| `night_vision_gain` | `100` | OpenGL night-vision luminance gain, 100-800 percent; 100 leaves the scene unchanged. |
+| `night_vision_lift` | `60` | Night-vision shadow lift, 0-100; the gamma exponent is `1 - lift/200`. |
+| `night_vision_bloom` | `30` | Night-vision halation around above-shoulder pixels, 0-100. |
+| `night_vision_grain` | `10` | Night-vision sensor noise, 0-100; multiplicative so black stays black. |
+| `night_vision_vignette` | `45` | Night-vision edge darkening, 0-100. |
+| `night_vision_scanlines` | `0` | Night-vision raster-row darkening, 0-100. |
+| `night_vision_red` | `0.20` | Night-vision phosphor red channel, linear 0..1. The tube floor follows the same colour at 9 percent. |
+| `night_vision_green` | `1.00` | Night-vision phosphor green channel, linear 0..1. |
+| `night_vision_blue` | `0.36` | Night-vision phosphor blue channel, linear 0..1. |
 | `flashlight_key` | `70` | VK code; 70 is `F`. Only works on hunts started with the flashlight accessory. |
 | `flashlight_inner_angle` | `14` | Half-angle in degrees, full strength inside it. |
 | `flashlight_outer_angle` | `26` | Half-angle where the beam fades out completely. |

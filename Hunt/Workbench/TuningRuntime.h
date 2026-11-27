@@ -15,6 +15,7 @@ bool LoadShaderTuningConfig(std::string_view key, std::string_view value, Error&
 Error EditRuntime(Parameter id, float value);
 Error EditRuntimeText(Parameter id, std::string_view text);
 Error EditRuntimeFlashlightColor(const std::array<float, 3>& color);
+Error EditRuntimeNightVisionColor(const std::array<float, 3>& color);
 struct EnvironmentContext {
 	std::string project;
 	int timeOfDay = 0, fogIndex = 0, requestedEnvironment = 7;

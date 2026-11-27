@@ -22,6 +22,7 @@
 #include "Core/Flashlight.h"
 #include "Core/MovementMode.h"
 #include "Core/NightLighting.h"
+#include "Core/NightVision.h"
 #include "Core/TerrainMip.h"
 #include "Core/WaterWaveFade.h"
 #include "Workbench/TuningRuntime.h"
@@ -112,6 +113,20 @@ void CreateDefaultConfig()
     "night_moon_brightness 128\r\n"
     "# Moon halo only: strength 0..1000 percent, 100 = existing glow.\r\n"
     "night_moon_glow_strength 100\r\n"
+    "\r\n"
+    "# OpenGL night vision (N key): one fullscreen pass over the composed\r\n"
+    "# frame. Gain is 100..800 percent; the other values are 0..100.\r\n"
+    "night_vision_gain 100\r\n"
+    "night_vision_lift 60\r\n"
+    "night_vision_bloom 30\r\n"
+    "night_vision_grain 10\r\n"
+    "night_vision_vignette 45\r\n"
+    "night_vision_scanlines 0\r\n"
+    "# Night-vision phosphor colour per channel, linear 0..1. The dark\r\n"
+    "# tube floor follows the same colour at 9 percent.\r\n"
+    "night_vision_red 0.20\r\n"
+    "night_vision_green 1.00\r\n"
+    "night_vision_blue 0.36\r\n"
     "\r\n"
     "# Flashlight key VK code (default: 70 = 'F'). The flashlight is only\r\n"
     "# available on hunts launched with the Flashlight accessory selected.\r\n"
@@ -358,6 +373,50 @@ void LoadConfig()
     char keyval[64];
     CopyConfigToken(keyval, field.value);
     int value = (int)strtol(keyval, nullptr, 10);
+    // Night-vision presentation and phosphor keys share one strict parser.
+    // Literal key checks keep the workbench write-set contract and the offline
+    // key-coverage tool in step; the pass itself lives in Renderer/GLNight.cpp.
+    NightVisionOption nightVisionOption = NightVisionOption::Gain;
+    bool nightVisionKey = true;
+    if (_stricmp(key, "night_vision_gain") == 0) nightVisionOption = NightVisionOption::Gain;
+    else if (_stricmp(key, "night_vision_lift") == 0) nightVisionOption = NightVisionOption::Lift;
+    else if (_stricmp(key, "night_vision_bloom") == 0) nightVisionOption = NightVisionOption::Bloom;
+    else if (_stricmp(key, "night_vision_grain") == 0) nightVisionOption = NightVisionOption::Grain;
+    else if (_stricmp(key, "night_vision_vignette") == 0) nightVisionOption = NightVisionOption::Vignette;
+    else if (_stricmp(key, "night_vision_scanlines") == 0) nightVisionOption = NightVisionOption::Scanlines;
+    else nightVisionKey = false;
+    if (nightVisionKey) {
+      // The scanner hands over the full authored token; refuse one that could
+      // not fit the 64-byte copy instead of parsing a truncated scalar.
+      const bool applied = field.value.size() < sizeof(keyval) &&
+        ParseNightVisionOption(nightVisionOption, keyval, NightVisionOptions());
+      char msg[256];
+      sprintf_s(msg, sizeof(msg), applied
+        ? "Config: %s = %s (OpenGL night vision).\n"
+        : "Config: invalid %s = %s, ignoring (gain 100..800, other night-vision values 0..100).\n",
+        key, keyval);
+      PrintLog(msg);
+      continue;
+    }
+    // Phosphor channels use the same workbench tint storage as the beam: a
+    // linear 0..1 float, so a colour-picker value round-trips exactly.
+    NightVisionTintChannel nightVisionTint = NightVisionTintChannel::Red;
+    bool nightVisionTintKey = true;
+    if (_stricmp(key, "night_vision_red") == 0) nightVisionTint = NightVisionTintChannel::Red;
+    else if (_stricmp(key, "night_vision_green") == 0) nightVisionTint = NightVisionTintChannel::Green;
+    else if (_stricmp(key, "night_vision_blue") == 0) nightVisionTint = NightVisionTintChannel::Blue;
+    else nightVisionTintKey = false;
+    if (nightVisionTintKey) {
+      const bool applied = field.value.size() < sizeof(keyval) &&
+        ParseNightVisionTint(nightVisionTint, keyval, NightVisionOptions());
+      char msg[256];
+      sprintf_s(msg, sizeof(msg), applied
+        ? "Config: %s = %s (OpenGL night-vision tint).\n"
+        : "Config: invalid %s = %s, ignoring (phosphor channels are 0..1).\n",
+        key, keyval);
+      PrintLog(msg);
+      continue;
+    }
     if (_stricmp(key, "fov") == 0) {
         if (value >= kFovMin && value <= kFovMax) {
           OptFov = value;

@@ -14,6 +14,7 @@
 #include <vector>
 #include "Core/GameState.h"
 #include "Core/NightLighting.h"
+#include "Core/NightVision.h"
 #include "Workbench/WorkbenchUI.h"
 #include "Workbench/TuningRuntime.h"
 #include "workbench_audio_seams.h"
@@ -390,19 +391,49 @@ TEST_F(WorkbenchGPU, ShellTransitionsPreserveGameOverlayAndPauseState) {
 TEST_F(WorkbenchGPU, NewNightAndBeamIntegerWidgetsApplyExactlyAndRejectFractionsAndInvalidCones) {
 	Open(); workbench::RenderUI(); workbench::RenderUI();
 	Click("group", static_cast<int>(workbench::Group::Night));
-	for (int parameter = 13; parameter < 18; ++parameter) EXPECT_TRUE(rectangles.count({"exact", parameter}));
-	TypeExact("42", 13); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 42);
-	TypeExact("42.0000001", 13); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 42);
+	using workbench::Parameter;
+	for (int parameter = static_cast<int>(Parameter::NightWorld);
+		parameter <= static_cast<int>(Parameter::NightVisionScanlines); ++parameter)
+		EXPECT_TRUE(rectangles.count({"exact", parameter}));
+	TypeExact("42", static_cast<int>(Parameter::NightWorld)); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 42);
+	TypeExact("42.0000001", static_cast<int>(Parameter::NightWorld)); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 42);
 	Click("compare"); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 22);
 	Click("compare"); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 42);
 	Click("undo"); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 22);
 	Click("redo"); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 42);
-	Click("reset", 13); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 22);
+	Click("reset", static_cast<int>(Parameter::NightWorld)); EXPECT_EQ(NightLightingOptions().worldBrightnessPct, 22);
+	// The night-vision presentation controls write the live settings the pass reads.
+	TypeExact("250", static_cast<int>(Parameter::NightVisionGain)); EXPECT_EQ(NightVisionOptions().gainPct, 250);
+	TypeExact("42.5", static_cast<int>(Parameter::NightVisionGain)); EXPECT_EQ(NightVisionOptions().gainPct, 250);
+	TypeExact("15", static_cast<int>(Parameter::NightVisionGrain)); EXPECT_EQ(NightVisionOptions().grainPct, 15);
+	Click("reset", static_cast<int>(Parameter::NightVisionGain)); EXPECT_EQ(NightVisionOptions().gainPct, 100);
 	Click("group", static_cast<int>(workbench::Group::Flashlight));
-	EXPECT_TRUE(rectangles.count({"color", 22}));
-	for (int parameter = 18; parameter < 22; ++parameter) EXPECT_TRUE(rectangles.count({"exact", parameter}));
-	TypeExact("700", 18); EXPECT_EQ(OptFlashlightIntensityPct, 700);
-	TypeExact("26", 20); EXPECT_EQ(OptFlashlightInnerAngleDeg, 14); EXPECT_EQ(OptFlashlightOuterAngleDeg, 26);
+	EXPECT_TRUE(rectangles.count({"color", static_cast<int>(Parameter::FlashlightRed)}));
+	for (int parameter = static_cast<int>(Parameter::FlashlightIntensity);
+		parameter <= static_cast<int>(Parameter::FlashlightOuter); ++parameter)
+		EXPECT_TRUE(rectangles.count({"exact", parameter}));
+	TypeExact("700", static_cast<int>(Parameter::FlashlightIntensity)); EXPECT_EQ(OptFlashlightIntensityPct, 700);
+	TypeExact("26", static_cast<int>(Parameter::FlashlightInner));
+	EXPECT_EQ(OptFlashlightInnerAngleDeg, 14); EXPECT_EQ(OptFlashlightOuterAngleDeg, 26);
+	EXPECT_EQ(glGetError(), GL_NO_ERROR);
+}
+TEST_F(WorkbenchGPU, NightVisionTintPickerEditsAndResetsThePhosphor) {
+	Open(); workbench::RenderUI(); workbench::RenderUI();
+	Click("group", static_cast<int>(workbench::Group::Night));
+	const auto index = static_cast<int>(workbench::Parameter::NightVisionTintRed);
+	const auto rect = rectangles.at({"nv_tint", index}); auto& io = ImGui::GetIO();
+	io.AddKeyEvent(ImGuiMod_Ctrl, true); workbench::RenderUI(); // Ctrl-click opens DragFloat's exact editor.
+	io.AddMousePosEvent(rect[0] + 35, (rect[1] + rect[3]) / 2); io.AddMouseButtonEvent(0, true);
+	workbench::RenderUI(); workbench::RenderUI(); io.AddMouseButtonEvent(0, false); workbench::RenderUI();
+	io.AddKeyEvent(ImGuiMod_Ctrl, true); io.AddKeyEvent(ImGuiKey_A, true); workbench::RenderUI();
+	io.AddKeyEvent(ImGuiKey_A, false); io.AddKeyEvent(ImGuiMod_Ctrl, false);
+	io.AddInputCharactersUTF8("0.125"); workbench::RenderUI(); workbench::RenderUI();
+	io.AddKeyEvent(ImGuiKey_Enter, true); workbench::RenderUI();
+	io.AddKeyEvent(ImGuiKey_Enter, false); workbench::RenderUI();
+	EXPECT_FLOAT_EQ(NightVisionOptions().red, .125f);
+	Click("undo"); EXPECT_FLOAT_EQ(NightVisionOptions().red, .20f);
+	Click("redo"); EXPECT_FLOAT_EQ(NightVisionOptions().red, .125f);
+	Click("nv_tint_reset", index); EXPECT_FLOAT_EQ(NightVisionOptions().red, .20f);
 	EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
 TEST_F(WorkbenchGPU, GameplayWidgetsApplyToTheHunterAndRejectInvalidThresholds) {
@@ -422,7 +453,7 @@ TEST_F(WorkbenchGPU, GameplayWidgetsApplyToTheHunterAndRejectInvalidThresholds) 
 TEST_F(WorkbenchGPU, RealColorWidgetEditsAndResetsTheExistingBeamTint) {
 	Open(); workbench::RenderUI(); workbench::RenderUI();
 	Click("group", static_cast<int>(workbench::Group::Flashlight));
-	const auto rect = rectangles.at({"color", 22}); auto& io = ImGui::GetIO();
+	const auto rect = rectangles.at({"color", static_cast<int>(workbench::Parameter::FlashlightRed)}); auto& io = ImGui::GetIO();
 	io.AddKeyEvent(ImGuiMod_Ctrl, true); workbench::RenderUI(); // Ctrl-click opens DragFloat's exact editor.
 	io.AddMousePosEvent(rect[0] + 35, (rect[1] + rect[3]) / 2); io.AddMouseButtonEvent(0, true);
 	workbench::RenderUI(); workbench::RenderUI(); io.AddMouseButtonEvent(0, false); workbench::RenderUI();
@@ -434,14 +465,14 @@ TEST_F(WorkbenchGPU, RealColorWidgetEditsAndResetsTheExistingBeamTint) {
 	EXPECT_FLOAT_EQ(FlashlightTint()[0], .125f);
 	Click("undo"); EXPECT_FLOAT_EQ(FlashlightTint()[0], 1);
 	Click("redo"); EXPECT_FLOAT_EQ(FlashlightTint()[0], .125f);
-	Click("color_reset", 22); EXPECT_EQ(FlashlightTint(), (std::array<float, 3>{1, .902f, .784f}));
+	Click("color_reset", static_cast<int>(workbench::Parameter::FlashlightRed)); EXPECT_EQ(FlashlightTint(), (std::array<float, 3>{1, .902f, .784f}));
 	EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
 TEST_F(WorkbenchGPU, TintPickerClosesAcrossModeFocusAndHuntGenerationChanges) {
 	Open(); workbench::RenderUI(); workbench::RenderUI();
 	Click("group", static_cast<int>(workbench::Group::Flashlight));
 	const auto openPicker = [&] {
-		const auto rect = rectangles.at({"color", 22}); auto& io = ImGui::GetIO();
+		const auto rect = rectangles.at({"color", static_cast<int>(workbench::Parameter::FlashlightRed)}); auto& io = ImGui::GetIO();
 		io.AddMousePosEvent(rect[2] - 10, (rect[1] + rect[3]) / 2); io.AddMouseButtonEvent(0, true);
 		workbench::RenderUI(); workbench::RenderUI();
 		io.AddMouseButtonEvent(0, false); workbench::RenderUI();

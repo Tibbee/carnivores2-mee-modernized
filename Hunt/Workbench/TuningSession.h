@@ -16,7 +16,10 @@ enum class Parameter : std::size_t {
 	WavePrimary, WaveCross, WaveDetail, WaveSpeed,
 	SunGlare, CelestialDisc,
 	NightWorld, NightDesaturation, NightSky, MoonBrightness, MoonGlow,
+	NightVisionGain, NightVisionLift, NightVisionBloom,
+	NightVisionGrain, NightVisionVignette, NightVisionScanlines,
 	FlashlightIntensity, FlashlightRange, FlashlightInner, FlashlightOuter,
+	NightVisionTintRed, NightVisionTintGreen, NightVisionTintBlue,
 	FlashlightRed, FlashlightGreen, FlashlightBlue,
 	Env0Decay, Env0DecayHF, Env0Diffusion, Env0Reverb,
 	Env1Decay, Env1DecayHF, Env1Diffusion, Env1Reverb,
@@ -47,7 +50,7 @@ enum class Error {
 constexpr std::size_t kParameterCount = static_cast<std::size_t>(Parameter::Count);
 constexpr std::size_t kLegacyParameterCount = 13;
 constexpr std::size_t kGameplayParameterBegin = static_cast<std::size_t>(Parameter::SprintSpeed);
-constexpr std::size_t kAudioParameterBegin = 25;
+constexpr std::size_t kAudioParameterBegin = 34;
 constexpr std::size_t kAudioParameterCount = 32;
 constexpr std::size_t kAudioParameterEnd = kAudioParameterBegin + kAudioParameterCount;
 static_assert(kAudioParameterEnd == static_cast<std::size_t>(Parameter::Env8Reverb) + 1,
@@ -118,6 +121,7 @@ public:
 	Error Edit(Parameter id, float value);
 	Error EditText(Parameter id, std::string_view text);
 	Error EditFlashlightColor(const std::array<float, 3>& color);
+	Error EditNightVisionColor(const std::array<float, 3>& color);
 	Error Reset(Parameter id);
 	Error ResetGroup(Group group);
 	Error ResetAudioBank(int bank);

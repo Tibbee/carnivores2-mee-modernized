@@ -77,6 +77,24 @@ const std::array<Descriptor, kParameterCount> registry{{
 	{Parameter::MoonGlow, Group::Night, "Moon halo strength", "night_moon_glow_strength", "", "%",
 	 "Live night halo multiplier; 100 is the original halo, zero disables it. Daytime sun is unchanged.",
 	 0, 1000, 1, 100, LegacyAdjustment::Add, 1, -1, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
+	{Parameter::NightVisionGain, Group::Night, "NV luminance gain", "night_vision_gain", "", "%",
+	 "Live night-vision gain on scene luminance. 100 leaves the ungraded scene; higher values brighten and roll highlights off.",
+	 100, 800, 1, 100, LegacyAdjustment::Add, 10, -10, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
+	{Parameter::NightVisionLift, Group::Night, "NV shadow lift", "night_vision_lift", "", "%",
+	 "Live night-vision shadow gamma. Zero keeps the level curve; higher values lift shadows (exponent 1 - lift/200).",
+	 0, 100, 1, 60, LegacyAdjustment::Add, 5, -5, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
+	{Parameter::NightVisionBloom, Group::Night, "NV halation", "night_vision_bloom", "", "%",
+	 "Live glow around above-shoulder night-vision highlights (moon, sky, muzzle flash). Zero disables the gather.",
+	 0, 100, 1, 30, LegacyAdjustment::Add, 5, -5, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
+	{Parameter::NightVisionGrain, Group::Night, "NV grain", "night_vision_grain", "", "%",
+	 "Live sensor noise; multiplicative, so black stays black. Zero disables the grain.",
+	 0, 100, 1, 10, LegacyAdjustment::Add, 5, -5, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
+	{Parameter::NightVisionVignette, Group::Night, "NV vignette", "night_vision_vignette", "", "%",
+	 "Live edge darkening of the night-vision view. Zero leaves the frame flat.",
+	 0, 100, 1, 45, LegacyAdjustment::Add, 5, -5, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
+	{Parameter::NightVisionScanlines, Group::Night, "NV scanlines", "night_vision_scanlines", "", "%",
+	 "Live raster-row darkening of the night-vision view. Zero disables the lines.",
+	 0, 100, 1, 0, LegacyAdjustment::Add, 5, -5, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
 	{Parameter::FlashlightIntensity, Group::Flashlight, "Beam intensity", "flashlight_intensity", "", "%",
 	 "Live beam gain. Zero disables illumination; requires purchased equipment, switch on and a living hunter.",
 	 0, 1000, 1, 500, LegacyAdjustment::Add, 1, -1, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
@@ -89,6 +107,15 @@ const std::array<Descriptor, kParameterCount> registry{{
 	{Parameter::FlashlightOuter, Group::Flashlight, "Outer half-angle", "flashlight_outer_angle", "", "degrees",
 	 "Live cone falloff edge. Must stay at least one degree above the inner half-angle.",
 	 1, 90, 1, 26, LegacyAdjustment::Add, 1, -1, 0, ValueType::Integer, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey},
+	{Parameter::NightVisionTintRed, Group::Night, "NV phosphor / red", "runtime.night_vision_tint_r", "", "linear RGB",
+	 "Live night-vision phosphor red channel. The dark-tube floor follows this colour at 9 percent.",
+	 0, 1, .01f, .20f, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "night_vision_red"},
+	{Parameter::NightVisionTintGreen, Group::Night, "NV phosphor / green", "runtime.night_vision_tint_g", "", "linear RGB",
+	 "Live night-vision phosphor green channel. 1.00 with 0.20 red and 0.36 blue is the stock green tube.",
+	 0, 1, .01f, 1.f, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "night_vision_green"},
+	{Parameter::NightVisionTintBlue, Group::Night, "NV phosphor / blue", "runtime.night_vision_tint_b", "", "linear RGB",
+	 "Live night-vision phosphor blue channel. Raise red and lower blue for amber goggles.",
+	 0, 1, .01f, .36f, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "night_vision_blue"},
 	{Parameter::FlashlightRed, Group::Flashlight, "Beam tint / red", "runtime.flashlight_tint_r", "", "linear RGB",
 	 "Red channel of the existing beam tint.",
 	 0, 1, .01f, 1, LegacyAdjustment::Add, .01f, -.01f, 3, ValueType::ColorChannel, Scope::GlobalRuntime, ApplyPolicy::Live, PersistPolicy::RecognizedConfigKey, "flashlight_tint_r"},
@@ -412,6 +439,11 @@ Error Session::EditText(Parameter id, std::string_view text) {
 Error Session::EditFlashlightColor(const std::array<float, 3>& color) {
 	auto values = m_edited;
 	for (std::size_t i = 0; i < color.size(); ++i) values[static_cast<std::size_t>(Parameter::FlashlightRed) + i] = color[i];
+	return Replace(values);
+}
+Error Session::EditNightVisionColor(const std::array<float, 3>& color) {
+	auto values = m_edited;
+	for (std::size_t i = 0; i < color.size(); ++i) values[static_cast<std::size_t>(Parameter::NightVisionTintRed) + i] = color[i];
 	return Replace(values);
 }
 Error Session::Reset(Parameter id) {

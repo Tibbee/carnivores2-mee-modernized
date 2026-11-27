@@ -994,11 +994,13 @@ public:
     void ApplyNightLightingUniforms(unsigned int program,
                                    NightDrawKind kind = NightDrawKind::World, bool moonBody = false);
 
-    // Legacy, currently unused fullscreen night pipeline
-    void InitializeNightDesaturation();
-    void ShutdownNightDesaturation();
-    void RenderSceneDesaturated();   // desaturate 3D scene only (before HUD)
-    void RenderNightDarkness();      // dark overlay only (after HUD)
+    // Night vision presentation: one fullscreen pass over the composed frame.
+    // InitializeNightVision() fails soft, and RenderNightVision() returns false
+    // when the shader is unavailable, so ShowVideo() can keep the legacy
+    // additive wash as a fallback instead of losing the accessory.
+    bool InitializeNightVision();
+    void ShutdownNightVision();
+    bool RenderNightVision();
 
     // Underwater full-screen colour overlay (dynamic per water body)
     void DrawUnderwaterOverlay();
@@ -1040,11 +1042,25 @@ private:
     // than querying GL on every draw.
     std::map<unsigned int, FlashlightUniformLocations> m_flashlightLocations;
 
-    // Night overlay resources
-    GLShader m_nightDesatProgram;
+    // Night vision presentation resources. The scene-copy texture is only
+    // allocated while the accessory is used, and resized with the window.
+    struct NightVisionUniformLocations {
+        GLint texture = -1;
+        GLint texelSize = -1;
+        GLint rasterScale = -1;
+        GLint gain = -1;
+        GLint lift = -1;
+        GLint bloom = -1;
+        GLint grain = -1;
+        GLint vignette = -1;
+        GLint scanlines = -1;
+        GLint seed = -1;
+        GLint shadowTint = -1;
+        GLint phosphorTint = -1;
+    };
+    NightVisionUniformLocations m_nightVisionLocations;
+    GLShader m_nightVisionProgram;
     GLuint m_nightSceneTex = 0;
-    GLint  m_locNightDesatTexture = -1;
-    GLint  m_locNightDesatStrength = -1;
     int    m_nightTexWidth = 0;
     int    m_nightTexHeight = 0;
 };

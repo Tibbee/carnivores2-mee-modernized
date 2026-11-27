@@ -156,6 +156,16 @@ TEST(SourceContracts, SkyAndMoonWiring) {
     EXPECT_EQ(Source("Hunt/Core/NightLighting.h").find("int mode"), std::string::npos);
     EXPECT_EQ(engine.find("NightLightingOption::Mode"), std::string::npos);
 
+    EXPECT_NE(engine.find("\"night_vision_gain 100\\r\\n\""), std::string::npos);
+    EXPECT_NE(engine.find("\"night_vision_scanlines 0\\r\\n\""), std::string::npos);
+    EXPECT_NE(engine.find("\"night_vision_red 0.20\\r\\n\""), std::string::npos);
+    EXPECT_NE(engine.find("_stricmp(key, \"night_vision_gain\")"), std::string::npos);
+    EXPECT_NE(engine.find("_stricmp(key, \"night_vision_red\")"), std::string::npos);
+    EXPECT_NE(engine.find("ParseNightVisionOption(nightVisionOption, keyval, NightVisionOptions())"), std::string::npos);
+    EXPECT_NE(engine.find("ParseNightVisionTint(nightVisionTint, keyval, NightVisionOptions())"), std::string::npos);
+    EXPECT_NE(night.find("NightVisionPhosphorTint(settings)"), std::string::npos);
+    EXPECT_NE(engine.find("NightVisionOption::Gain"), std::string::npos);
+    EXPECT_NE(Source("Hunt/Game/EngineInit.cpp").find("NightVisionOptions() = NightVisionSettings{};"), std::string::npos);
 }
 
 TEST(SourceContracts, DrawPassAndShaderWiring) {
@@ -233,7 +243,12 @@ TEST(SourceContracts, DrawPassAndShaderWiring) {
     EXPECT_NE(hud.find("NightDrawKind::Hud"), std::string::npos);
     EXPECT_NE(hud.find("m_nightReadableRegions.Clear();"), std::string::npos);
     EXPECT_NE(hud.find("&pic == &ExitPic || &pic == &PausePic"), std::string::npos);
-    EXPECT_NE(Source("Hunt/Renderer/GLUI.cpp").find("ProtectHUDRect(x0 - 1"), std::string::npos);
+    const auto uiPass = Source("Hunt/Renderer/GLUI.cpp");
+    EXPECT_NE(uiPass.find("ProtectHUDRect(x0 - 1"), std::string::npos);
+    const auto grade = uiPass.find("if (NightVisionOn && !g_GLRenderer->RenderNightVision())");
+    ASSERT_NE(grade, std::string::npos);
+    EXPECT_LT(grade, uiPass.find("workbench::RenderUI();", grade));
+    EXPECT_NE(uiPass.find("RenderFSRect(0x6000FF00)", grade), std::string::npos);
     const auto overlayStart = sky.find("void GLRenderer::RenderFSRect");
     const auto moonStart = sky.find("void GLRenderer::RenderModelSun", overlayStart);
     ASSERT_NE(overlayStart, std::string::npos);

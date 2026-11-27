@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The merge is the risky part of the W3 write path: it decides which bytes of a
@@ -642,6 +643,37 @@ TEST_F(ConfigPersistence, ShaderEditsUseLoaderKeysAndRoundTripWithoutRounding) {
 	EXPECT_NE(text.find("flashlight_tint_r 0.1234567"), std::string::npos);
 }
 
+TEST_F(ConfigPersistence, NightVisionControlsSaveUnderTheirLoaderKeys) {
+	const std::string path = Path();
+	Write(path, "fov 62\r\n");
+	Session session;
+	ASSERT_EQ(session.Capture(CompiledDefaults()), Error::None);
+	const std::vector<std::pair<Parameter, float>> edits{
+		{Parameter::NightVisionGain, 250.f}, {Parameter::NightVisionLift, 55.f},
+		{Parameter::NightVisionBloom, 40.f}, {Parameter::NightVisionGrain, 15.f},
+		{Parameter::NightVisionVignette, 60.f}, {Parameter::NightVisionScanlines, 25.f},
+		{Parameter::NightVisionTintRed, .5f}, {Parameter::NightVisionTintGreen, .25f},
+		{Parameter::NightVisionTintBlue, .75f}};
+	for (const auto& edit : edits)
+		ASSERT_EQ(session.Edit(edit.first, edit.second), Error::None)
+			<< Descriptors()[static_cast<std::size_t>(edit.first)].key;
+	const auto review = PreviewConfigWrite(path, session);
+	ASSERT_TRUE(review.ok()) << review.message;
+	ASSERT_EQ(review.fields.size(), edits.size());
+	for (const auto& field : review.fields) {
+		float parsed = 0.f;
+		ASSERT_EQ(ParseValue(field.id, field.newValue, parsed), Error::None);
+		EXPECT_EQ(parsed, session.Edited()[static_cast<std::size_t>(field.id)]);
+	}
+	ASSERT_TRUE(ApplyConfigWrite(path, session, review).ok());
+	const auto text = ReadFileText(path);
+	EXPECT_NE(text.find("night_vision_gain 250"), std::string::npos);
+	for (const char* key : {"night_vision_lift 55", "night_vision_bloom 40",
+			"night_vision_grain 15", "night_vision_vignette 60", "night_vision_scanlines 25",
+			"night_vision_red 0.5", "night_vision_green 0.25", "night_vision_blue 0.75"})
+		EXPECT_NE(text.find(key), std::string::npos) << key;
+}
+
 TEST_F(ConfigPersistence, DuplicateOwnedKeysAreReportedButTheEarlierLineIsPreserved) {
 	const std::string path = Path();
 	const std::string text =
@@ -700,7 +732,7 @@ std::vector<const Descriptor*> Publishable()
 
 TEST(ConfigRegistry, EveryPublishableKeyRoundTripsThroughTheLoaderParser) {
 	const auto publishable = Publishable();
-	ASSERT_EQ(publishable.size(), 59u) << "the write set size is part of the contract";
+	ASSERT_EQ(publishable.size(), 68u) << "the write set size is part of the contract";
 	for (const auto* descriptor : publishable) {
 		for (const float value : {descriptor->minimum, descriptor->maximum, descriptor->compiledDefault}) {
 			// The production formatter, not a copy of its rule: a precision loss

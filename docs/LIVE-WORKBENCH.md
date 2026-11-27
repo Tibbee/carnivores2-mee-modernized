@@ -49,9 +49,13 @@ is still owned; new external/config values are not overwritten during restart.
 
 ## Night, beam and scene context
 
-Night adds world brightness/desaturation, sky brightness, moon RGB brightness and
-halo strength. These existing settings apply during night hunts; night vision
-bypasses world/sky grading. Beam adds intensity, reach and ordered cone angles,
+Night adds world brightness/desaturation, sky brightness, moon RGB brightness,
+halo strength, and nine night-vision presentation controls: luminance gain,
+shadow lift, halation, grain, vignette, scanlines, and a phosphor tint colour
+picker. The world/sky rows apply
+during night hunts; the NV rows only change the screen while night vision is
+toggled on. All of them apply live and save under their `night_*` loader keys.
+Beam adds intensity, reach and ordered cone angles,
 plus a linear-RGB tint picker (Ctrl-click a channel for exact entry).
 
 Integer settings reject fractions, rather than silently rounding. Inner cone

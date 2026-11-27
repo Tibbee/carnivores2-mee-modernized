@@ -395,6 +395,27 @@ void DrawBeamColor() {
 	ImGui::TextWrapped("Live / session tint only. No config key; original warm tint is the loaded baseline.");
 	ImGui::Separator();
 }
+void DrawNightVisionColor() {
+	if (!RuntimeSession().IsLoaded()) return;
+	const auto index = static_cast<std::size_t>(Parameter::NightVisionTintRed);
+	const auto values = RuntimeSession().Effective(), loaded = RuntimeSession().Loaded();
+	std::array<float, 3> color{values[index], values[index + 1], values[index + 2]};
+	ImGui::TextUnformatted("Phosphor tint (linear RGB)");
+	ImGui::BeginDisabled(RuntimeSession().IsComparing());
+	const bool changed = ImGui::ColorEdit3("##nightVisionTint", color.data(), ImGuiColorEditFlags_Float | ImGuiColorEditFlags_NoOptions);
+	ProbeItem("nv_tint", static_cast<int>(index));
+	if (ImGui::IsItemActivated()) Result(BeginRuntimeGesture());
+	if (changed) Result(EditRuntimeNightVisionColor(color));
+	if (ImGui::IsItemDeactivatedAfterEdit()) Result(EndRuntimeGesture());
+	ImGui::TextDisabled("Loaded %.3f / %.3f / %.3f", loaded[index], loaded[index + 1], loaded[index + 2]);
+	if (ImGui::SmallButton("Reset tint")) {
+		Result(EndRuntimeGesture()); Result(EditRuntimeNightVisionColor({loaded[index], loaded[index + 1], loaded[index + 2]}));
+	}
+	ProbeItem("nv_tint_reset", static_cast<int>(index));
+	ImGui::EndDisabled();
+	ImGui::TextWrapped("The tube floor follows this colour at 9 percent. Applies only while night vision is on.");
+	ImGui::Separator();
+}
 void DrawSceneContext() {
 	if (!ImGui::CollapsingHeader("Scene context (read-only)")) return;
 	const auto state = ReadEnvironmentContext();
@@ -626,7 +647,10 @@ void DrawInspector() {
 			ImGui::Separator();
 			if (selectedGroup == Group::Night) {
 				const auto state = ReadEnvironmentContext();
-				ImGui::TextWrapped(state.timeOfDay == 2 ? "Live at night; night vision bypasses world/sky grading." : "Live settings; world/sky/moon effects apply during a night hunt.");
+				ImGui::TextWrapped(state.timeOfDay == 2
+					? "Live at night. The NV rows grade the screen only while night vision is toggled on; the other rows grade the world without it."
+					: "Live settings; world/sky/moon effects apply at night. NV rows are visible when night vision is toggled on.");
+				DrawNightVisionColor();
 			}
 			if (selectedGroup == Group::Flashlight) {
 				ImGui::TextWrapped("Live beam settings; equipment, switch and living hunter are required. The tool does not grant equipment.");

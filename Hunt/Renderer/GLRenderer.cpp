@@ -293,6 +293,9 @@ bool GLRenderer::Initialize()
 
     InitializeSkyPipeline();
     InitializeHudPipeline();
+    // Optional accessory: a failed shader load keeps the legacy green overlay
+    // rather than failing renderer startup (see RenderNightVision).
+    InitializeNightVision();
     InitializeLevelMapResources();
     InitializeGpuTerrainPipeline();
 
@@ -486,6 +489,7 @@ void GLRenderer::Shutdown()
     ShutdownStaticMeshPipeline();
     ShutdownSkyPipeline();
     ShutdownHudPipeline();
+    ShutdownNightVision();
     ShutdownLevelMapResources();
 
     if (m_hrc) {

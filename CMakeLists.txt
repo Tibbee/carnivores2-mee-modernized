@@ -406,6 +406,7 @@ if(MSVC AND C2_BUILD_TESTS)
         tests/test_per_frame_upload.cpp
         tests/test_night_lighting.cpp
         tests/test_night_presentation.cpp
+        tests/test_night_vision.cpp
         tests/test_source_contracts.cpp
         tests/test_legacy_scalar_differential.cpp
         tests/test_load_diagnostics.cpp
@@ -556,14 +557,17 @@ if(MSVC AND C2_BUILD_TESTS)
 
     if(RENDERER STREQUAL "GL")
         # Hidden owned window/context only: no game, assets, focus or OS input.
+        # Also hosts the hidden-GL probes that must compile the shipped shaders.
         add_executable(Carnivores2WorkbenchGPUTests
             tests/test_workbench_gpu.cpp
+            tests/test_night_vision_gpu.cpp
             tests/workbench_audio_seams.cpp
             Hunt/Workbench/WorkbenchUI.cpp
             deps/glad/glad.c)
         target_include_directories(Carnivores2WorkbenchGPUTests PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/Hunt ${CMAKE_CURRENT_SOURCE_DIR}/deps)
-        target_compile_definitions(Carnivores2WorkbenchGPUTests PRIVATE C2_WORKBENCH_UI_PROBE)
+        target_compile_definitions(Carnivores2WorkbenchGPUTests PRIVATE
+            C2_WORKBENCH_UI_PROBE C2_SOURCE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(Carnivores2WorkbenchGPUTests PRIVATE
             gtest_main c2_test_support c2_imgui opengl32 gdi32 user32)
         add_test(NAME Carnivores2Tests.WorkbenchGPU COMMAND Carnivores2WorkbenchGPUTests)

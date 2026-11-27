@@ -43,9 +43,9 @@ float LegacyReference(int index, float value, bool right) {
 TEST(WorkbenchRegistry, InventoryAndFactoryDefaultsAreExplicit) {
 	{
 		std::set<std::string> keys;
-		ASSERT_EQ(Descriptors().size(), 71u);
+		ASSERT_EQ(Descriptors().size(), 80u);
 		EXPECT_EQ(GroupCount(Group::Audio), 32u);
-		EXPECT_EQ(GroupCount(Group::Night), 5u); EXPECT_EQ(GroupCount(Group::Flashlight), 7u);
+		EXPECT_EQ(GroupCount(Group::Night), 14u); EXPECT_EQ(GroupCount(Group::Flashlight), 7u);
 		EXPECT_EQ(GroupCount(Group::Fog), 7u);
 		EXPECT_EQ(GroupCount(Group::Waves), 4u);
 		EXPECT_EQ(GroupCount(Group::Sun), 2u);
@@ -58,8 +58,8 @@ TEST(WorkbenchRegistry, InventoryAndFactoryDefaultsAreExplicit) {
 			EXPECT_EQ(FindParameter(d.key), d.id);
 			EXPECT_EQ(FindDescriptor(d.id), &d);
 			const ValueType expectedType = i < 13 ? ValueType::Float
-				: i < 22 ? ValueType::Integer
-				: i < 25 ? ValueType::ColorChannel
+				: i < 28 ? ValueType::Integer
+				: i < 34 ? ValueType::ColorChannel
 				: i < kAudioParameterEnd ? ((i - kAudioParameterBegin) % 4 == 3 ? ValueType::Integer : ValueType::Float)
 				: i < kGameplayParameterBegin ? ValueType::Integer : ValueType::Float;
 			EXPECT_EQ(d.type, expectedType);
@@ -73,7 +73,7 @@ TEST(WorkbenchRegistry, InventoryAndFactoryDefaultsAreExplicit) {
 	}
 	{
 		const Values expected{.23f, .10f, 1488.6f, 85.f, 1.94f, 85.f, 100.f, 14.58f, 8.10f, 5.f, .50f, 1.f, 1.f,
-			22, 85, 60, 128, 100, 500, 6000, 14, 26, 1, .902f, .784f,
+			22, 85, 60, 128, 100, 100, 60, 30, 10, 45, 0, 500, 6000, 14, 26, .20f, 1.f, .36f, 1, .902f, .784f,
 			1.49f,.3f,.4f,-620, 1.2f,.2f,.2f,-600, 1.49f,.18f,.3f,-700,
 			2.6f,.2f,.326f,-500, 1.1f,.6f,.275f,-700, 3.2f,.6f,.9f,-200,
 			1.8f,.4f,.4f,-400, 1.5f,.1f,.1f,-200, 1, 8,

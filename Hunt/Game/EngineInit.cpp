@@ -13,6 +13,7 @@
 #include "Core/Flashlight.h"
 #include "Core/KeyBindings.h"
 #include "Core/NightLighting.h"
+#include "Core/NightVision.h"
 #include "Core/PlayerSettings.h"
 #include "Core/UnattendedCapture.h"
 #include "Loaders/LoadDiagnostics.h"
@@ -259,6 +260,7 @@ void InitEngine()
   WalkKey = kWalkKeyDefault;
   ProneKey = kProneKeyDefault;
   NightLightingOptions() = NightLightingSettings{};
+  NightVisionOptions() = NightVisionSettings{};
 
   // Flashlight accessory: off until a hunt is launched with -flashlight.
   FlashlightMode = false;

@@ -4,6 +4,7 @@
 #include <optional>
 #include <utility>
 #include "Core/NightLighting.h"
+#include "Core/NightVision.h"
 #include "Core/PlayerSettings.h"
 #include "Audio/AudioInspection.h"
 #include "TuningRuntime.h"
@@ -21,11 +22,14 @@ const std::array<float*, kLegacyParameterCount> bindings{{
 	&WWave1Amp, &WWave2Amp, &WWave3Amp, &WWaveSpeed,
 	&SunGlare_Master, &SunGlare_Disc
 }};
-const std::array<int*, 9> integerBindings{{
+const std::array<int*, 15> integerBindings{{
 	&NightLightingOptions().worldBrightnessPct, &NightLightingOptions().desaturationPct,
 	&NightLightingOptions().skyBrightnessPct, &NightLightingOptions().moonBrightnessPct,
-	&NightLightingOptions().moonGlowStrengthPct, &OptFlashlightIntensityPct,
-	&OptFlashlightRange, &OptFlashlightInnerAngleDeg, &OptFlashlightOuterAngleDeg
+	&NightLightingOptions().moonGlowStrengthPct,
+	&NightVisionOptions().gainPct, &NightVisionOptions().liftPct, &NightVisionOptions().bloomPct,
+	&NightVisionOptions().grainPct, &NightVisionOptions().vignettePct, &NightVisionOptions().scanlinesPct,
+	&OptFlashlightIntensityPct, &OptFlashlightRange,
+	&OptFlashlightInnerAngleDeg, &OptFlashlightOuterAngleDeg
 }};
 // Water settings follow the audio bank. Kept separate from integerBindings
 // because the descriptor order is not the binding order here.
@@ -40,6 +44,9 @@ Error WriteRuntimeValues(const Values& values, bool requireCapability = true) {
 	for (std::size_t i = 0; i < bindings.size(); ++i) *bindings[i] = values[i];
 	for (std::size_t i = 0; i < integerBindings.size(); ++i) *integerBindings[i] = static_cast<int>(values[kLegacyParameterCount + i]);
 	for (std::size_t i = 0; i < 3; ++i) FlashlightTint()[i] = values[static_cast<std::size_t>(Parameter::FlashlightRed) + i];
+	NightVisionOptions().red = values[static_cast<std::size_t>(Parameter::NightVisionTintRed)];
+	NightVisionOptions().green = values[static_cast<std::size_t>(Parameter::NightVisionTintGreen)];
+	NightVisionOptions().blue = values[static_cast<std::size_t>(Parameter::NightVisionTintBlue)];
 	for (std::size_t i = 0; i < waterBindings.size(); ++i) *waterBindings[i] = static_cast<int>(values[static_cast<std::size_t>(Parameter::WaterMipmap) + i]);
 	for (std::size_t i = kGameplayParameterBegin; i < values.size(); ++i)
 		g_PlayerSettings.*Descriptors()[i].playerSetting = values[i];
@@ -78,6 +85,9 @@ Values ReadRuntimeValues() {
 	for (std::size_t i = 0; i < bindings.size(); ++i) values[i] = *bindings[i];
 	for (std::size_t i = 0; i < integerBindings.size(); ++i) values[kLegacyParameterCount + i] = static_cast<float>(*integerBindings[i]);
 	for (std::size_t i = 0; i < 3; ++i) values[static_cast<std::size_t>(Parameter::FlashlightRed) + i] = FlashlightTint()[i];
+	values[static_cast<std::size_t>(Parameter::NightVisionTintRed)] = NightVisionOptions().red;
+	values[static_cast<std::size_t>(Parameter::NightVisionTintGreen)] = NightVisionOptions().green;
+	values[static_cast<std::size_t>(Parameter::NightVisionTintBlue)] = NightVisionOptions().blue;
 	for (std::size_t i = 0; i < waterBindings.size(); ++i) values[static_cast<std::size_t>(Parameter::WaterMipmap) + i] = static_cast<float>(*waterBindings[i]);
 	for (std::size_t i = kGameplayParameterBegin; i < values.size(); ++i)
 		values[i] = g_PlayerSettings.*Descriptors()[i].playerSetting;
@@ -126,6 +136,9 @@ Error EditRuntime(Parameter id, float value) { return Mutate([&](Session& s) { r
 Error EditRuntimeText(Parameter id, std::string_view text) { return Mutate([&](Session& s) { return s.EditText(id, text); }); }
 Error EditRuntimeFlashlightColor(const std::array<float, 3>& color) {
 	return Mutate([&](Session& s) { return s.EditFlashlightColor(color); });
+}
+Error EditRuntimeNightVisionColor(const std::array<float, 3>& color) {
+	return Mutate([&](Session& s) { return s.EditNightVisionColor(color); });
 }
 EnvironmentContext ReadEnvironmentContext() {
 	EnvironmentContext state;

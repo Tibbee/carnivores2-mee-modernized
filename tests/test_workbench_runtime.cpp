@@ -6,6 +6,7 @@
 #include "Workbench/TuningRuntime.h"
 #include "Core/GameState.h"
 #include "Core/NightLighting.h"
+#include "Core/NightVision.h"
 #include "Core/PlayerSettings.h"
 #include "workbench_audio_seams.h"
 
@@ -27,6 +28,7 @@ protected:
 		NightLightingOptions() = {};
 		OptFlashlightIntensityPct = 500; OptFlashlightRange = 6000;
 		OptFlashlightInnerAngleDeg = 14; OptFlashlightOuterAngleDeg = 26;
+		NightVisionOptions() = NightVisionSettings{};
 		FlashlightTint() = {1, .902f, .784f};
 		OptWaterMipmap = 1; OptWaterWaveFadeRings = kWaterWaveFadeDefault;
 		UWFog_BaseDensityMult = 0; // Simulate fresh engine initialization.
@@ -41,11 +43,16 @@ Values Globals() {
 			WWave1Amp, WWave2Amp, WWave3Amp, WWaveSpeed, SunGlare_Master, SunGlare_Disc,
 			static_cast<float>(NightLightingOptions().worldBrightnessPct), static_cast<float>(NightLightingOptions().desaturationPct),
 			static_cast<float>(NightLightingOptions().skyBrightnessPct), static_cast<float>(NightLightingOptions().moonBrightnessPct),
-			static_cast<float>(NightLightingOptions().moonGlowStrengthPct), static_cast<float>(OptFlashlightIntensityPct),
+			static_cast<float>(NightLightingOptions().moonGlowStrengthPct),
+			static_cast<float>(NightVisionOptions().gainPct), static_cast<float>(NightVisionOptions().liftPct),
+			static_cast<float>(NightVisionOptions().bloomPct), static_cast<float>(NightVisionOptions().grainPct),
+			static_cast<float>(NightVisionOptions().vignettePct), static_cast<float>(NightVisionOptions().scanlinesPct),
+			static_cast<float>(OptFlashlightIntensityPct),
 			static_cast<float>(OptFlashlightRange), static_cast<float>(OptFlashlightInnerAngleDeg), static_cast<float>(OptFlashlightOuterAngleDeg),
+			NightVisionOptions().red, NightVisionOptions().green, NightVisionOptions().blue,
 			FlashlightTint()[0], FlashlightTint()[1], FlashlightTint()[2]};
 	// Independent bank ordering; do not derive it from the production ID helper.
-	int i = 25;
+	int i = 34;
 	for (int bank : {0,1,2,3,4,5,6,8}) for (int f = 0; f < 4; ++f) v[i++] = workbench_test::audio[bank][f];
 	v[i++] = static_cast<float>(OptWaterMipmap);
 	v[i++] = static_cast<float>(OptWaterWaveFadeRings);
@@ -205,6 +212,7 @@ TEST_F(WorkbenchRuntime, DumpInventoryAndLegacyBlockStayByteExact) {
 		EXPECT_NE(dump.find("--- Audio ---\n"), std::string::npos);
 		EXPECT_NE(dump.find("--- Water ---\n"), std::string::npos);
 		EXPECT_NE(dump.find("night_world_brightness = 22  [cfg]\n"), std::string::npos);
+		EXPECT_NE(dump.find("night_vision_gain = 100  [cfg]\n"), std::string::npos);
 		EXPECT_NE(dump.find("UWFog_BaseDensityMult = 0.23  [cfg]\n"), std::string::npos);
 		EXPECT_NE(dump.find("runtime.flashlight_tint_r = 1.000  [cfg]\n"), std::string::npos);
 		EXPECT_NE(dump.find("sprintSpeedMultiplier = 1.650  [runtime]\n"), std::string::npos);
@@ -285,7 +293,7 @@ TEST_F(WorkbenchRuntime, DumpEmitterAndPasteableConfigBlock) {
 			EXPECT_EQ(*tail, '\0') << d.key << " -> " << token;
 			EXPECT_FLOAT_EQ(parsed, ReadRuntimeValues()[static_cast<std::size_t>(d.id)]);
 		}
-		EXPECT_EQ(listed, 59u);
+		EXPECT_EQ(listed, 68u);
 		EXPECT_EQ(block.find("sprintSpeedMultiplier"), std::string::npos);
 		EXPECT_NE(dump.find("night_world_brightness 15\n"), std::string::npos); // edited, not compiled default
 	}
