@@ -108,6 +108,12 @@ static void PlaceShipBeyondView(TShip& ship)
 	if (ship.pos.x < 256) ship.pos.x = PlayerX + spawnCells * 256;
 	ship.pos.z = PlayerZ - spawnCells * 256;
 	if (ship.pos.z < 256) ship.pos.z = PlayerZ + spawnCells * 256;
+	const float minCoord = 256.0f;
+	const float maxCoord = static_cast<float>((ctMapSize - 2) * 256);
+	if (ship.pos.x < minCoord) ship.pos.x = minCoord;
+	if (ship.pos.x > maxCoord) ship.pos.x = maxCoord;
+	if (ship.pos.z < minCoord) ship.pos.z = minCoord;
+	if (ship.pos.z > maxCoord) ship.pos.z = maxCoord;
 	ship.pos.y = GetLandUpH(ship.pos.x, ship.pos.z) + ship.DeltaY + 1024;
 }
 
