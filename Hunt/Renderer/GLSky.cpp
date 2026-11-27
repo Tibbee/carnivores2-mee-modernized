@@ -9,6 +9,7 @@
 #include "Renderer/SunDepthOcclusion.h"
 #include "Renderer/CelestialState.h"
 #include "Core/NightLighting.h"
+#include "Core/RendererPerfHelpers.h"
 
 #ifdef _gl
 
@@ -34,6 +35,10 @@ void GLRenderer::ResetCelestialState(int timeOfDay)
     m_skyReadPBOIdx = 0;
     m_cloudLatched = false;
     m_cloudLatchFrames = 0;
+    m_sunOccSampleK = 1.0f;
+    for (int i = 0; i < kSunOccQueryCount; ++i) {
+        m_sunOccDiscard[i] = m_sunOccPending[i];
+    }
 }
 
 void GLRenderer::RenderSkyPlane()
@@ -614,9 +619,8 @@ void GLRenderer::RenderModelSun(TModel* mptr, float x0, float y0, float z0, int 
     // volume. The sky shader fogs the sky around it and attenuates the halo
     // instead, so disable the envelope for this draw. (DrawModelVertices
     // re-pushes the real value for every subsequent world-model draw.)
-    {
-        static const GLint uCamFogAmt = glGetUniformLocation(m_modelShader.GetProgramID(), "uCamFogAmount");
-        if (uCamFogAmt >= 0) glUniform1f(uCamFogAmt, 0.0f);
+    if (m_locModelCamFogAmount >= 0) {
+        glUniform1f(m_locModelCamFogAmount, 0.0f);
     }
 
     glEnable(GL_BLEND);
@@ -895,17 +899,33 @@ void GLRenderer::UpdateSunTraceK()
 #ifdef GL_PERF_HOOKS
     GL_PERF_SCOPE("Sun_TraceSample");
 #endif
-    // Depth-based sun occlusion: sample the depth buffer at the sun's screen
-    // position to check if terrain/models are occluding the sun.
-    //
-    // Runs at frame start, before the depth clear, so the buffer still holds
-    // the PREVIOUS frame's depth and the GPU has finished that frame: a
-    // synchronous glReadPixels here is cheap. The old end-of-frame call site
-    // paid the full in-flight pipeline drain (measured 2.46 ms/frame), and a
-    // double-buffered PBO did not hide it (1.82 ms copy kick + 0.29 ms map):
-    // the depth-format transfer serializes on this driver.
-    // ApplySunDepthOcclusion() consumes the result later in the same frame,
-    // one frame of sampling latency, which the DeltaFunc smoothing tolerates.
+    // Drain any completed async depth-occlusion queries in FIFO order (non-blocking)
+    // so the driver never stalls on a synchronous depth glReadPixels.
+    if (m_sunOccQueries[0] != 0) {
+        for (int n = 0; n < kSunOccQueryCount; ++n) {
+            const int slot = (m_sunOccWriteIdx + n) % kSunOccQueryCount;
+            if (!m_sunOccPending[slot]) {
+                continue;
+            }
+            GLuint available = 0;
+            glGetQueryObjectuiv(m_sunOccQueries[slot], GL_QUERY_RESULT_AVAILABLE, &available);
+            if (!available) {
+                break;
+            }
+            GLuint passed = 0;
+            glGetQueryObjectuiv(m_sunOccQueries[slot], GL_QUERY_RESULT, &passed);
+            m_sunOccPending[slot] = false;
+            if (!m_sunOccDiscard[slot]) {
+                m_sunOccSampleK = ResolveSunOcclusionSamples(passed, 9, m_sunOccMsaaSamples);
+            }
+            m_sunOccDiscard[slot] = false;
+        }
+    }
+
+    // Depth-based sun occlusion: issue 9 1x1 pixel depth-test quads at frame start
+    // (before the depth clear, against the previous frame's depth buffer) under an
+    // async GL_SAMPLES_PASSED query ring. Zero CPU wait, zero depth-transfer serialize.
+    // ApplySunDepthOcclusion() consumes the smoothed result later in the same frame.
     const int x = m_sunScrX;
     const int y = m_sunScrY;
     if (!SunTracePositionOnScreen(x, y, WinW, WinH)) {
@@ -915,25 +935,73 @@ void GLRenderer::UpdateSunTraceK()
         return;
     }
 
-    // Batch-read a 21x21 block (covers all offsets from -10..+10) in one
-    // glReadPixels call instead of 9 separate 1x1 reads.
-    float block[21 * 21];
-    glReadPixels(x - 10, WinH - (y + 10), 21, 21, GL_DEPTH_COMPONENT, GL_FLOAT, block);
-
-    float k = 0.0f;
-    // Sample 9 points around the sun position on the depth buffer
-    const int offsets[][2] = {
-        {0, 0}, {10, 0}, {-10, 0}, {0, 10}, {0, -10},
-        {8, 8}, {8, -8}, {-8, 8}, {-8, -8}
-    };
-    for (const auto& off : offsets) {
-        const float depth = block[(off[1] + 10) * 21 + (off[0] + 10)];
-        // Depth near 1.0 means sky (nothing occluding)
-        if (depth > 0.9999f) k += 1.0f;
+    if (m_sunOccQueries[0] == 0) {
+        glGenQueries(kSunOccQueryCount, m_sunOccQueries);
+        GLint samples = 1;
+        glGetIntegerv(GL_SAMPLES, &samples);
+        m_sunOccMsaaSamples = samples > 0 ? samples : 1;
     }
-    k /= 9.0f;
 
-    DeltaFunc(m_traceK, k, TimeDt / 1024.0f);
+    if (!m_sunOccPending[m_sunOccWriteIdx] &&
+        m_modelShader.IsValid() && m_modelVAO && m_modelVBO &&
+        m_whiteTexture && WinW > 0 && WinH > 0) {
+        constexpr int offsets[9][2] = {
+            {0, 0}, {10, 0}, {-10, 0}, {0, 10}, {0, -10},
+            {8, 8}, {8, -8}, {-8, 8}, {-8, -8}
+        };
+        constexpr float kSunOcclusionNdcZ = 0.9998f; // maps to window depth 0.9999f
+        ModelVertex quads[54];
+        size_t vout = 0;
+        for (const auto& off : offsets) {
+            float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
+            BuildSunOcclusionQuadNDC(x + off[0], WinH - y + off[1], WinW, WinH, x0, y0, x1, y1);
+            const ModelVertex v00 = {x0, y0, kSunOcclusionNdcZ, 0.0f, 0.0f, 255, 0, 255, 0, 0, 0, 0, {0,0,0,0,0}};
+            const ModelVertex v10 = {x1, y0, kSunOcclusionNdcZ, 0.0f, 0.0f, 255, 0, 255, 0, 0, 0, 0, {0,0,0,0,0}};
+            const ModelVertex v11 = {x1, y1, kSunOcclusionNdcZ, 0.0f, 0.0f, 255, 0, 255, 0, 0, 0, 0, {0,0,0,0,0}};
+            const ModelVertex v01 = {x0, y1, kSunOcclusionNdcZ, 0.0f, 0.0f, 255, 0, 255, 0, 0, 0, 0, {0,0,0,0,0}};
+            quads[vout++] = v00; quads[vout++] = v10; quads[vout++] = v11;
+            quads[vout++] = v00; quads[vout++] = v11; quads[vout++] = v01;
+        }
+
+        const std::array<float, 16> identity = {
+            1.0f,0.0f,0.0f,0.0f, 0.0f,1.0f,0.0f,0.0f, 0.0f,0.0f,1.0f,0.0f, 0.0f,0.0f,0.0f,1.0f
+        };
+        UpdatePerFrameUBO(identity);
+        m_modelShader.Use();
+        ApplyNightLightingUniforms(m_modelShader.GetProgramID(), NightDrawKind::Unaffected);
+        ApplyFlashlightUniforms(m_modelShader.GetProgramID(), false);
+        glUniform1f(m_locModelTint, 0.0f);
+        if (m_locModelCamFogAmount >= 0) {
+            glUniform1f(m_locModelCamFogAmount, 0.0f);
+        }
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, m_whiteTexture);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glDisable(GL_BLEND);
+
+        glBindVertexArray(m_modelVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, m_modelVBO);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(quads), nullptr, GL_STREAM_DRAW);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(quads), quads);
+        glBeginQuery(GL_SAMPLES_PASSED, m_sunOccQueries[m_sunOccWriteIdx]);
+        glDrawArrays(GL_TRIANGLES, 0, 54);
+        glEndQuery(GL_SAMPLES_PASSED);
+
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_LEQUAL);
+        glBindVertexArray(0);
+
+        m_sunOccPending[m_sunOccWriteIdx] = true;
+        m_sunOccDiscard[m_sunOccWriteIdx] = false;
+        m_sunOccWriteIdx = (m_sunOccWriteIdx + 1) % kSunOccQueryCount;
+    }
+
+    DeltaFunc(m_traceK, m_sunOccSampleK, TimeDt / 1024.0f);
     m_traceKApplied = m_traceK;
 }
 
@@ -971,6 +1039,16 @@ void GLRenderer::ShutdownSkyPipeline()
     m_skyReadPBOReady = false;
     m_skyReadPBOX[0] = m_skyReadPBOX[1] = 0;
     m_skyReadPBOY[0] = m_skyReadPBOY[1] = 0;
+    if (m_sunOccQueries[0] != 0) {
+        glDeleteQueries(kSunOccQueryCount, m_sunOccQueries);
+        for (int i = 0; i < kSunOccQueryCount; ++i) {
+            m_sunOccQueries[i] = 0;
+            m_sunOccPending[i] = false;
+            m_sunOccDiscard[i] = false;
+        }
+    }
+    m_sunOccWriteIdx = 0;
+    m_sunOccSampleK = 1.0f;
     if (m_skyTexture) {
         glDeleteTextures(1, &m_skyTexture);
         m_skyTexture = 0;

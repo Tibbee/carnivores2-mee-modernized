@@ -159,6 +159,38 @@ TEST(RendererPerfMath, OrientationYawCosSinMatchesTrigonometricFormula) {
     }
 }
 
+TEST(RendererPerfMath, SunOcclusionQuadAndSampleResolution) {
+    constexpr int w = 2560;
+    constexpr int h = 1440;
+    constexpr int offsets[9][2] = {
+        {0, 0}, {10, 0}, {-10, 0}, {0, 10}, {0, -10},
+        {8, 8}, {8, -8}, {-8, 8}, {-8, -8}
+    };
+
+    for (const auto& off : offsets) {
+        const int px = 1280 + off[0];
+        const int py = 720 + off[1];
+        float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
+        BuildSunOcclusionQuadNDC(px, py, w, h, x0, y0, x1, y1);
+        EXPECT_LT(x0, x1);
+        EXPECT_LT(y0, y1);
+        const float cx = ((x0 + x1) * 0.5f + 1.0f) * 0.5f * static_cast<float>(w);
+        const float cy = ((y0 + y1) * 0.5f + 1.0f) * 0.5f * static_cast<float>(h);
+        EXPECT_NEAR(cx, static_cast<float>(px) + 0.5f, 1e-3f);
+        EXPECT_NEAR(cy, static_cast<float>(py) + 0.5f, 1e-3f);
+    }
+
+    float cx0 = 0.0f, cy0 = 0.0f, cx1 = 0.0f, cy1 = 0.0f;
+    BuildSunOcclusionQuadNDC(-50, 5000, w, h, cx0, cy0, cx1, cy1);
+    EXPECT_GE(cx0, -1.0f);
+    EXPECT_LE(cy1, 1.0f);
+
+    EXPECT_FLOAT_EQ(ResolveSunOcclusionSamples(0, 9, 1), 0.0f);
+    EXPECT_NEAR(ResolveSunOcclusionSamples(5, 9, 1), 5.0f / 9.0f, 1e-5f);
+    EXPECT_NEAR(ResolveSunOcclusionSamples(18, 9, 4), 0.5f, 1e-5f);
+    EXPECT_FLOAT_EQ(ResolveSunOcclusionSamples(999, 9, 4), 1.0f);
+}
+
 TEST(RendererPerfMath, GpuPocketFogMatchesLegacyCases) {
     constexpr float hScale = 64.0f;
     std::array<GpuFogEntityPacked, 256> table{};

@@ -101,6 +101,29 @@ inline float SampleGlobalGroundLightGrid(const uint8_t* packedGrid256x256,
     return std::clamp(top + (bottom - top) * uz, 0.0f, 1.0f);
 }
 
+// Map a screen pixel coordinate (px, py in GL bottom-left viewport space)
+// to a 1x1 pixel quad in clip NDC [-1, 1] for async sun occlusion queries.
+inline void BuildSunOcclusionQuadNDC(int px, int py, int winW, int winH,
+                                     float& x0, float& y0, float& x1, float& y1) noexcept
+{
+    const int clampedX = std::clamp(px, 0, (std::max)(winW - 1, 0));
+    const int clampedY = std::clamp(py, 0, (std::max)(winH - 1, 0));
+    const float invW = winW > 0 ? (2.0f / static_cast<float>(winW)) : 0.0f;
+    const float invH = winH > 0 ? (2.0f / static_cast<float>(winH)) : 0.0f;
+    x0 = static_cast<float>(clampedX) * invW - 1.0f;
+    x1 = static_cast<float>(clampedX + 1) * invW - 1.0f;
+    y0 = static_cast<float>(clampedY) * invH - 1.0f;
+    y1 = static_cast<float>(clampedY + 1) * invH - 1.0f;
+}
+
+inline float ResolveSunOcclusionSamples(uint32_t samplesPassed, int pointCount, int msaaSamples) noexcept
+{
+    const int safePoints = pointCount > 0 ? pointCount : 1;
+    const int safeMsaa = msaaSamples > 0 ? msaaSamples : 1;
+    const float maxSamples = static_cast<float>(safePoints) * static_cast<float>(safeMsaa);
+    return std::clamp(static_cast<float>(samplesPassed) / maxSamples, 0.0f, 1.0f);
+}
+
 struct GpuFogEntityPacked {
     float yBeginScaled;
     float effectiveTransp;

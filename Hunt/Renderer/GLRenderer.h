@@ -914,6 +914,13 @@ private:
     bool m_skyReadPBOReady = false;
     int m_skyReadPBOX[2] = { 0, 0 };   // sun X captured into each PBO
     int m_skyReadPBOY[2] = { 0, 0 };   // sun Y captured into each PBO
+    static constexpr int kSunOccQueryCount = 3;
+    GLuint m_sunOccQueries[kSunOccQueryCount] = { 0, 0, 0 };
+    bool   m_sunOccPending[kSunOccQueryCount] = { false, false, false };
+    bool   m_sunOccDiscard[kSunOccQueryCount] = { false, false, false };
+    int    m_sunOccWriteIdx = 0;
+    float  m_sunOccSampleK = 1.0f;
+    int    m_sunOccMsaaSamples = 1;
     std::vector<ModelVertex> m_sunModelVertices;
 
     void ResetCelestialState(int timeOfDay);
