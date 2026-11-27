@@ -114,7 +114,7 @@ void main() {
 
    // Grade night, restore local color/brightness, then apply the unchanged
    // warm beam contribution. Sky and HUD never reach this world-only path.
-   {
+   if (uNightStrength > 0.001 || uFlashlight.x > 0.0) {
       // The beam must be evaluated from the INTERPOLATED POSITION, not from
       // interpolated scalars. GPU varyings are perspective-correct, so
       // vViewPos is exact per fragment, whereas vViewZ/vRadialDist were

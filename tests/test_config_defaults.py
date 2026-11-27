@@ -19,7 +19,7 @@ class ConfigDefaultsTests(unittest.TestCase):
         self.assertNotIn("night_lighting", defaults)
         self.assertEqual(defaults["night_moon_glow_strength"], "100")
         self.assertEqual(defaults["night_moon_brightness"], "128")
-        self.assertEqual(defaults["gpufeatures"], "127")
+        self.assertEqual(defaults["gpufeatures"], "255")
         self.assertEqual(len([k for k in defaults if k.startswith("env")]), 32)
 
     def test_custom_values_unknown_keys_comments_and_duplicates_survive(self):

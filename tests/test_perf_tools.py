@@ -21,11 +21,11 @@ PERL = shutil.which("perl")
 HEADER = list(perf.REQUIRED) + ["RenderGround_cpu_ms", "RenderGround_gpu_ms", "terrain_emitted_tiles", "precache_points"]
 
 
-def capture(cpu=10, frames=120):
+def capture(cpu=10, frames=120, emitted=400, precache=500):
     values = {"frame": 0, "cpu_ms": cpu, "gpu_ms": -1, "draw_calls": 100,
               "triangles": 2000, "previous_frame_interval_ms": 12, "previous_swap_ms": 1,
               "PreCashGroundModel_cpu_ms": 1.9, "RenderGround_cpu_ms": 4,
-              "RenderGround_gpu_ms": -1, "terrain_emitted_tiles": 400, "precache_points": 500}
+              "RenderGround_gpu_ms": -1, "terrain_emitted_tiles": emitted, "precache_points": precache}
     rows = [",".join(HEADER)]
     for frame in range(frames):
         values["frame"] = frame
@@ -69,6 +69,12 @@ class PerlHelper(TempCase):
             self.assertIn(key, result.stdout)
         self.assertRegex(result.stdout, r"RenderGround_gpu_ms\s+n=0 \(unavailable\)")
 
+    def test_unmeasured_gpu_terrain_emissions_and_zero_cpu_precache(self):
+        result = self.run_perl(self.csv(capture(emitted=-1, precache=0)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(result.stdout, r"terrain_emitted_tiles\s+n=0 \(unavailable\)")
+        self.assertRegex(result.stdout, r"precache_points\s+n=120 mean=0.000")
+
     def test_known_even_median_and_nearest_rank_percentiles(self):
         text = "cpu_ms,gpu_ms,triangles,draw_calls\n" + "".join(f"{i},-1,20,2\n" for i in range(1, 21))
         result = self.run_perl(self.csv(text))
@@ -103,6 +109,11 @@ class PerlHelper(TempCase):
 
 
 class CaptureReader(TempCase):
+    def test_gpu_terrain_emissions_are_unavailable_not_zero(self):
+        result = perf.read_capture(self.csv(capture(emitted=-1, precache=0)))
+        self.assertEqual(result["terrain_emitted_tiles"], {"n": 0, "unavailable": True})
+        self.assertEqual(result["precache_points"]["mean"], 0)
+
     def test_known_statistics(self):
         self.assertEqual(perf.stats([1, 2, 3, 4])["median"], 2.5)
         self.assertEqual(perf.stats(range(1, 21))["p95"], 19)

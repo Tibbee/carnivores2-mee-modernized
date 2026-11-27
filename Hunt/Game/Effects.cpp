@@ -6,6 +6,10 @@
 #include "Core/WaterWaveFade.h"
 #include "Core/WaterWaveCache.h"
 #include "Core/TerrainSweep.h"
+#include "Core/RendererPerfHelpers.h"
+#ifdef _gl
+#include "Renderer/GLRenderer.h"
+#endif
 #include <array>
 #include <cmath>
 
@@ -34,6 +38,22 @@ void PreCashGroundModel()
   static water_wave::Cache waves;
   waves.update(RealTime, RandomMap, {WWave1Amp, WWave2Amp, WWave3Amp, WWaveSpeed});
 
+  if (Clouds) {
+    BuildCloudShadowDeltaLUT(SkyMap, SKYDT, kx, ky, CloudDeltaLUT);
+  }
+
+#if defined(_gl)
+  if (g_GLRenderer && g_GLRenderer->IsGpuTerrainActive() &&
+      g_GLRenderer->PrepareGpuTerrainFrame(&waves)) {
+    return;
+  }
+#endif
+
+  // All CPU grid consumers must see the same bounded radius.
+  if (ctViewR > kViewDistanceMax) {
+    ctViewR = kViewDistanceMax;
+    ReconcileViewDistance();
+  }
   MapMinY = 10241024;
   Vector3d rv;
 
@@ -71,6 +91,7 @@ void PreCashGroundModel()
   // Ceil(center span) plus the last 2x2 chunk can read positive offsets
   // ctViewR+3/+4 after an even-cell camera snap. Refresh those .v values
   // too; the old attribute-write square remains ctViewR+3 below.
+  static_assert(kViewDistanceMax + 5 <= kViewGridCenter);
   const int gridRadius = ctViewR + 5;
 #else
   const int gridRadius = ctViewR + 3;
@@ -87,20 +108,11 @@ void PreCashGroundModel()
     zSa[grid] = worldZ[grid] * localSa;
   }
 
-  // CalcFogLevel normally derives the FogsMap cell from a world-space point.
-  // This loop already has the exact map coordinates, and each 512-unit fog
-  // cell covers a 2x2 block of these 256-unit samples. Keep the last value
-  // for each map-column so the four samples in a fog cell share one lookup.
-  int fogCacheRow[512];
-  unsigned char fogCacheValue[512];
-  for (int i = 0; i < 512; ++i) fogCacheRow[i] = -1;
-  auto getCachedFogIndex = [&](int fogCellX, int fogCellY) -> int {
-    if (fogCacheRow[fogCellX] != fogCellY) {
-      fogCacheRow[fogCellX] = fogCellY;
-      fogCacheValue[fogCellX] = FogsMap[fogCellY][fogCellX];
-    }
-    return fogCacheValue[fogCellX];
-  };
+  const bool underwater = IsUnderwater();
+  const float invUnderwaterWaterScale = 160.0f / (220.0f * static_cast<float>(ctViewR));
+  const float underwaterWaterFog = underwater
+      ? static_cast<float>(static_cast<int>((1.0f - std::exp(-CameraWaterDepthFactor * 3.5f)) * 200.0f))
+      : 0.0f;
 
 #if defined(_gl)
   // GL sweeps the union of the actual terrain/water read footprints and
@@ -116,7 +128,7 @@ void PreCashGroundModel()
 
   // Keep attribute writes/NeedWater/FOGON discovery outside the walk too.
   // These bounds preserve the legacy gated writes; .v reads are covered
-  // independently above, including coarse-cull and object backR slack.
+  // independently above, including the sweep's rounding slack.
   const float fovk = FOVK;
   const float wyMin2 = 0.0f - CameraY;
   const float wyMax2 = 255.0f * static_cast<float>(ctHScale) - CameraY;
@@ -184,32 +196,50 @@ void PreCashGroundModel()
     const int sweepXLo = -(ctViewR + 3);
     const int sweepXHi = (ctViewR + 3) - 1;
 #endif
+    // Row-constant map, light, fog and view-grid slices. Hoisted once per row
+    // so the inner loop only advances an x offset.
+    const int gridY = kViewGridCenter + y;
+    const int yy = mapY[gridY];
+    const unsigned char* hmapRow = HMap[yy];
+    const unsigned char* lmapRow = LMap[yy];
+    const unsigned short* fmapRow = FMap[yy];
+    const unsigned char* wmapRow = WMap[yy];
+    const unsigned char* fogRow = FogsMap[yy >> 1];
+    const unsigned char* cloudRow = Clouds ? CloudDeltaLUT[yy & 127] : nullptr;
+    EPoint* vmapRow = VMap[gridY];
+    EPoint* vmap2Row = VMap2[gridY];
+    const float rowWorldZ = worldZ[gridY];
+    const float rowZCa = zCa[gridY];
+    const float rowZSa = zSa[gridY];
+    const bool rowInAttr = (y >= -(ctViewR + 3) && y < ctViewR + 3);
+    const int absY = y < 0 ? -y : y;
     for (x=sweepXLo; x<=sweepXHi; x++)
     {
 #ifdef GL_PERF_HOOKS
       ++PrecachePointsSwept;
 #endif
 
-      int r = MAX((MAX(y,-y)), (MAX(x,-x)));
+      const int absX = x < 0 ? -x : x;
+      const int r = absY > absX ? absY : absX;
 
       const int gridX = kViewGridCenter + x;
-      const int gridY = kViewGridCenter + y;
       const int xx = mapX[gridX];
-      const int yy = mapY[gridY];
-      const bool inAttributeSquare = x >= -(ctViewR + 3) && x < ctViewR + 3 &&
-                                     y >= -(ctViewR + 3) && y < ctViewR + 3;
+      const bool inAttributeSquare = rowInAttr && x >= -(ctViewR + 3) && x < ctViewR + 3;
 
       v[0].x = worldX[gridX];
-      v[0].z = worldZ[gridY];
-      v[0].y = static_cast<float>((static_cast<int>(HMap[yy][xx])))*ctHScale - CameraY;
+      v[0].z = rowWorldZ;
+      v[0].y = static_cast<float>(hmapRow[xx]) * ctHScale - CameraY;
+
+      const float terrainVx = xCa[gridX] + rowZSa;
+      const float terrainVz = rowZCa - xSa[gridX];
 
 //========= water section ===========//
 
       //if (RunMode)
-      if ((FMap[yy][xx] & fmWaterA)>0)
+      if ((fmapRow[xx] & fmWaterA)>0)
       {
-        rv = v[0];
-        rv.y = WaterList[ WMap[yy][xx] ].wlevel*ctHScale - CameraY;
+        const int wi = wmapRow[xx];
+        const float waterY = WaterList[wi].wlevel * ctHScale - CameraY;
 
         // Reuse the phase cache built above: per-cell constants refresh
         // when RandomMap changes, and time-dependent pairs refresh each
@@ -225,17 +255,22 @@ void PreCashGroundModel()
         // alike, so this affects both.
         const float waveFade = WaterWaveFade(r, ctViewR, OptWaterWaveFadeRings);
 
-        if ( (FMap[yy][xx] & fmWater) && waveFade > 0.0f)
+        if ( (fmapRow[xx] & fmWater) && waveFade > 0.0f)
         {
           // Multi-component wave displacement from cache, faded by distance.
           const water_wave::Surface& wc = waves.surface[yy & 31][xx & 31];
-          rv.x += (wc.wx[0] + wc.wx[1] + wc.wx[2]) * waveFade;
-          rv.y += (wc.wy[0] + wc.wy[1] + wc.wy[2]) * waveFade;
-          rv.z += (wc.wz[0] + wc.wz[1] + wc.wz[2]) * waveFade;
+          rv.x = v[0].x + (wc.wx[0] + wc.wx[1] + wc.wx[2]) * waveFade;
+          rv.y = waterY + (wc.wy[0] + wc.wy[1] + wc.wy[2]) * waveFade;
+          rv.z = v[0].z + (wc.wz[0] + wc.wz[1] + wc.wz[2]) * waveFade;
+          rv = rotateCached(rv);
         }
-
-        rv = rotateCached(rv);
-        VMap2[kViewGridCenter + y][kViewGridCenter + x].v = rv;
+        else
+        {
+          rv.x = terrainVx;
+          rv.y = waterY * localCb - terrainVz * localSb;
+          rv.z = terrainVz * localCb + waterY * localSb;
+        }
+        vmap2Row[gridX].v = rv;
 
         // FOVK-scaled like the terrain VMap test below: without it wide FOV
         // (FOVK < 1) drops visible side water vertices, leaving stale
@@ -244,7 +279,7 @@ void PreCashGroundModel()
         if (!inAttributeSquare || fabs(rv.x * FOVK) > -rv.z + 1524)
         {
 #if !defined(_gl)
-          VMap2[kViewGridCenter + y][kViewGridCenter + x].DFlags = 128;
+          vmap2Row[gridX].DFlags = 128;
 #endif
         }
         else
@@ -253,66 +288,63 @@ void PreCashGroundModel()
 #ifdef GL_PERF_HOOKS
           ++PrecacheWaterCells;
 #endif
-          VMap2[kViewGridCenter + y][kViewGridCenter + x].Light = 168-static_cast<int>((wdelta*24));
+          vmap2Row[gridX].Light = 168-static_cast<int>((wdelta*24));
 
+          const float rvLen = std::sqrt(rv.x * rv.x + rv.y * rv.y + rv.z * rv.z);
           float Alpha;
-          if (IsUnderwater())
+          if (underwater)
           {
-            Alpha =	160 - VectorLength(rv)* 160 / 220 / ctViewR;
+            Alpha = 160.0f - rvLen * invUnderwaterWaterScale;
             if (Alpha<10) Alpha=10;
           }
           else if (r < ctViewR+2)
           {
-            int wi = WMap[yy][xx];
-            Alpha = static_cast<float>(((WaterList[wi].wlevel - HMap[yy][xx])*2+4))*WaterList[wi].transp;
-            Alpha+=VectorLength(rv) / 256;
+            Alpha = static_cast<float>(((WaterList[wi].wlevel - hmapRow[xx])*2+4))*WaterList[wi].transp;
+            Alpha += rvLen * (1.0f / 256.0f);
             Alpha+=wdelta*2;
             if (Alpha<0) Alpha=0;
-            Vector3d va = v[0];
-            NormVector(va,1.0f);
-            va.y=-va.y;
-            if (va.y<0) va.y=0;
-            Alpha*=6.f/(va.y+0.1f);
+            float vay = 0.0f;
+            if (v[0].y < 0.0f) {
+              const float vLen = std::sqrt(v[0].x * v[0].x + v[0].y * v[0].y + v[0].z * v[0].z);
+              if (vLen > 0.0f) {
+                vay = -v[0].y / vLen;
+              }
+            }
+            Alpha *= 6.f / (vay + 0.1f);
             if (Alpha>255) Alpha=255.f;
           }
           else Alpha = 255.f;
 
-          VMap2[kViewGridCenter + y][kViewGridCenter + x].ALPHA=static_cast<int>(Alpha);
+          vmap2Row[gridX].ALPHA=static_cast<int>(Alpha);
 
           // Water surface fog: apply depth-based fog when underwater
           // so the surface fades out at depth (matching terrain fog behavior).
-          if (IsUnderwater()) {
-              float extinction = 1.0f - std::exp(-CameraWaterDepthFactor * 3.5f);
-              float fogAmount = extinction * 200.0f;
-              VMap2[kViewGridCenter + y][kViewGridCenter + x].Fog = static_cast<int>(fogAmount);
-          } else {
-              VMap2[kViewGridCenter + y][kViewGridCenter + x].Fog = 0;
-          }
+          vmap2Row[gridX].Fog = underwaterWaterFog;
 
 #if !defined(_gl)
-          if (rv.z>-256.0) VMap2[kViewGridCenter + y][kViewGridCenter + x].DFlags=128;
+          if (rv.z>-256.0) vmap2Row[gridX].DFlags=128;
           else
           {
 #ifdef _soft
-            VMap2[kViewGridCenter + y][kViewGridCenter + x].scrx = VideoCX - static_cast<int>((rv.x / rv.z * CameraW));
-            VMap2[kViewGridCenter + y][kViewGridCenter + x].scry = VideoCY + static_cast<int>((rv.y / rv.z * CameraH));
+            vmap2Row[gridX].scrx = VideoCX - static_cast<int>((rv.x / rv.z * CameraW));
+            vmap2Row[gridX].scry = VideoCY + static_cast<int>((rv.y / rv.z * CameraH));
 
             int DF = 0;
-            if (VMap2[kViewGridCenter + y][kViewGridCenter + x].scrx < 0)     DF+=1;
-            if (VMap2[kViewGridCenter + y][kViewGridCenter + x].scrx > WinEX) DF+=2;
-            if (VMap2[kViewGridCenter + y][kViewGridCenter + x].scry < 0)     DF+=4;
-            if (VMap2[kViewGridCenter + y][kViewGridCenter + x].scry > WinEY) DF+=8;
+            if (vmap2Row[gridX].scrx < 0)     DF+=1;
+            if (vmap2Row[gridX].scrx > WinEX) DF+=2;
+            if (vmap2Row[gridX].scry < 0)     DF+=4;
+            if (vmap2Row[gridX].scry > WinEY) DF+=8;
 #else
-            VMap2[kViewGridCenter + y][kViewGridCenter + x].scrx = VideoCX16 - static_cast<int>((rv.x / rv.z * CameraW16));
-            VMap2[kViewGridCenter + y][kViewGridCenter + x].scry = VideoCY16 + static_cast<int>((rv.y / rv.z * CameraH16));
+            vmap2Row[gridX].scrx = VideoCX16 - static_cast<int>((rv.x / rv.z * CameraW16));
+            vmap2Row[gridX].scry = VideoCY16 + static_cast<int>((rv.y / rv.z * CameraH16));
 
             int DF = 0;
-            if (VMap2[kViewGridCenter + y][kViewGridCenter + x].scrx < 0)        DF+=1;
-            if (VMap2[kViewGridCenter + y][kViewGridCenter + x].scrx > WinEX*16) DF+=2;
-            if (VMap2[kViewGridCenter + y][kViewGridCenter + x].scry < 0)        DF+=4;
-            if (VMap2[kViewGridCenter + y][kViewGridCenter + x].scry > WinEY*16) DF+=8;
+            if (vmap2Row[gridX].scrx < 0)        DF+=1;
+            if (vmap2Row[gridX].scrx > WinEX*16) DF+=2;
+            if (vmap2Row[gridX].scry < 0)        DF+=4;
+            if (vmap2Row[gridX].scry > WinEY*16) DF+=8;
 #endif
-            VMap2[kViewGridCenter + y][kViewGridCenter + x].DFlags = DF;
+            vmap2Row[gridX].DFlags = DF;
 
           }
 #endif
@@ -323,44 +355,46 @@ void PreCashGroundModel()
 #else
 #endif
 
-      const float terrainVz = zCa[gridY] - xSa[gridX];
-      rv.x = xCa[gridX] + zSa[gridY];
+      rv.x = terrainVx;
       rv.y = v[0].y * localCb - terrainVz * localSb;
       rv.z = terrainVz * localCb + v[0].y * localSb;
 
       if (!inAttributeSquare || fabs(rv.x * FOVK) > -rv.z + 1600)
       {
-        VMap[kViewGridCenter + y][kViewGridCenter + x].v = rv;
+        vmapRow[gridX].v = rv;
 #if !defined(_gl)
-        VMap[kViewGridCenter + y][kViewGridCenter + x].DFlags = 128;
+        vmapRow[gridX].DFlags = 128;
 #endif
         continue;
       }
 
-      if (HARD3D)
-        if (  ((FMap[yy][xx] & fmWater)==0) || IsUnderwater())
-        {
-          const int fogIndex = (FOGON && !IsUnderwater())
-            ? getCachedFogIndex(
-                (static_cast<int>((v[0].x + CameraX))) >> 9,
-                (static_cast<int>((v[0].z + CameraZ))) >> 9)
-            : -1;
-          VMap[kViewGridCenter + y][kViewGridCenter + x].Fog = CalcFogLevel(v[0], fogIndex);
+      const int fogIndex = fogRow[xx >> 1];
+      if (HARD3D) {
+        if (((fmapRow[xx] & fmWater) == 0) || underwater) {
+          if (underwater) {
+            vmapRow[gridX].Fog = CalcFogLevel(v[0], -1);
+          } else if (FOGON) {
+            vmapRow[gridX].Fog = (fogIndex != 0 || CAMERAINFOG)
+                ? CalcFogLevel(v[0], fogIndex)
+                : 0.0f;
+          } else {
+            vmapRow[gridX].Fog = 0.0f;
+          }
+        } else {
+          vmapRow[gridX].Fog = 0.0f;
         }
-        else
-          VMap[kViewGridCenter + y][kViewGridCenter + x].Fog = 0;
+      }
 
 #if !defined(_gl)
-      VMap[kViewGridCenter + y][kViewGridCenter + x].ALPHA = 255;
+      vmapRow[gridX].ALPHA = 255;
 #endif
 
       v[0]=rv;
 
-      if (v[0].z<1024)
-        if (FOGENABLE)
-          if (FogsMap[yy>>1][xx>>1]) FogFound = true;
+      if (!FogFound && v[0].z < 1024 && FOGENABLE)
+        if (fogIndex) FogFound = true;
 
-      VMap[kViewGridCenter + y][kViewGridCenter + x].v = v[0];
+      vmapRow[gridX].v = v[0];
 
       int  DF = 0;
       int  db = 0;
@@ -369,24 +403,12 @@ void PreCashGroundModel()
       {
         if (Clouds)
         {
-          int shmx = (xx + SKYDT) & 127;
-          int shmy = (yy + SKYDT) & 127;
-
-          int db1 = SkyMap[shmy * 128 + shmx ];
-          int db2 = SkyMap[shmy * 128 + ((shmx+1) & 127) ];
-          int db3 = SkyMap[((shmy+1) & 127) * 128 + shmx ];
-          int db4 = SkyMap[((shmy+1) & 127) * 128 + ((shmx+1) & 127) ];
-          db = (db1 * (256 - kx) + db2 * kx) * (256-ky) +
-               (db3 * (256 - kx) + db4 * kx) * ky;
-          db>>=17;
-          db = db - 40;
-          if (db<0) db=0;
-          if (db>48) db=48;
+          db = cloudRow[xx & 127];
         }
 
-        int clt = LMap[yy][xx];
+        int clt = lmapRow[xx];
         clt= MAX(64, clt-db);
-        VMap[kViewGridCenter + y][kViewGridCenter + x].Light = clt;
+        vmapRow[gridX].Light = clt;
       }
 
 #if !defined(_gl)
@@ -395,26 +417,26 @@ void PreCashGroundModel()
       {
 
 #ifdef _soft
-        VMap[kViewGridCenter + y][kViewGridCenter + x].scrx = VideoCX - static_cast<int>((v[0].x / v[0].z * CameraW));
-        VMap[kViewGridCenter + y][kViewGridCenter + x].scry = VideoCY + static_cast<int>((v[0].y / v[0].z * CameraH));
+        vmapRow[gridX].scrx = VideoCX - static_cast<int>((v[0].x / v[0].z * CameraW));
+        vmapRow[gridX].scry = VideoCY + static_cast<int>((v[0].y / v[0].z * CameraH));
 
-        if (VMap[kViewGridCenter + y][kViewGridCenter + x].scrx < 0)        DF+=1;
-        if (VMap[kViewGridCenter + y][kViewGridCenter + x].scrx > WinEX)    DF+=2;
-        if (VMap[kViewGridCenter + y][kViewGridCenter + x].scry < 0)        DF+=4;
-        if (VMap[kViewGridCenter + y][kViewGridCenter + x].scry > WinEY)    DF+=8;
+        if (vmapRow[gridX].scrx < 0)        DF+=1;
+        if (vmapRow[gridX].scrx > WinEX)    DF+=2;
+        if (vmapRow[gridX].scry < 0)        DF+=4;
+        if (vmapRow[gridX].scry > WinEY)    DF+=8;
 #else
-        VMap[kViewGridCenter + y][kViewGridCenter + x].scrx = VideoCX16 - static_cast<int>((v[0].x / v[0].z * CameraW16));
-        VMap[kViewGridCenter + y][kViewGridCenter + x].scry = VideoCY16 + static_cast<int>((v[0].y / v[0].z * CameraH16));
+        vmapRow[gridX].scrx = VideoCX16 - static_cast<int>((v[0].x / v[0].z * CameraW16));
+        vmapRow[gridX].scry = VideoCY16 + static_cast<int>((v[0].y / v[0].z * CameraH16));
 
-        if (VMap[kViewGridCenter + y][kViewGridCenter + x].scrx < 0)        DF+=1;
-        if (VMap[kViewGridCenter + y][kViewGridCenter + x].scrx > WinEX*16) DF+=2;
-        if (VMap[kViewGridCenter + y][kViewGridCenter + x].scry < 0)        DF+=4;
-        if (VMap[kViewGridCenter + y][kViewGridCenter + x].scry > WinEY*16) DF+=8;
+        if (vmapRow[gridX].scrx < 0)        DF+=1;
+        if (vmapRow[gridX].scrx > WinEX*16) DF+=2;
+        if (vmapRow[gridX].scry < 0)        DF+=4;
+        if (vmapRow[gridX].scry > WinEY*16) DF+=8;
 #endif
 
       }
 
-      VMap[kViewGridCenter + y][kViewGridCenter + x].DFlags = DF;
+      vmapRow[gridX].DFlags = DF;
 #endif
     }
   }
@@ -439,8 +461,12 @@ void AddShadowCircle(int x, int y, int R, int D)
       int ty = (cy+yy)*256;
       int r = static_cast<int>(sqrt(static_cast<float>(((tx-x)*(tx-x) + (ty-y)*(ty-y))) ));
       if (r>R) continue;
-      VMap[cy + yy - CCY + kViewGridCenter][cx + xx - CCX + kViewGridCenter].Light-= D * (R-r) / R;
-      if (VMap[cy + yy - CCY + kViewGridCenter][cx + xx - CCX + kViewGridCenter].Light < 32)
-        VMap[cy + yy - CCY + kViewGridCenter][cx + xx - CCX + kViewGridCenter].Light = 32;
+      const int gx = cx + xx - CCX + kViewGridCenter;
+      const int gy = cy + yy - CCY + kViewGridCenter;
+      if (gx >= 0 && gx < kViewGridSize && gy >= 0 && gy < kViewGridSize) {
+        VMap[gy][gx].Light -= D * (R - r) / R;
+        if (VMap[gy][gx].Light < 32)
+          VMap[gy][gx].Light = 32;
+      }
     }
 }

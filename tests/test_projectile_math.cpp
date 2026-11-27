@@ -20,4 +20,8 @@ TEST(ProjectileRangeTest, MaximumViewRangeDoesNotOverflow)
     EXPECT_GT(rangeSquared, static_cast<float>((std::numeric_limits<int>::max)()));
     EXPECT_FLOAT_EQ(rangeSquared, 58880.0f * 58880.0f);
     EXPECT_GE(rangeSquared, 0.0f);
+
+    const float extendedRangeSquared = ProjectileViewRangeSquared(500);
+    EXPECT_FLOAT_EQ(extendedRangeSquared, (500.0f * 256.0f) * (500.0f * 256.0f));
+    EXPECT_GT(extendedRangeSquared, 0.0f);
 }

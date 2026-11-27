@@ -25,7 +25,7 @@ import time
 REPO = Path(__file__).resolve().parents[2]
 REQUIRED = ("frame", "cpu_ms", "gpu_ms", "draw_calls", "triangles",
             "previous_frame_interval_ms", "previous_swap_ms", "PreCashGroundModel_cpu_ms")
-COUNTERS = ("draw_calls", "triangles", "terrain_emitted_tiles", "terrain_vertices",
+COUNTERS = ("draw_calls", "triangles", "terrain_tile_candidates", "terrain_emitted_tiles", "terrain_vertices",
             "precache_points", "precache_water_cells", "precache_fogon")
 NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\Z")
 SHA = re.compile(r"[a-f0-9]{64}\Z")
@@ -80,7 +80,8 @@ def read_capture(path: Path, expected_frames: int = 120) -> dict:
                     if value != -1:
                         raise ValueError(f"{path}: GPU sentinel contract changed")
                     continue
-                if column in ("previous_frame_interval_ms", "previous_swap_ms") and value == -1:
+                if column in ("previous_frame_interval_ms", "previous_swap_ms",
+                              "terrain_emitted_tiles", "terrain_vertices") and value == -1:
                     continue
                 if value < 0:
                     raise ValueError(f"{path}: negative {column}")

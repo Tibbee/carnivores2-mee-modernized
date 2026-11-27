@@ -79,7 +79,7 @@ void main() {
    // warm beam contribution, OR grade held models once without beam geometry.
    if (uNightPresentation.z > 0.5) {
       ApplyNightPresentation(finalColor, uNightPresentation.x);
-   } else {
+   } else if (uNightStrength > 0.001 || uFlashlight.x > 0.0) {
       // The beam must be evaluated from the INTERPOLATED POSITION, not from
       // interpolated scalars. GPU varyings are perspective-correct, so
       // vViewPos is exact per fragment, whereas vViewZ/vRadialDist were

@@ -14,6 +14,7 @@
 #include "Core/WaterColor.h"  // water-colour-aware depth modulation
 #include "Audio/AudioMath.h"
 #ifdef _gl
+#include "Renderer/GLRenderer.h"
 #include "Workbench/WorkbenchUI.h"
 #endif
 
@@ -75,9 +76,7 @@ void ChangeViewR(int d1, int d2, int d3)
   (void)d2;
   ctViewR +=d1;
   ctViewRM+=d3;
-  if (ctViewR<kViewDistanceMin) ctViewR = kViewDistanceMin;
-  if (ctViewR>kViewDistanceMax) ctViewR = kViewDistanceMax;
-  charViewR = (std::min)(ctViewR, 120);
+  ReconcileViewDistance();
   if (ctViewRM < kObjectDetailMin) ctViewRM = kObjectDetailMin;
   if (ctViewRM > kObjectDetailMax) ctViewRM = kObjectDetailMax;
 

@@ -5,6 +5,7 @@
 #include "Hunt.h"
 #include "Core/BillboardMath.h"
 #include "Core/WaterObjectVisibility.h"
+#include "Core/RendererPerfHelpers.h"
 #include "GLRenderer.h"
 #include "Renderer/GLUtils.h"
 
@@ -33,6 +34,12 @@ void GLRenderer::RenderCharacter(TCharacter* cptr)
     (void)cptr;
 }
 
+void GLRenderer::InvalidateMapObjectCache()
+{
+    m_mapObjCachedModel.fill(nullptr);
+    m_mapObjCachedTex.fill(0);
+}
+
 void GLRenderer::ReleaseModelTextures(const TModel* mptr)
 {
     if (!mptr) {
@@ -46,6 +53,8 @@ void GLRenderer::ReleaseModelTextures(const TModel* mptr)
 
     const GLuint texture = it->second;
     m_modelTextureCache.erase(it);
+    // Any map-object slot may still point at this model/texture pair.
+    InvalidateMapObjectCache();
 
     if (texture && m_hrc) {
         glDeleteTextures(1, &texture);
@@ -140,7 +149,7 @@ void GLRenderer::RenderNearModel(TModel* mptr, float x0, float y0, float z0,
     // (drawn separately) stay visible.
     m_modelDistanceAlpha = 1.0f;
 
-    ModelDrawItem item;
+    ModelDrawItem& item = PrepareWorldModelItemSlot();
     if (!BuildModelDrawItem(item, mptr, x0, y0, z0, light, vt, al, bt, false, true, true, false)) {
         return;
     }
@@ -221,7 +230,7 @@ void GLRenderer::RenderModelClip(TModel* mptr, float x0, float y0, float z0,
 {
     UploadStaticMesh(mptr);
 
-    ModelDrawItem item;
+    ModelDrawItem& item = PrepareWorldModelItemSlot();
     if (!BuildModelDrawItem(item, mptr, x0, y0, z0, light, vt, al, bt, false, false, true, false)) {
         return;
     }
@@ -229,7 +238,7 @@ void GLRenderer::RenderModelClip(TModel* mptr, float x0, float y0, float z0,
     if (!item.texture) {
         return;
     }
-    m_worldModelItems.push_back(std::move(item));
+    CommitWorldModelItem();
 }
 
 void GLRenderer::RenderModel(TModel* mptr, float x0, float y0, float z0,
@@ -237,7 +246,7 @@ void GLRenderer::RenderModel(TModel* mptr, float x0, float y0, float z0,
 {
     UploadStaticMesh(mptr);
 
-    ModelDrawItem item;
+    ModelDrawItem& item = PrepareWorldModelItemSlot();
     if (!BuildModelDrawItem(item, mptr, x0, y0, z0, light, vt, al, bt, false, false, false, false)) {
         return;
     }
@@ -245,7 +254,7 @@ void GLRenderer::RenderModel(TModel* mptr, float x0, float y0, float z0,
     if (!item.texture) {
         return;
     }
-    m_worldModelItems.push_back(std::move(item));
+    CommitWorldModelItem();
 }
 
 void GLRenderer::RenderBMPModel(TBMPModel* mptr, float x0, float y0, float z0, int light)
@@ -264,7 +273,7 @@ void GLRenderer::RenderBMPModel(TBMPModel* mptr, float x0, float y0, float z0, i
     // rendering pipeline as regular models. Previously they were
     // drawn with enableBlend=true (no depth writes), which let
     // water and other models overdraw them.
-    ModelDrawItem item;
+    ModelDrawItem& item = PrepareWorldModelItemSlot();
     item.texture = texture;
     const Vector3d center = {x0, y0, z0};
     item.distance = VectorLengthSq(center);
@@ -273,37 +282,35 @@ void GLRenderer::RenderBMPModel(TBMPModel* mptr, float x0, float y0, float z0, i
     const float baseLight = std::clamp(static_cast<float>(light), 0.0f, 255.0f);
     const float alpha = m_modelDistanceAlpha;
 
-    // Unrotate view-space (x0,y0,z0) back to world-relative
-    // coordinates for fog sampling. RotateVector was applied in
-    // RenderMappedObject, we invert it here so SampleFogAtPoint
-    // sees a stable world-space position independent of camera
-    // angle. Regular models do this in BuildModelDrawItem; BMP
-    // models must do it here since they bypass that path.
-    const float ucY = ::cb * y0 + ::sb * z0;
-    const float ucZ = ::cb * z0 - ::sb * y0;
-    const Vector3d unrotatedCenter = {
-        ::ca * x0 - ::sa * ucZ,
-        ucY,
-        ::sa * x0 + ::ca * ucZ
-    };
     // Phase 2.x: 3DFX-style height-graded fog for billboards.
     // CalcFogLevel at the object centre gives the base fog level
     // (FogYBase) and the pocket colour (stored in global CurFogColor).
     // Sampling 800 units higher gives the Y-gradient (FogYGrad).
     // Each vertex then gets: fog = FogYBase + localY * FogYGrad.
-    // This produces the same per-vertex gradient the 3DFX / D3D
-    // renderers produce, with more fog at the top of tall sprites
-    // (e.g. tree-tops) and less at the base.
-    const float fogBase = CalcFogLevel(unrotatedCenter);
-    const Vector3d fogColor3dfx =
-        IsUnderwater() ? DecodeFogColorBGR(FogsList[127].fogRGB) : DecodeFogColor(CurFogColor);
-
+    // This matches the per-vertex gradient of D3D / 3DFX, while clear air
+    // skips unrotating and fog sampling altogether.
+    float fogBase = 0.0f;
     float fogGrad = 0.0f;
-    if (fogBase > 0.0f) {
-        Vector3d highPoint = unrotatedCenter;
-        highPoint.y += 800.0f;
-        const float fogHigh = CalcFogLevel(highPoint);
-        fogGrad = (fogHigh - fogBase) / 800.0f;
+    Vector3d fogColor3dfx;
+    if (!m_isUnderwater && !FOGON) {
+        fogColor3dfx = GetDistanceFogColor();
+    } else {
+        const float ucY = ::cb * y0 + ::sb * z0;
+        const float ucZ = ::cb * z0 - ::sb * y0;
+        const Vector3d unrotatedCenter = {
+            ::ca * x0 - ::sa * ucZ,
+            ucY,
+            ::sa * x0 + ::ca * ucZ
+        };
+        fogBase = CalcFogLevel(unrotatedCenter);
+        fogColor3dfx =
+            m_isUnderwater ? DecodeFogColorBGR(FogsList[127].fogRGB) : DecodeFogColor(CurFogColor);
+        if (fogBase > 0.0f) {
+            Vector3d highPoint = unrotatedCenter;
+            highPoint.y += 800.0f;
+            const float fogHigh = CalcFogLevel(highPoint);
+            fogGrad = (fogHigh - fogBase) / 800.0f;
+        }
     }
 
     const bool hasFade = alpha < 0.999f;
@@ -356,7 +363,7 @@ void GLRenderer::RenderBMPModel(TBMPModel* mptr, float x0, float y0, float z0, i
     target.push_back(v0); target.push_back(v1); target.push_back(v2);
     target.push_back(v0); target.push_back(v2); target.push_back(v3);
 
-    m_worldModelItems.push_back(std::move(item));
+    CommitWorldModelItem();
 }
 
 void GLRenderer::RenderModelsList()
@@ -372,7 +379,13 @@ void GLRenderer::RenderModelsList()
     // RenderMappedObject now adds to m_instanceData for non-BMP,
     // non-water-clip objects.
     m_instanceData.clear();
-    m_exactShades.clear();
+    m_exactShades.resize(kGlobalGroundLightSlots);
+    m_needGlobalGroundLight = false;
+    m_needGpuPocketFog = false;
+    m_groundLightMinRow = 256;
+    m_groundLightMaxRow = -1;
+    m_groundLightMinCol = 256;
+    m_groundLightMaxCol = -1;
     m_instanceInfo.clear();
     {
         GL_PERF_CPU_SCOPE("Models_Prepare");
@@ -439,38 +452,31 @@ void GLRenderer::RenderInstancedModels()
         }
 
         if (!alreadyBucketed) {
-            m_instanceSortScratch.resize(m_instanceData.size());
-            for (size_t i = 0; i < m_instanceData.size(); ++i) {
-                m_instanceSortScratch[i].data = m_instanceData[i];
-                m_instanceSortScratch[i].info = m_instanceInfo[i];
+            const size_t count = m_instanceData.size();
+            m_instanceOrderScratch.resize(count);
+            for (size_t i = 0; i < count; ++i) {
+                m_instanceOrderScratch[i] = static_cast<uint32_t>(i);
             }
 
-            std::sort(m_instanceSortScratch.begin(), m_instanceSortScratch.end(),
-                      [&instanceKeyLess](const InstanceSortRecord& lhs,
-                                          const InstanceSortRecord& rhs) {
-                          return instanceKeyLess(lhs.info, rhs.info);
+            std::sort(m_instanceOrderScratch.begin(), m_instanceOrderScratch.end(),
+                      [this, &instanceKeyLess](uint32_t lhsIdx, uint32_t rhsIdx) {
+                          return instanceKeyLess(m_instanceInfo[lhsIdx], m_instanceInfo[rhsIdx]);
                       });
 
-            for (size_t i = 0; i < m_instanceData.size(); ++i) {
-                m_instanceData[i] = m_instanceSortScratch[i].data;
-                m_instanceInfo[i] = m_instanceSortScratch[i].info;
+            m_instanceSortedData.resize(count);
+            m_instanceSortedInfo.resize(count);
+            for (size_t i = 0; i < count; ++i) {
+                const uint32_t src = m_instanceOrderScratch[i];
+                m_instanceSortedData[i] = m_instanceData[src];
+                m_instanceSortedInfo[i] = m_instanceInfo[src];
             }
+            m_instanceData.swap(m_instanceSortedData);
+            m_instanceInfo.swap(m_instanceSortedInfo);
         }
     }
 
-    // Phase 2.9: removed wasteful full-array upload.  The per-group
-    // loop below uploads only the current group's slice to VBO offset 0
-    // (GL 3.3 workaround for missing glDrawElementsInstancedBaseInstance).
-    // The full-array upload was always overwritten by the first group.
-
     // Group instances by (model, texture) for instanced draws.
-    struct InstanceGroup {
-        const TModel* model;
-        GLuint texture;
-        uint32_t instanceStart;
-        uint32_t instanceCount;
-    };
-    std::vector<InstanceGroup> groups;
+    m_instanceGroupsScratch.clear();
 
     // Build groups by detecting transitions in the instance list.
     // Instances are added in object-list order, so objects with the
@@ -485,16 +491,16 @@ void GLRenderer::RenderInstancedModels()
             if (m_instanceInfo[i].model != curModel ||
                 m_instanceInfo[i].texture != curTexture) {
                 // End of current group.
-                groups.push_back({curModel, curTexture, groupStart,
-                                  static_cast<uint32_t>(i - groupStart)});
+                m_instanceGroupsScratch.push_back({curModel, curTexture, groupStart,
+                                                   static_cast<uint32_t>(i - groupStart)});
                 curModel = m_instanceInfo[i].model;
                 curTexture = m_instanceInfo[i].texture;
                 groupStart = static_cast<uint32_t>(i);
             }
         }
         // Add the last group.
-        groups.push_back({curModel, curTexture, groupStart,
-                          static_cast<uint32_t>(m_instanceInfo.size() - groupStart)});
+        m_instanceGroupsScratch.push_back({curModel, curTexture, groupStart,
+                                           static_cast<uint32_t>(m_instanceInfo.size() - groupStart)});
     }
 
     // Measure CPU submission/driver cost separately from placement
@@ -507,7 +513,20 @@ void GLRenderer::RenderInstancedModels()
     UpdatePerFrameUBO(projection);
 
     m_instancedModelShader.Use();
-    if (!m_exactShades.empty()) {
+    const bool useGpuGroundLight = IsGpuTerrainActive();
+    if (m_needGlobalGroundLight && !useGpuGroundLight) {
+        uint8_t* dst = reinterpret_cast<uint8_t*>(m_exactShades.data());
+        for (int row = m_groundLightMinRow; row <= m_groundLightMaxRow; ++row) {
+            const int vy = row * 2;
+            uint8_t* rowDst = dst + row * 256;
+            for (int col = m_groundLightMinCol; col <= m_groundLightMaxCol; ++col) {
+                const int light = VMap[vy][col * 2].Light;
+                rowDst[col] = static_cast<uint8_t>(std::clamp(light, 0, 255));
+            }
+        }
+    }
+    if ((m_needGlobalGroundLight && !useGpuGroundLight) ||
+        m_exactShades.size() > kGlobalGroundLightSlots) {
         GL_PERF_CPU_SCOPE("Models_ExactUpload");
         glBindBuffer(GL_TEXTURE_BUFFER, m_exactShadeBuffer);
         glBufferData(GL_TEXTURE_BUFFER, m_exactShades.size() * sizeof(ExactShade),
@@ -516,7 +535,33 @@ void GLRenderer::RenderInstancedModels()
     }
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_BUFFER, m_exactShadeTexture);
-    glUniform1i(glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uExactShade"), 1);
+    if (m_locInstancedExactShade >= 0) {
+        glUniform1i(m_locInstancedExactShade, 1);
+    }
+    EnsureLevelMapTexturesUploaded();
+    if (useGpuGroundLight) {
+        glActiveTexture(GL_TEXTURE5);
+        UpdateCloudDeltaTexture();
+    }
+    if (m_needGpuPocketFog) {
+        UpdateGpuPocketFogUBO();
+    }
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, m_hmapTexture);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, m_fogsMapTexture);
+    if (useGpuGroundLight) {
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_2D, m_lmapTexture);
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_2D, m_cloudDeltaTexture);
+    }
+    if (m_locInstancedUseGpuGroundLight >= 0) {
+        glUniform1i(m_locInstancedUseGpuGroundLight, useGpuGroundLight ? 1 : 0);
+    }
+    if (m_locInstancedCloudsOn >= 0) {
+        glUniform1f(m_locInstancedCloudsOn, (useGpuGroundLight && Clouds != 0) ? 1.0f : 0.0f);
+    }
     glActiveTexture(GL_TEXTURE0);
     ApplyNightLightingUniforms(m_instancedModelShader.GetProgramID());
     // Flashlight beam on instanced world objects (trees, rocks, huts).
@@ -524,33 +569,19 @@ void GLRenderer::RenderInstancedModels()
     glBindVertexArray(m_instanceVAO);
 
     // camera-in-fog global envelope (see GLRenderer::UpdateCameraFogEnvelope).
-    {
-        static const GLint uCamFogCol = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uCamFogColor");
-        static const GLint uCamFogAmt = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uCamFogAmount");
-        if (uCamFogCol >= 0 && uCamFogAmt >= 0 && g_GLRenderer) {
-            const Vector3d c = g_GLRenderer->GetCamEnvelopeColor();
-            glUniform3f(uCamFogCol, c.x, c.y, c.z);
-            glUniform1f(uCamFogAmt, g_GLRenderer->GetCamEnvelopeAmount());
-        }
+    if (m_locInstancedCamFogColor >= 0 && m_locInstancedCamFogAmount >= 0 && g_GLRenderer) {
+        const Vector3d c = g_GLRenderer->GetCamEnvelopeColor();
+        glUniform3f(m_locInstancedCamFogColor, c.x, c.y, c.z);
+        glUniform1f(m_locInstancedCamFogAmount, g_GLRenderer->GetCamEnvelopeAmount());
     }
 
-    // Phase 2.9: orphan the instance VBO once (glBufferData with
-    // nullptr) to avoid per-group stalls.  Size to the largest group
-    // in bytes.  The per-group loop then uses glBufferSubData without
-    // further orphans, the buffer was just orphaned so the driver
-    // knows all content is being replaced.
-    GLsizeiptr maxGroupBytes = 0;
-    for (const auto& g : groups) {
-        const GLsizeiptr gb = static_cast<GLsizeiptr>(g.instanceCount) * sizeof(ModelInstance);
-        if (gb > maxGroupBytes) maxGroupBytes = gb;
-    }
-    if (maxGroupBytes < static_cast<GLsizeiptr>(sizeof(ModelInstance)))
-        maxGroupBytes = sizeof(ModelInstance);
-
+    // Upload the entire frame's instance array once, then point the per-instance
+    // vertex attributes at each group's slice (GL 3.3 Core alternative to BaseInstance).
+    const GLsizeiptr totalInstanceBytes =
+        static_cast<GLsizeiptr>(m_instanceData.size() * sizeof(ModelInstance));
     glBindBuffer(GL_ARRAY_BUFFER, m_instanceVBO);
-    glBufferData(GL_ARRAY_BUFFER, maxGroupBytes, nullptr, GL_STREAM_DRAW);
-    // Keep m_instanceVBO bound: the VAO references it for attributes
-    // 4-14. The per-group loop glBufferSubData's into this same buffer.
+    glBufferData(GL_ARRAY_BUFFER, totalInstanceBytes, nullptr, GL_STREAM_DRAW);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, totalInstanceBytes, m_instanceData.data());
 
     // Bind the static IBO for indexed drawing.
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_staticMeshIBO);
@@ -562,26 +593,28 @@ void GLRenderer::RenderInstancedModels()
 
     // Resolve the mesh base at submission: static-cache growth can rebase
     // meshes after a placement's shading record was prepared.
-    const GLint exactBaseLocation = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uExactBaseVertex");
+    const GLint exactBaseLocation = m_locInstancedExactBaseVertex;
     // Draw each group with instanced rendering.
     uint32_t totalDrawCalls = 0;
     uint32_t totalInstances = 0;
 
-    for (const auto& group : groups) {
+    for (const auto& group : m_instanceGroupsScratch) {
         const StaticMeshEntry* meshEntry = GetStaticMeshEntry(group.model);
         if (!meshEntry || meshEntry->indexCount == 0) {
             continue;
         }
 
-        glUniform1i(exactBaseLocation, static_cast<GLint>(meshEntry->baseVertex));
+        if (exactBaseLocation >= 0) {
+            glUniform1i(exactBaseLocation, static_cast<GLint>(meshEntry->baseVertex));
+        }
 
-        // Phase 2.9: m_instanceVBO was already bound + orphaned above.
-        // glBufferSubData writes the group's slice to offset 0 without
-        // an extra bind/unbind round-trip.
-        const GLsizeiptr groupSliceBytes =
-            static_cast<GLsizeiptr>(group.instanceCount) * sizeof(ModelInstance);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, groupSliceBytes,
-                        &m_instanceData[group.instanceStart]);
+        const uintptr_t baseByteOffset =
+            static_cast<uintptr_t>(group.instanceStart) * sizeof(ModelInstance);
+        for (GLuint loc = 4; loc <= 14; ++loc) {
+            glVertexAttribPointer(
+                loc, 4, GL_FLOAT, GL_FALSE, sizeof(ModelInstance),
+                reinterpret_cast<void*>(baseByteOffset + static_cast<uintptr_t>(loc - 4) * 16));
+        }
 
         // Bind the texture for this group.
         if (group.texture != m_lastBoundModelTexture) {
@@ -667,7 +700,7 @@ void GLRenderer::RenderMappedObject(int x, int y)
     // roof sections and exposed the sky from inside the cave.
 
     waterclip = false;
-    if (!IsUnderwater() && (FMap[y][x] & fmWaterA)) {
+    if (!m_isUnderwater && (FMap[y][x] & fmWaterA)) {
         const float objectBaseY = static_cast<float>(HMapO[y][x]) * ctHScale;
         const float objectTopY = objectBaseY + MObjects[ob].info.YHi;
         const float waterSurfaceY = static_cast<float>(WaterList[WMap[y][x]].wlevel) * ctHScale;
@@ -689,17 +722,34 @@ void GLRenderer::RenderMappedObject(int x, int y)
     // gives the Y-gradient.  The vertex shader computes per-vertex fog as:
     //   fog = fogBase + modelSpaceY * fogGrad
     // This matches the D3D / 3DFX look: tall objects fade more at the top.
+    // Clear-air placements take the fast path: without a local fog volume
+    // (and no camera-in-fog envelope) CalcFogLevel returns 0, so the two
+    // height samples collapse into the zero-gradient default below.
     const Vector3d unrotatedFogPos = pos;  // before RotateVector
-    const float fogBase = CalcFogLevel(unrotatedFogPos);
-    const Vector3d fogPocketColor =
-        IsUnderwater() ? DecodeFogColorBGR(FogsList[127].fogRGB) : DecodeFogColor(CurFogColor);
-
+    float fogBase = 0.0f;
     float fogGrad = 0.0f;
-    if (fogBase > 0.0f) {
-        Vector3d highPoint = unrotatedFogPos;
-        highPoint.y += 800.0f;
-        const float fogHigh = CalcFogLevel(highPoint);
-        fogGrad = (fogHigh - fogBase) / 800.0f;
+    Vector3d fogPocketColor = {0.0f, 0.0f, 0.0f};
+    if (m_isUnderwater) {
+        fogBase = CalcFogLevel(unrotatedFogPos);
+        fogPocketColor = DecodeFogColorBGR(FogsList[127].fogRGB);
+        if (fogBase > 0.0f) {
+            Vector3d highPoint = unrotatedFogPos;
+            highPoint.y += 800.0f;
+            const float fogHigh = CalcFogLevel(highPoint);
+            fogGrad = (fogHigh - fogBase) / 800.0f;
+        }
+    } else if (FOGON) {
+        const int mapFogIdx = FogsMap[(y >> 1) & 511][(x >> 1) & 511];
+        if (mapFogIdx != 0 || CAMERAINFOG) {
+            fogBase = CalcFogLevel(unrotatedFogPos, mapFogIdx);
+            if (fogBase > 0.0f) {
+                fogPocketColor = DecodeFogColor(CurFogColor);
+                Vector3d highPoint = unrotatedFogPos;
+                highPoint.y += 800.0f;
+                const float fogHigh = CalcFogLevel(highPoint, mapFogIdx);
+                fogGrad = (fogHigh - fogBase) / 800.0f;
+            }
+        }
     }
 
     pos = RotateVector(pos);
@@ -776,7 +826,25 @@ void GLRenderer::RenderMappedObject(int x, int y)
     } else {
         // Phase 2.3: instanced path for non-BMP, non-water-clip objects.
         // Compute world matrix from position and rotation.
-        const StaticMeshEntry meshEntry = UploadStaticMesh(MObjects[ob].model.get());
+        TModel* const modelPtr = MObjects[ob].model.get();
+        const bool directCacheable = !animated && ob >= 0 && ob < 256;
+
+        StaticMeshEntry meshEntry;
+        GLuint modelTexture = 0;
+        if (directCacheable && m_mapObjCachedModel[ob] == modelPtr) {
+            meshEntry = m_mapObjCachedMesh[ob];
+            modelTexture = m_mapObjCachedTex[ob];
+        } else {
+            meshEntry = UploadStaticMesh(modelPtr);
+            if (!animated) {
+                modelTexture = UploadModelTexture(modelPtr);
+                if (ob >= 0 && ob < 256 && meshEntry.vertexCount > 0 && modelTexture != 0) {
+                    m_mapObjCachedModel[ob] = modelPtr;
+                    m_mapObjCachedMesh[ob] = meshEntry;
+                    m_mapObjCachedTex[ob] = modelTexture;
+                }
+            }
+        }
 
         // Phase 2.3: route models with sfTransparent faces through the
         // legacy path (they need blend which the instanced opaque pass
@@ -786,7 +854,7 @@ void GLRenderer::RenderMappedObject(int x, int y)
             (animated && !GpuFeatureEnabled(GPUF_ANIMATED_SCENERY))) {
             GL_PERF_CPU_SCOPE("Models_BlendAnimFallback");
             prepareLegacyGroundLight();
-            RenderModelClip(MObjects[ob].model.get(), pos.x, pos.y, pos.z,
+            RenderModelClip(modelPtr, pos.x, pos.y, pos.z,
                             mlight, legacyLightVariant, fi, CameraBeta);
             return;
         }
@@ -796,13 +864,14 @@ void GLRenderer::RenderMappedObject(int x, int y)
         // one instanced draw for every placement (dense swaying vegetation).
         if (animated) {
             GL_PERF_CPU_SCOPE("Models_AnimUpload");
-            UpdateAnimatedStaticMesh(MObjects[ob].model.get());
+            UpdateAnimatedStaticMesh(modelPtr);
         }
 
-        const float ca = std::cos(fi);
-        const float sa = std::sin(fi);
-        const float cb = std::cos(CameraBeta);
-        const float sb = std::sin(CameraBeta);
+        float ca = 0.0f;
+        float sa = 0.0f;
+        OrientationYawCosSin(::ca, ::sa, FI, ca, sa);
+        const float cb = ::cb;
+        const float sb = ::sb;
 
         ModelInstance instance{};
         // Phase 2.3: populate the view-from-model matrix COLUMNS.
@@ -849,12 +918,15 @@ void GLRenderer::RenderMappedObject(int x, int y)
 
         if (groundLighting &&
             !PopulateGroundLightInstance(instance, meshEntry,
-                                         x * 256 + 128, y * 256 + 128, FI)) {
+                                         x * 256 + 128, y * 256 + 128, FI) &&
+            !PopulateGlobalGroundLightInstance(instance, meshEntry,
+                                               x * 256 + 128, y * 256 + 128,
+                                               static_cast<float>(HMapO[y][x]) * ctHScale, FI)) {
             GL_PERF_CPU_SCOPE("Models_GroundFallback");
 #ifdef GL_PERF_HOOKS
             // One diagnostic record per model/orientation/reason, not per placement.
             // The helper can reject view-grid coverage as well as footprint size.
-            static bool reported[256][4][3] = {};
+            static bool reported[256][4][4] = {};
             float loX = meshEntry.minX, hiX = meshEntry.maxX;
             float loZ = meshEntry.minZ, hiZ = meshEntry.maxZ;
             if (FI == 1) { loX = meshEntry.minZ; hiX = meshEntry.maxZ; loZ = -meshEntry.maxX; hiZ = -meshEntry.minX; }
@@ -864,7 +936,7 @@ void GLRenderer::RenderMappedObject(int x, int y)
             const bool negative = wx + loX < 0 || wz + loZ < 0;
             const int spanX = static_cast<int>(wx + hiX) / 512 - static_cast<int>(wx + loX) / 512;
             const int spanZ = static_cast<int>(wz + hiZ) / 512 - static_cast<int>(wz + loZ) / 512;
-            const int reason = negative ? 0 : (spanX > 2 || spanZ > 2) ? 1 : 2;
+            const int reason = meshEntry.needsFaceCull ? 3 : negative ? 0 : (spanX > 2 || spanZ > 2) ? 1 : 2;
             if (!reported[ob][FI][reason]) {
                 reported[ob][FI][reason] = true;
                 LOG_INFO("GroundFallback model=%d orientation=%d reason=%d span=%d,%d bounds=%.1f,%.1f,%.1f,%.1f flags=%d vertices=%d faces=%d",
@@ -872,8 +944,8 @@ void GLRenderer::RenderMappedObject(int x, int y)
                          flags, MObjects[ob].model->VCount, MObjects[ob].model->FCount);
             }
 #endif
-            // A footprint spanning more than the 4x4 VMap sample grid can
-            // represent keeps the exact CPU path rather than an approximation.
+            // Preserve exact lighting and visibility when neither instanced
+            // approximation can represent this placement.
             prepareLegacyGroundLight();
             if (!PopulateExactShadeInstance(instance, meshEntry,
                                             MObjects[ob].model.get(), pos, fi)) {
@@ -888,8 +960,13 @@ void GLRenderer::RenderMappedObject(int x, int y)
 
         // Track model and texture for instanced draw grouping.
         InstanceInfo info;
-        info.model = MObjects[ob].model.get();
-        info.texture = UploadModelTexture(MObjects[ob].model.get());
+        info.model = modelPtr;
+        if (animated) {
+            // Animated scenery refreshes its shared mesh every frame; keep the
+            // texture upload ordering identical to the legacy path.
+            modelTexture = UploadModelTexture(modelPtr);
+        }
+        info.texture = modelTexture;
         m_instanceInfo.push_back(info);
     }
 }
@@ -914,14 +991,14 @@ void GLRenderer::RenderObject(int x, int y)
 
     // Safety cap. The map-cell marker keeps the terrain and oversized-object
     // collectors from queuing a placement twice. Dense custom maps at max
-    // view distance may still push beyond 8K unique objects.
-    // 32K is a generous upper bound (~256 KB in m_objectList, ~6 MB in
+    // view distance may still push beyond 32K unique objects.
+    // 128K is a generous upper bound (~1 MB in m_objectList, ~24 MB in
     // m_instanceData).
-    if (m_objectList.size() >= 32768) {
+    if (m_objectList.size() >= 131072) {
         static int hitCount = 0;
         ++hitCount;
         if (hitCount <= 20 || hitCount % 100 == 0) {
-            LOG_WARN("m_objectList hit 32768 cap (%zu entries); objects dropped (hit #%d)",
+            LOG_WARN("m_objectList hit 131072 cap (%zu entries); objects dropped (hit #%d)",
                      m_objectList.size(), hitCount);
         }
         return;
@@ -931,9 +1008,29 @@ void GLRenderer::RenderObject(int x, int y)
     m_objectList.push_back({x, y});
 }
 
+GLRenderer::ModelDrawItem& GLRenderer::PrepareWorldModelItemSlot()
+{
+    if (m_worldModelItemCount >= m_worldModelItems.size()) {
+        m_worldModelItems.emplace_back();
+    }
+    ModelDrawItem& item = m_worldModelItems[m_worldModelItemCount];
+    item.texture = 0;
+    item.distance = 0.0f;
+    item.additive = false;
+    item.opaqueVertices.clear();
+    item.cutoutVertices.clear();
+    item.transparentVertices.clear();
+    return item;
+}
+
+void GLRenderer::CommitWorldModelItem()
+{
+    ++m_worldModelItemCount;
+}
+
 void GLRenderer::RenderWorldModels()
 {
-    if (m_worldModelItems.empty()) {
+    if (m_worldModelItemCount == 0) {
         return;
     }
 
@@ -944,78 +1041,74 @@ void GLRenderer::RenderWorldModels()
     // pass) group instead of one per item, which collapses the per-item
     // glBindTexture + glBufferData(orphan) + glBufferSubData round-trips
     // into a single round-trip per group.
-    //
-    //   pass:     0 = opaque, 1 = cutout, 2 = transparent
-    //   texture:  GL texture handle
-    //   additive: true for transparent items with GL_BLEND_FUNC(SRC_ALPHA, ONE)
-    //
-    // Within the transparent pass, items are appended in their original
-    // dispatch order (which is back-to-front for transparent), so the
-    // within-texture order is still back-to-front. Across textures the order
-    // becomes texture-handle order, which can put a far item of texture A
-    // before a near item of texture B, the same tie-breaking the original
-    // dispatch order had for items of equal distance, just made explicit.
-    struct BucketKey {
-        int pass;
-        GLuint texture;
-        bool additive;
-        bool operator<(const BucketKey& o) const {
-            if (pass != o.pass) return pass < o.pass;
-            if (texture != o.texture) return texture < o.texture;
-            // Within transparent, additive draws after alpha-blend so the
-            // additive pass can layer on top.
-            if (pass == 2) return !additive && o.additive;
-            return false;
+    size_t activeBuckets = 0;
+    auto acquireBucket = [&](const LegacyBucketKey& key) -> LegacyBucket& {
+        for (size_t i = 0; i < activeBuckets; ++i) {
+            if (m_legacyBuckets[i].key == key) {
+                return m_legacyBuckets[i];
+            }
         }
+        if (activeBuckets >= m_legacyBuckets.size()) {
+            m_legacyBuckets.emplace_back();
+        }
+        LegacyBucket& bucket = m_legacyBuckets[activeBuckets++];
+        bucket.key = key;
+        bucket.vertices.clear();
+        bucket.plannedSize = 0;
+        return bucket;
     };
-
-    std::map<BucketKey, std::vector<ModelVertex>> buckets;
 
     {
         GL_PERF_CPU_SCOPE("Legacy_BucketMerge");
-        // Size each bucket before copying. Repeated insert growth otherwise
-        // reallocates and recopies large expanded legacy meshes. Preserve
-        // both key ordering and the original per-item append order.
-        std::map<BucketKey, size_t> counts;
-        for (const ModelDrawItem& item : m_worldModelItems) {
+        for (size_t idx = 0; idx < m_worldModelItemCount; ++idx) {
+            const ModelDrawItem& item = m_worldModelItems[idx];
             if (!item.opaqueVertices.empty())
-                counts[{0, item.texture, false}] += item.opaqueVertices.size();
+                acquireBucket({0, item.texture, false}).plannedSize += item.opaqueVertices.size();
             if (!item.cutoutVertices.empty())
-                counts[{1, item.texture, false}] += item.cutoutVertices.size();
+                acquireBucket({1, item.texture, false}).plannedSize += item.cutoutVertices.size();
             if (!item.transparentVertices.empty())
-                counts[{2, item.texture, item.additive}] += item.transparentVertices.size();
+                acquireBucket({2, item.texture, item.additive}).plannedSize += item.transparentVertices.size();
         }
-        for (const auto& [key, count] : counts) {
-            buckets[key].reserve(count);
+        for (size_t i = 0; i < activeBuckets; ++i) {
+            if (m_legacyBuckets[i].vertices.capacity() < m_legacyBuckets[i].plannedSize) {
+                m_legacyBuckets[i].vertices.reserve(m_legacyBuckets[i].plannedSize);
+            }
         }
-        for (const ModelDrawItem& item : m_worldModelItems) {
+        for (size_t idx = 0; idx < m_worldModelItemCount; ++idx) {
+            const ModelDrawItem& item = m_worldModelItems[idx];
             if (!item.opaqueVertices.empty()) {
-                auto& v = buckets[{0, item.texture, false}];
+                auto& v = acquireBucket({0, item.texture, false}).vertices;
                 v.insert(v.end(), item.opaqueVertices.begin(), item.opaqueVertices.end());
             }
             if (!item.cutoutVertices.empty()) {
-                auto& v = buckets[{1, item.texture, false}];
+                auto& v = acquireBucket({1, item.texture, false}).vertices;
                 v.insert(v.end(), item.cutoutVertices.begin(), item.cutoutVertices.end());
             }
             if (!item.transparentVertices.empty()) {
-                auto& v = buckets[{2, item.texture, item.additive}];
+                auto& v = acquireBucket({2, item.texture, item.additive}).vertices;
                 v.insert(v.end(), item.transparentVertices.begin(), item.transparentVertices.end());
             }
         }
+        std::sort(m_legacyBuckets.begin(),
+                  m_legacyBuckets.begin() + static_cast<std::ptrdiff_t>(activeBuckets),
+                  [](const LegacyBucket& lhs, const LegacyBucket& rhs) {
+                      return lhs.key < rhs.key;
+                  });
     }
 
-    for (const auto& [key, verts] : buckets) {
+    for (size_t i = 0; i < activeBuckets; ++i) {
+        const LegacyBucket& bucket = m_legacyBuckets[i];
         GL_PERF_CPU_SCOPE("Legacy_Submit");
-        if (verts.empty()) {
+        if (bucket.vertices.empty()) {
             continue;
         }
 
-        const bool enableBlend = (key.pass == 2);
-        const bool additive     = (key.pass == 2) && key.additive;
-        DrawModelVertices(key.texture, verts, projection, true, enableBlend, additive);
+        const bool enableBlend = (bucket.key.pass == 2);
+        const bool additive     = (bucket.key.pass == 2) && bucket.key.additive;
+        DrawModelVertices(bucket.key.texture, bucket.vertices, projection, true, enableBlend, additive);
     }
 
-    m_worldModelItems.clear();
+    m_worldModelItemCount = 0;
     m_transparentModelItems.clear();
 }
 
@@ -1049,14 +1142,10 @@ void GLRenderer::DrawModelVertices(GLuint texture,
     glUniform1f(m_locModelTint, tintByFogColor ? 1.0f : 0.0f);
 
     // camera-in-fog global envelope (see GLRenderer::UpdateCameraFogEnvelope).
-    {
-        static const GLint uCamFogCol = glGetUniformLocation(m_modelShader.GetProgramID(), "uCamFogColor");
-        static const GLint uCamFogAmt = glGetUniformLocation(m_modelShader.GetProgramID(), "uCamFogAmount");
-        if (uCamFogCol >= 0 && uCamFogAmt >= 0 && g_GLRenderer) {
-            const Vector3d c = g_GLRenderer->GetCamEnvelopeColor();
-            glUniform3f(uCamFogCol, c.x, c.y, c.z);
-            glUniform1f(uCamFogAmt, g_GLRenderer->GetCamEnvelopeAmount());
-        }
+    if (m_locModelCamFogColor >= 0 && m_locModelCamFogAmount >= 0 && g_GLRenderer) {
+        const Vector3d c = g_GLRenderer->GetCamEnvelopeColor();
+        glUniform3f(m_locModelCamFogColor, c.x, c.y, c.z);
+        glUniform1f(m_locModelCamFogAmount, g_GLRenderer->GetCamEnvelopeAmount());
     }
 
     if (depthTest) {
@@ -1124,10 +1213,8 @@ void GLRenderer::DrawModelVertices(GLuint texture,
     {
         GL_PERF_CPU_SCOPE("Legacy_Draw");
         glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertices.size()));
+        GL_PERF_DRAW(vertices.size() / 3);
     }
-#ifdef GL_PERF_HOOKS
-    GL_PERF_DRAW(static_cast<uint32_t>(vertices.size()) / 3);
-#endif
     glBindVertexArray(0);
 
     glDepthMask(GL_TRUE);
@@ -1171,13 +1258,14 @@ bool GLRenderer::BuildModelDrawItem(ModelDrawItem& outItem,
     const float sa = std::sin(al);
     const float cb = std::cos(bt);
     const float sb = std::sin(bt);
-    // Phase 1.13: local vectors (were static thread_local). The
-    // renderer is single-threaded; heap traffic at ~100 calls/frame
-    // is trivial.
-    std::vector<Vector3d> transformed;
-    std::vector<Vector3d> unrotated;
-    transformed.reserve(mptr->VCount);
-    unrotated.reserve(mptr->VCount);
+    const bool needFog = !disableFog && (IsUnderwater() || (FOGON != 0));
+    const size_t vertexCount = static_cast<size_t>(mptr->VCount);
+    auto& transformed = m_legacyTransformedScratch;
+    auto& unrotated = m_legacyUnrotatedScratch;
+    transformed.resize(vertexCount);
+    if (needFog) {
+        unrotated.resize(vertexCount);
+    }
 
     // Fog volumes are defined in world space, while model vertices are now in
     // view space. Undo the camera pitch and yaw on each final rendered vertex
@@ -1198,10 +1286,12 @@ bool GLRenderer::BuildModelDrawItem(ModelDrawItem& outItem,
     for (int i = 0; i < mptr->VCount; ++i) {
         // View-space position of the vertex, including model rotation and the
         // current animated/morphed vertex position.
-        transformed.push_back(TransformModelVertex(mptr->gVertex[i], x0, y0, z0, ca, sa, cb, sb));
-        unrotated.push_back(unrotateCamera(transformed.back()));
-
-        if (transformed.back().z < kModelNearClip) {
+        const Vector3d p = TransformModelVertex(mptr->gVertex[i], x0, y0, z0, ca, sa, cb, sb);
+        transformed[i] = p;
+        if (needFog) {
+            unrotated[i] = unrotateCamera(p);
+        }
+        if (p.z < kModelNearClip) {
             anyVisible = true;
         }
     }
@@ -1210,26 +1300,35 @@ bool GLRenderer::BuildModelDrawItem(ModelDrawItem& outItem,
         return false;
     }
 
-    // Cache the shared pocket calculation once per unique morphed vertex,
-    // rather than repeating it for every face that references that vertex.
-    std::vector<FogSample> fogSamples;
-    fogSamples.reserve(unrotated.size());
-    {
+    const Vector3d distFog = GetDistanceFogColor();
+    const PackedFogByte clearFogByte = {
+        0,
+        Float01ToByte(distFog.x),
+        Float01ToByte(distFog.y),
+        Float01ToByte(distFog.z)
+    };
+    auto& fogBytes = m_legacyFogByteScratch;
+    if (needFog) {
+        fogBytes.resize(vertexCount);
         GL_PERF_CPU_SCOPE("Model_VertexFog");
-        for (const Vector3d& point : unrotated) {
-            fogSamples.push_back(SampleFogAtPointInline<false>(point, disableFog));
+        for (size_t i = 0; i < vertexCount; ++i) {
+            const FogSample s = SampleFogAtPointInline<false>(unrotated[i], false);
+            fogBytes[i] = {
+                Float01ToByte(s.amount),
+                Float01ToByte(s.color.x),
+                Float01ToByte(s.color.y),
+                Float01ToByte(s.color.z)
+            };
         }
     }
 
-    outItem = ModelDrawItem();
     outItem.texture = 0;
     outItem.additive = additive;
     const Vector3d center = {x0, y0, z0};
     outItem.distance = VectorLengthSq(center);
-    const size_t reserveCount = static_cast<size_t>(mptr->FCount) * 3;
-    outItem.opaqueVertices.reserve(reserveCount);
-    outItem.cutoutVertices.reserve(reserveCount);
-    outItem.transparentVertices.reserve(reserveCount);
+    outItem.opaqueVertices.clear();
+    outItem.cutoutVertices.clear();
+    outItem.transparentVertices.clear();
 
     const int lightIndex = std::clamp(vt, 0, 3);
     const float baseLight = static_cast<float>(light);
@@ -1240,50 +1339,36 @@ bool GLRenderer::BuildModelDrawItem(ModelDrawItem& outItem,
     auto appendTriangle = [&](const ModelClipVertex& a,
                               const ModelClipVertex& b,
                               const ModelClipVertex& c,
-                              const FogSample& fogA,
-                              const FogSample& fogB,
-                              const FogSample& fogC,
+                              const PackedFogByte& fogA,
+                              const PackedFogByte& fogB,
+                              const PackedFogByte& fogC,
                               bool transparent,
                               bool cutout) {
         // Reuse the original face vertices' fog samples, preserving the
         // existing clipping behaviour (fog is not re-sampled at clip cuts).
         const float alpha = transparent ? baseAlpha * transparentScale : baseAlpha;
-        const float cutoutValue = cutout ? 1.0f : 0.0f;
         const bool blended = transparent || forceDistanceBlend || additive;
         std::vector<ModelVertex>& target = blended ? outItem.transparentVertices : (cutout ? outItem.cutoutVertices : outItem.opaqueVertices);
         // Phase 1.4: pack light/fog/alpha/cutout as uint8 (driver normalizes
         // them back to [0,1] in the vertex shader) and the per-vertex fog
-        // color as a vec3 of uint8. The float->uint8 conversion is the only
-        // CPU cost of the new layout; it's a single clamp+multiply+cast.
-        // Each of a, b, c gets its own light byte, using a single
-        // lightByte for all three causes flat shading (every triangle
-        // would inherit vertex a's lighting).
+        // color as a vec3 of uint8.
         const uint8_t lightAByte = Light255ToByte(a.light);
         const uint8_t lightBByte = Light255ToByte(b.light);
         const uint8_t lightCByte = Light255ToByte(c.light);
-        const uint8_t fogAByte   = Float01ToByte(fogA.amount);
-        const uint8_t fogAR      = Float01ToByte(fogA.color.x);
-        const uint8_t fogAG      = Float01ToByte(fogA.color.y);
-        const uint8_t fogAB      = Float01ToByte(fogA.color.z);
-        const uint8_t alphaByte  = Float01ToByte(alpha);
+        const uint8_t alphaByte  = (alpha >= 1.0f) ? 255 : Float01ToByte(alpha);
         const uint8_t cutoutByte = CutoutToByte(cutout);
-        const uint8_t fogBByte   = Float01ToByte(fogB.amount);
-        const uint8_t fogBR      = Float01ToByte(fogB.color.x);
-        const uint8_t fogBG      = Float01ToByte(fogB.color.y);
-        const uint8_t fogBB      = Float01ToByte(fogB.color.z);
-        const uint8_t fogCByte   = Float01ToByte(fogC.amount);
-        const uint8_t fogCR      = Float01ToByte(fogC.color.x);
-        const uint8_t fogCG      = Float01ToByte(fogC.color.y);
-        const uint8_t fogCB      = Float01ToByte(fogC.color.z);
-        target.push_back({a.position.x, a.position.y, a.position.z, a.uv.x, a.uv.y, lightAByte, fogAByte, alphaByte, cutoutByte, fogAR, fogAG, fogAB, {0,0,0,0,0}});
-        target.push_back({b.position.x, b.position.y, b.position.z, b.uv.x, b.uv.y, lightBByte, fogBByte, alphaByte, cutoutByte, fogBR, fogBG, fogBB, {0,0,0,0,0}});
-        target.push_back({c.position.x, c.position.y, c.position.z, c.uv.x, c.uv.y, lightCByte, fogCByte, alphaByte, cutoutByte, fogCR, fogCG, fogCB, {0,0,0,0,0}});
+        target.push_back({a.position.x, a.position.y, a.position.z, a.uv.x, a.uv.y, lightAByte, fogA.amount, alphaByte, cutoutByte, fogA.r, fogA.g, fogA.b, {0,0,0,0,0}});
+        target.push_back({b.position.x, b.position.y, b.position.z, b.uv.x, b.uv.y, lightBByte, fogB.amount, alphaByte, cutoutByte, fogB.r, fogB.g, fogB.b, {0,0,0,0,0}});
+        target.push_back({c.position.x, c.position.y, c.position.z, c.uv.x, c.uv.y, lightCByte, fogC.amount, alphaByte, cutoutByte, fogC.r, fogC.g, fogC.b, {0,0,0,0,0}});
     };
-    // Phase 1.13: local vector (was static thread_local).
-    std::vector<ModelClipVertex> polygon;
-    polygon.reserve(4);
-    polygon.clear();
+    auto& polygon = m_legacyPolygonScratch;
+    if (waterClipped && polygon.capacity() < 4) {
+        polygon.reserve(4);
+    }
 
+    const int texHeight = (mptr->TextureHeight > 1) ? mptr->TextureHeight : 1;
+    const float invTexHeight = 1.0f / static_cast<float>(texHeight);
+    constexpr float invTexWidth = 1.0f / 256.0f;
     for (int f = 0; f < mptr->FCount; ++f) {
         const TFace& face = mptr->gFace[f];
         const Vector3d& p0 = transformed[face.v1];
@@ -1298,34 +1383,30 @@ bool GLRenderer::BuildModelDrawItem(ModelDrawItem& outItem,
         const float l1 = std::clamp(baseLight + mptr->VLight[lightIndex][face.v2], 0.0f, 255.0f);
         const float l2 = std::clamp(baseLight + mptr->VLight[lightIndex][face.v3], 0.0f, 255.0f);
 
-        const int texHeight = (mptr->TextureHeight > 1) ? mptr->TextureHeight : 1;
         // fp_conv() in CorrectModel already converted int UVs to float pixel coords.
         // ModelClipVertex carries only position/uv/light. Fog is sampled
         // at the original face positions, not interpolated by the clipper.
-        ModelClipVertex v0{p0, DecodeLegacyFaceUV(face.tax, face.tay, texHeight), l0};
-        ModelClipVertex v1{p1, DecodeLegacyFaceUV(face.tbx, face.tby, texHeight), l1};
-        ModelClipVertex v2{p2, DecodeLegacyFaceUV(face.tcx, face.tcy, texHeight), l2};
+        ModelClipVertex v0{p0, {face.tax * invTexWidth, face.tay * invTexHeight}, l0};
+        ModelClipVertex v1{p1, {face.tbx * invTexWidth, face.tby * invTexHeight}, l1};
+        ModelClipVertex v2{p2, {face.tcx * invTexWidth, face.tcy * invTexHeight}, l2};
+
+        const bool isFaceTransparent = (face.Flags & sfTransparent) != 0;
+        const bool isFaceAlphaTest = (face.Flags & sfOpacity) != 0;
+        const PackedFogByte& fog0 = needFog ? fogBytes[face.v1] : clearFogByte;
+        const PackedFogByte& fog1 = needFog ? fogBytes[face.v2] : clearFogByte;
+        const PackedFogByte& fog2 = needFog ? fogBytes[face.v3] : clearFogByte;
 
         if (waterClipped) {
             ClipTriangleAgainstWater(v0, v1, v2, polygon);
             if (polygon.size() < 3) {
                 continue;
             }
+            for (size_t i = 1; i + 1 < polygon.size(); ++i) {
+                appendTriangle(polygon[0], polygon[i], polygon[i + 1],
+                               fog0, fog1, fog2, isFaceTransparent, isFaceAlphaTest);
+            }
         } else {
-            polygon.clear();
-            polygon.reserve(3);
-            polygon.push_back(v0);
-            polygon.push_back(v1);
-            polygon.push_back(v2);
-        }
-
-        const bool isFaceTransparent = (face.Flags & sfTransparent) != 0;
-        const bool isFaceAlphaTest = (face.Flags & sfOpacity) != 0;
-        const bool cutout = isFaceAlphaTest;
-        for (size_t i = 1; i + 1 < polygon.size(); ++i) {
-            appendTriangle(polygon[0], polygon[i], polygon[i + 1],
-                           fogSamples[face.v1], fogSamples[face.v2], fogSamples[face.v3],
-                           isFaceTransparent, cutout);
+            appendTriangle(v0, v1, v2, fog0, fog1, fog2, isFaceTransparent, isFaceAlphaTest);
         }
     }
 
@@ -1670,51 +1751,94 @@ bool GLRenderer::PopulateExactShadeInstance(ModelInstance& instance,
         m_exactShades.size() + count > 8000000 || mesh.baseVertex > 8000000)
         return false;
 
-    const float ca = std::cos(fi), sa = std::sin(fi);
-    const float cb = std::cos(CameraBeta), sb = std::sin(CameraBeta);
+    float ca = 0.0f, sa = 0.0f;
+    OrientationYawCosSin(::ca, ::sa, static_cast<int>(instance.instanceFlags[0]), ca, sa);
+    const float cb = ::cb, sb = ::sb;
+    (void)fi;
+    const size_t vCount = static_cast<size_t>(model->VCount);
     auto& positions = m_exactPositionScratch;
     auto& shades = m_exactVertexScratch;
-    positions.clear();
-    shades.clear();
-    positions.reserve(model->VCount);
-    shades.reserve(model->VCount);
+    positions.resize(vCount);
+    shades.resize(vCount);
     bool anyVisible = false;
     {
     GL_PERF_CPU_SCOPE("Exact_Transform");
     for (int i = 0; i < model->VCount; ++i) {
         const auto p = TransformModelVertex(model->gVertex[i], pos.x, pos.y, pos.z, ca, sa, cb, sb);
-        positions.push_back(p);
+        positions[i] = p;
         anyVisible |= p.z < kModelNearClip;
-    }
-    }
-    {
-    GL_PERF_CPU_SCOPE("Exact_FogPack");
-    for (int i = 0; i < model->VCount; ++i) {
-        const auto& p = positions[i];
-        const float worldY = ::cb * p.y + ::sb * p.z;
-        const float yawZ = ::cb * p.z - ::sb * p.y;
-        const Vector3d world = {::ca * p.x - ::sa * yawZ, worldY, ::sa * p.x + ::ca * yawZ};
-        const FogSample fog = SampleFogAtPointInline<false>(world, false);
-        shades.push_back({Light255ToByte(std::clamp(128.0f + model->VLight[0][i], 0.0f, 255.0f)),
-                          Float01ToByte(fog.amount), Float01ToByte(fog.color.x),
-                          Float01ToByte(fog.color.y), Float01ToByte(fog.color.z), 255, 0, 0});
     }
     }
     instance.groundParams[0] = 2.0f;
     instance.groundParams[1] = static_cast<float>(m_exactShades.size());
     instance.groundParams[2] = static_cast<float>(mesh.baseVertex);
     instance.instanceFlags[3] = Float01ToByte(m_modelDistanceAlpha) / 255.0f;
+    const size_t start = m_exactShades.size();
+    m_exactShades.resize(start + count);
+    if (!anyVisible) {
+        std::memset(m_exactShades.data() + start, 0, count * sizeof(ExactShade));
+        return true;
+    }
+    {
+    GL_PERF_CPU_SCOPE("Exact_FogPack");
+    const Vector3d distFog = GetDistanceFogColor();
+    const uint8_t distR = Float01ToByte(distFog.x);
+    const uint8_t distG = Float01ToByte(distFog.y);
+    const uint8_t distB = Float01ToByte(distFog.z);
+    if (!m_isUnderwater && !FOGON) {
+        for (int i = 0; i < model->VCount; ++i) {
+            shades[i] = {Light255ToByte(std::clamp(128.0f + model->VLight[0][i], 0.0f, 255.0f)),
+                         0, distR, distG, distB, 255, 0, 0};
+        }
+    } else if (!m_isUnderwater) {
+        const float camCa = ::ca, camSa = ::sa, camCb = ::cb, camSb = ::sb;
+        const float camX = CameraX, camZ = CameraZ;
+        const bool camInFog = (CAMERAINFOG != 0);
+        for (int i = 0; i < model->VCount; ++i) {
+            const auto& p = positions[i];
+            const float worldY = camCb * p.y + camSb * p.z;
+            const float yawZ = camCb * p.z - camSb * p.y;
+            const Vector3d world = {camCa * p.x - camSa * yawZ, worldY, camSa * p.x + camCa * yawZ};
+            const int worldX = static_cast<int>(world.x + camX);
+            const int worldZ = static_cast<int>(world.z + camZ);
+            const int mapFogIndex = FogsMap[(worldZ >> 9) & 511][(worldX >> 9) & 511];
+            const uint8_t lightByte = Light255ToByte(std::clamp(128.0f + model->VLight[0][i], 0.0f, 255.0f));
+            float fogAmt = 0.0f;
+            if (mapFogIndex != 0 || camInFog) {
+                fogAmt = std::clamp(CalcFogLevel(world, mapFogIndex) / 255.0f, 0.0f, 1.0f);
+            }
+            if (fogAmt > 0.0f) {
+                const Vector3d fogCol = DecodeFogColor(CurFogColor);
+                shades[i] = {lightByte, Float01ToByte(fogAmt), Float01ToByte(fogCol.x),
+                             Float01ToByte(fogCol.y), Float01ToByte(fogCol.z), 255, 0, 0};
+            } else {
+                shades[i] = {lightByte, 0, distR, distG, distB, 255, 0, 0};
+            }
+        }
+    } else {
+        for (int i = 0; i < model->VCount; ++i) {
+            const auto& p = positions[i];
+            const float worldY = ::cb * p.y + ::sb * p.z;
+            const float yawZ = ::cb * p.z - ::sb * p.y;
+            const Vector3d world = {::ca * p.x - ::sa * yawZ, worldY, ::sa * p.x + ::ca * yawZ};
+            const FogSample fog = SampleFogAtPointInline<false>(world, false);
+            shades[i] = {Light255ToByte(std::clamp(128.0f + model->VLight[0][i], 0.0f, 255.0f)),
+                         Float01ToByte(fog.amount), Float01ToByte(fog.color.x),
+                         Float01ToByte(fog.color.y), Float01ToByte(fog.color.z), 255, 0, 0};
+        }
+    }
+    }
     {
     GL_PERF_CPU_SCOPE("Exact_ExpandCull");
+    ExactShade* dst = m_exactShades.data() + start;
     for (int f = 0; f < model->FCount; ++f) {
         const auto& face = model->gFace[f];
-        const bool visible = anyVisible && !ShouldCullModelFace(face.Flags,
-            positions[face.v1], positions[face.v2], positions[face.v3]);
-        for (int index : {face.v1, face.v2, face.v3}) {
-            auto shade = shades[index];
-            shade.visible = visible ? 255 : 0;
-            m_exactShades.push_back(shade);
-        }
+        const uint8_t visByte = ShouldCullModelFace(face.Flags,
+            positions[face.v1], positions[face.v2], positions[face.v3]) ? 0 : 255;
+        ExactShade s0 = shades[face.v1]; s0.visible = visByte; dst[0] = s0;
+        ExactShade s1 = shades[face.v2]; s1.visible = visByte; dst[1] = s1;
+        ExactShade s2 = shades[face.v3]; s2.visible = visByte; dst[2] = s2;
+        dst += 3;
     }
     }
 #ifdef GL_PERF_HOOKS
@@ -1727,7 +1851,6 @@ bool GLRenderer::PopulateExactShadeInstance(ModelInstance& instance,
                            fi, CameraBeta, false, false, true, false);
         size_t opaque = 0, cutout = 0;
         bool equal = reference.transparentVertices.empty();
-        const size_t start = static_cast<size_t>(instance.groundParams[1]);
         for (int f = 0; f < model->FCount; ++f) {
             const bool isCutout = (model->gFace[f].Flags & sfOpacity) != 0;
             const auto& vertices = isCutout ? reference.cutoutVertices : reference.opaqueVertices;
@@ -1802,25 +1925,158 @@ bool GLRenderer::PopulateGroundLightInstance(ModelInstance& instance,
         return false;
     }
 
-    const int gridX = firstCellX * 2 - CCX + kViewGridCenter;
-    const int gridZ = firstCellZ * 2 - CCY + kViewGridCenter;
-    if (gridX < 0 || gridZ < 0 || gridX + 6 >= kViewGridSize || gridZ + 6 >= kViewGridSize) {
-        return false;
-    }
-
     const auto normalizedLight = [](int light) {
         return static_cast<float>(std::clamp(light, 0, 255)) / 255.0f;
     };
-    for (int sampleZ = 0; sampleZ < 4; ++sampleZ) {
-        for (int sampleX = 0; sampleX < 4; ++sampleX) {
-            instance.groundLight[sampleZ * 4 + sampleX] =
-                normalizedLight(VMap[gridZ + sampleZ * 2][gridX + sampleX * 2].Light);
+    if (IsGpuTerrainActive()) {
+        const bool cloudsOn = (Clouds != 0);
+        for (int sampleZ = 0; sampleZ < 4; ++sampleZ) {
+            const int my = ((firstCellZ + sampleZ) * 2) & (ctMapSize - 1);
+            const unsigned char* lmapRow = LMap[my];
+            const unsigned char* cloudRow = CloudDeltaLUT[my & 127];
+            for (int sampleX = 0; sampleX < 4; ++sampleX) {
+                const int mx = ((firstCellX + sampleX) * 2) & (ctMapSize - 1);
+                instance.groundLight[sampleZ * 4 + sampleX] =
+                    normalizedLight(ComputeTerrainVertexLight(lmapRow[mx], cloudRow[mx & 127], cloudsOn));
+            }
+        }
+    } else {
+        const int gridX = firstCellX * 2 - CCX + kViewGridCenter;
+        const int gridZ = firstCellZ * 2 - CCY + kViewGridCenter;
+        if (gridX < 0 || gridZ < 0 || gridX + 6 >= kViewGridSize || gridZ + 6 >= kViewGridSize) {
+            return false;
+        }
+        for (int sampleZ = 0; sampleZ < 4; ++sampleZ) {
+            for (int sampleX = 0; sampleX < 4; ++sampleX) {
+                instance.groundLight[sampleZ * 4 + sampleX] =
+                    normalizedLight(VMap[gridZ + sampleZ * 2][gridX + sampleX * 2].Light);
+            }
         }
     }
     instance.groundParams[0] = 1.0f;
     instance.groundParams[1] = static_cast<float>(worldCenterX - firstCellX * 512);
     instance.groundParams[2] = static_cast<float>(worldCenterZ - firstCellZ * 512);
     instance.groundParams[3] = 0.0f;
+    return true;
+}
+
+bool GLRenderer::PopulateGlobalGroundLightInstance(ModelInstance& instance,
+                                                   const StaticMeshEntry& mesh,
+                                                   int worldCenterX,
+                                                   int worldCenterZ,
+                                                   float worldBaseY,
+                                                   int orientation)
+{
+    const bool useGpuGroundLight = IsGpuTerrainActive();
+    // Modes 3/4 do not carry exact per-face visibility.
+    if (m_isUnderwater || mesh.needsFaceCull) {
+        return false;
+    }
+    if (!useGpuGroundLight &&
+        (!m_exactShadeTexture ||
+         m_exactShadeLimit < static_cast<GLint>(kGlobalGroundLightSlots * 2))) {
+        return false;
+    }
+
+    float minX = mesh.minX;
+    float maxX = mesh.maxX;
+    float minZ = mesh.minZ;
+    float maxZ = mesh.maxZ;
+    switch (orientation & 3) {
+    case 1:
+        minX = mesh.minZ;  maxX = mesh.maxZ;
+        minZ = -mesh.maxX; maxZ = -mesh.minX;
+        break;
+    case 2:
+        minX = -mesh.maxX; maxX = -mesh.minX;
+        minZ = -mesh.maxZ; maxZ = -mesh.minZ;
+        break;
+    case 3:
+        minX = -mesh.maxZ; maxX = -mesh.minZ;
+        minZ = mesh.minX;  maxZ = mesh.maxX;
+        break;
+    default:
+        break;
+    }
+
+    const float worldMinX = static_cast<float>(worldCenterX) + minX;
+    const float worldMaxX = static_cast<float>(worldCenterX) + maxX;
+    const float worldMinZ = static_cast<float>(worldCenterZ) + minZ;
+    const float worldMaxZ = static_cast<float>(worldCenterZ) + maxZ;
+    if (worldMinX < 0.0f || worldMinZ < 0.0f) {
+        return false;
+    }
+
+    const int firstCellX = static_cast<int>(worldMinX) / 512;
+    const int firstCellZ = static_cast<int>(worldMinZ) / 512;
+    const int lastCellX = static_cast<int>(worldMaxX) / 512;
+    const int lastCellZ = static_cast<int>(worldMaxZ) / 512;
+
+    const int halfCCX = CCX >> 1;
+    const int halfCCY = CCY >> 1;
+    const int firstCol = firstCellX - halfCCX + 128;
+    const int lastCol = lastCellX - halfCCX + 128;
+    const int firstRow = firstCellZ - halfCCY + 128;
+    const int lastRow = lastCellZ - halfCCY + 128;
+    if (!useGpuGroundLight && (firstCol < 0 || firstRow < 0 || lastCol > 254 || lastRow > 254)) {
+        return false;
+    }
+
+    bool straddlesFog = false;
+    if (FOGON) {
+        const unsigned char centerFog = FogsMap[(worldCenterZ >> 9) & 511][(worldCenterX >> 9) & 511];
+        const float worldMinY = worldBaseY + mesh.minY;
+        const bool canSkipBelowCamera = !CAMERAINFOG;
+        auto effectiveFog = [&](unsigned char rawFog) -> unsigned char {
+            if (rawFog == 0 || rawFog >= 127 || !canSkipBelowCamera) {
+                return rawFog;
+            }
+            const float fogCeilMaxY = (FogsList[rawFog].YBegin + 2.0f) * ctHScale;
+            return (fogCeilMaxY < CameraY && fogCeilMaxY < worldMinY) ? 0 : rawFog;
+        };
+        const unsigned char effCenterFog = effectiveFog(centerFog);
+        for (int fz = firstCellZ; fz <= lastCellZ && !straddlesFog; ++fz) {
+            const int mz = fz & 511;
+            for (int fx = firstCellX; fx <= lastCellX; ++fx) {
+                const unsigned char cellFog = FogsMap[mz][fx & 511];
+                if (cellFog != centerFog && effectiveFog(cellFog) != effCenterFog) {
+                    straddlesFog = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (straddlesFog) {
+        if (!m_hmapTexture || !m_fogsMapTexture || !m_gpuFogUBO) {
+            return false;
+        }
+        instance.groundParams[0] = 4.0f;
+        instance.groundLight[0] = static_cast<float>(worldCenterX);
+        instance.groundLight[1] = worldBaseY;
+        instance.groundLight[2] = static_cast<float>(worldCenterZ);
+        instance.groundLight[3] = 0.0f;
+        m_needGpuPocketFog = true;
+    } else {
+        instance.groundParams[0] = 3.0f;
+    }
+    if (useGpuGroundLight) {
+        instance.groundParams[1] = static_cast<float>(worldCenterX);
+        instance.groundParams[2] = static_cast<float>(worldCenterZ);
+        instance.groundParams[3] = 0.0f;
+    } else {
+        const int originX = (halfCCX - 128) * 512;
+        const int originZ = (halfCCY - 128) * 512;
+        instance.groundParams[1] = static_cast<float>(worldCenterX - originX);
+        instance.groundParams[2] = static_cast<float>(worldCenterZ - originZ);
+        instance.groundParams[3] = 0.0f;
+
+        m_needGlobalGroundLight = true;
+        m_groundLightMinRow = (std::min)(m_groundLightMinRow, firstRow);
+        m_groundLightMaxRow = (std::max)(m_groundLightMaxRow, lastRow + 1);
+        m_groundLightMinCol = (std::min)(m_groundLightMinCol, firstCol);
+        m_groundLightMaxCol = (std::max)(m_groundLightMaxCol, lastCol + 1);
+    }
     return true;
 }
 
@@ -1865,9 +2121,11 @@ GLRenderer::StaticMeshEntry GLRenderer::UploadStaticMesh(TModel* mptr)
     // remains a model-level fallback because blended faces require a sorted
     // pass which the current instanced opaque path does not provide.
     bool hasTransparent = false;
+    bool needsFaceCull = false;
     for (int f = 0; f < mptr->FCount; ++f) {
         const TFace& face = mptr->gFace[f];
         hasTransparent = hasTransparent || (face.Flags & sfTransparent) != 0;
+        needsFaceCull = needsFaceCull || (face.Flags & (sfDarkBack | sfNeedVC)) != 0;
 
         const uint32_t baseIdx = m_staticMeshNextVertexOffset + static_cast<uint32_t>(f * 3);
         indices.push_back(baseIdx);
@@ -1894,12 +2152,14 @@ GLRenderer::StaticMeshEntry GLRenderer::UploadStaticMesh(TModel* mptr)
     entry.vertexCount = static_cast<uint32_t>(vertexCount);
     entry.indexCount = static_cast<uint32_t>(indexCount);
     entry.hasTransparent = hasTransparent;
+    entry.needsFaceCull = needsFaceCull;
     entry.lastVertexUploadTime = RealTime;
-    entry.minX = entry.minZ = std::numeric_limits<float>::max();
+    entry.minX = entry.minY = entry.minZ = std::numeric_limits<float>::max();
     entry.maxX = entry.maxZ = std::numeric_limits<float>::lowest();
     for (int v = 0; v < mptr->VCount; ++v) {
         entry.minX = (std::min)(entry.minX, mptr->gVertex[v].x);
         entry.maxX = (std::max)(entry.maxX, mptr->gVertex[v].x);
+        entry.minY = (std::min)(entry.minY, mptr->gVertex[v].y);
         entry.minZ = (std::min)(entry.minZ, mptr->gVertex[v].z);
         entry.maxZ = (std::max)(entry.maxZ, mptr->gVertex[v].z);
     }
@@ -1951,6 +2211,7 @@ void GLRenderer::EnsureStaticMeshCapacity(size_t vertexBytes, size_t indexBytes)
     // get re-uploaded on next access. The next-offset cursors also
     // reset to 0 so the re-upload starts from the new buffer start.
     m_staticMeshCache.clear();
+    InvalidateMapObjectCache();
     m_staticMeshNextVertexOffset = 0;
     m_staticMeshNextIndexOffset = 0;
 }
@@ -1970,6 +2231,7 @@ void GLRenderer::ShutdownStaticMeshPipeline()
     m_staticMeshNextVertexOffset = 0;
     m_staticMeshNextIndexOffset = 0;
     m_staticMeshCache.clear();
+    InvalidateMapObjectCache();
     m_animatedMeshScratch.clear();
     m_animatedMeshScratch.shrink_to_fit();
 }
@@ -2031,8 +2293,14 @@ void GLRenderer::ShutdownInstancingPipeline()
     m_instanceData.shrink_to_fit();
     m_instanceInfo.clear();
     m_instanceInfo.shrink_to_fit();
-    m_instanceSortScratch.clear();
-    m_instanceSortScratch.shrink_to_fit();
+    m_instanceOrderScratch.clear();
+    m_instanceOrderScratch.shrink_to_fit();
+    m_instanceSortedData.clear();
+    m_instanceSortedData.shrink_to_fit();
+    m_instanceSortedInfo.clear();
+    m_instanceSortedInfo.shrink_to_fit();
+    m_instanceGroupsScratch.clear();
+    m_instanceGroupsScratch.shrink_to_fit();
 }
 
 bool GLRenderer::InitializeInstancingPipeline()
@@ -2119,7 +2387,10 @@ bool GLRenderer::InitializeInstancingPipeline()
     m_instanceData.clear();
     m_instanceData.reserve(kInitialInstanceCapacity);
     m_instanceInfo.clear();
-    m_instanceSortScratch.clear();
+    m_instanceOrderScratch.clear();
+    m_instanceSortedData.clear();
+    m_instanceSortedInfo.clear();
+    m_instanceGroupsScratch.clear();
 
     return true;
 }
@@ -2165,6 +2436,12 @@ void GLRenderer::ShutdownModelPipeline()
     }
 
     m_worldModelItems.clear();
+    m_worldModelItemCount = 0;
+    m_legacyTransformedScratch.clear();
+    m_legacyUnrotatedScratch.clear();
+    m_legacyFogByteScratch.clear();
+    m_legacyPolygonScratch.clear();
+    m_legacyBuckets.clear();
     m_transparentModelItems.clear();
     m_objectList.clear();
     m_objectQueueMarks.clear();

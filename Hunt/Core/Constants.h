@@ -40,6 +40,7 @@ inline constexpr int kViewOptMax = 255;
 inline constexpr int kViewOptDefault = 128;
 inline constexpr int kViewDistanceMin = 42;
 inline constexpr int kViewDistanceMax = 230;
+inline constexpr int kViewDistanceMaxGL = 384;
 inline constexpr int kViewDistanceDefault = 72;
 
 inline int ClampViewOpt(int value)
@@ -49,16 +50,18 @@ inline int ClampViewOpt(int value)
     return value;
 }
 
-inline int ViewOptToCtViewR(int opt)
+inline int ViewOptToCtViewR(int opt, int maxViewDistance = kViewDistanceMax)
 {
     opt = ClampViewOpt(opt);
+    if (maxViewDistance < kViewDistanceDefault)
+        maxViewDistance = kViewDistanceDefault;
 
     // Preserve the legacy 0..127 OptViewR curve, then use the upper half
     // of the menu's 0..255 range for the extended view-distance cap.
     if (opt <= 127)
         return 42 + (opt / 8) * 2;
 
-    return 72 + ((opt - 127) * (kViewDistanceMax - 72)) / (kViewOptMax - 127);
+    return 72 + ((opt - 127) * (maxViewDistance - 72)) / (kViewOptMax - 127);
 }
 
 // Extended rendering distance must not enlarge legacy gameplay perception.

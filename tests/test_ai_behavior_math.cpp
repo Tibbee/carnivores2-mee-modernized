@@ -16,6 +16,8 @@ TEST(AIBehaviorMathTest, GameplayRangesStayCappedAtTheLegacyCeiling)
     EXPECT_EQ(GameplayViewRadiusCells(120), 72);
     EXPECT_EQ(GameplayViewRadiusCells(196), 72);
     EXPECT_EQ(GameplayViewRadiusCells(230), 72);
+    EXPECT_EQ(GameplayViewRadiusCells(kViewDistanceMaxGL), 72);
+    EXPECT_EQ(GameplayViewRadiusCells(500), 72);
 
     constexpr float shotgunLoudness = 1.7f;
     constexpr float legacyShotgunRange = 72.0f * 200.0f * shotgunLoudness;
@@ -23,6 +25,7 @@ TEST(AIBehaviorMathTest, GameplayRangesStayCappedAtTheLegacyCeiling)
     EXPECT_FLOAT_EQ(GunshotNoiseRangeWorld(72, shotgunLoudness), legacyShotgunRange);
     EXPECT_FLOAT_EQ(GunshotNoiseRangeWorld(196, shotgunLoudness), legacyShotgunRange);
     EXPECT_FLOAT_EQ(GunshotNoiseRangeWorld(230, shotgunLoudness), legacyShotgunRange);
+    EXPECT_FLOAT_EQ(GunshotNoiseRangeWorld(500, shotgunLoudness), legacyShotgunRange);
 }
 
 TEST(AIBehaviorMathTest, ShotInvestigationTimersStayFiniteAndTravelScaled)

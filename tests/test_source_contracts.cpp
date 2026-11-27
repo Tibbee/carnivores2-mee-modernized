@@ -53,6 +53,25 @@ TEST(SourceContracts, LandingDryAndWaterFootstepsShareTheBoundedIndex) {
     }
 }
 
+TEST(SourceContracts, OpenGLSingleTileUsesFourCornersWithoutObjectHeightPreCull) {
+    const auto terrain = Source("Hunt/Renderer/GLTerrain.cpp");
+    const auto singleTile = Block(terrain, "void GLRenderer::CollectTerrainTile(",
+                                  "bool GLRenderer::PassesTerrainTileGeometricCull(");
+    ASSERT_FALSE(singleTile.empty());
+    EXPECT_EQ(terrain.find("TerrainTilePassesCoarseTest"), std::string::npos);
+    EXPECT_EQ(singleTile.find("HMapO"), std::string::npos);
+
+    const auto test = singleTile.find("if (!PassesTerrainTileGeometricCull(");
+    const auto emit = singleTile.find("EmitVisibleTerrainTile(");
+    ASSERT_NE(test, std::string::npos);
+    ASSERT_NE(emit, std::string::npos);
+    EXPECT_LT(test, emit);
+
+    const auto shared = Block(terrain, "bool GLRenderer::PassesTerrainTileGeometricCull(",
+                               "void GLRenderer::EmitVisibleTerrainTile(");
+    EXPECT_NE(shared.find("terrain_tile::Classify(v00.v, v10.v, v01.v, v11.v,"), std::string::npos);
+}
+
 TEST(SourceContracts, SkyAndMoonWiring) {
     const auto sky = Source("Hunt/Renderer/GLSky.cpp");
 
@@ -136,6 +155,7 @@ TEST(SourceContracts, SkyAndMoonWiring) {
     EXPECT_EQ(ignored.find("NightLightingOptions()"), std::string::npos);
     EXPECT_EQ(Source("Hunt/Core/NightLighting.h").find("int mode"), std::string::npos);
     EXPECT_EQ(engine.find("NightLightingOption::Mode"), std::string::npos);
+
 }
 
 TEST(SourceContracts, DrawPassAndShaderWiring) {
@@ -182,6 +202,9 @@ TEST(SourceContracts, DrawPassAndShaderWiring) {
     // never enables the world beam.
     EXPECT_NE(Source("Hunt/Renderer/GLTerrain.cpp").find("ApplyNightLightingUniforms(m_terrainShader.GetProgramID());"), std::string::npos);
     EXPECT_NE(Source("Hunt/Renderer/GLWater.cpp").find("ApplyNightLightingUniforms(m_terrainShader.GetProgramID());"), std::string::npos);
+    for (const char* path : {"Hunt/Renderer/GLTerrain.cpp", "Hunt/Renderer/GLWater.cpp"}) {
+        EXPECT_NE(Source(path).find("ApplyNightLightingUniforms(m_gpuTerrainShader.GetProgramID());"), std::string::npos);
+    }
     const auto gpuModel = Source("Hunt/Renderer/GLModel.cpp");
     EXPECT_NE(gpuModel.find("ApplyNightLightingUniforms(m_instancedModelShader.GetProgramID());"), std::string::npos);
     EXPECT_NE(gpuModel.find("ApplyNightLightingUniforms(m_modelShader.GetProgramID(), nightKind);"), std::string::npos);
@@ -232,6 +255,32 @@ TEST(SourceContracts, DrawPassAndShaderWiring) {
     const auto renderer = Source("Hunt/Renderer/GLRenderer.cpp");
     EXPECT_NE(renderer.find("m_nightLocations.clear();"), std::string::npos);
     EXPECT_NE(renderer.find("m_flashlightLocations.clear();"), std::string::npos);
+}
+
+TEST(SourceContracts, TerrainBackendSelectionBoundsTheSharedViewRadius) {
+    const auto game = Source("Hunt/Game/Hunt.cpp");
+    const auto activate = game.find("Activate3DHardware();");
+    ASSERT_NE(activate, std::string::npos);
+    const auto reconcile = game.find("ReconcileViewDistance();", activate);
+    const auto sync = game.find("ProcessSyncro();", activate);
+    ASSERT_NE(reconcile, std::string::npos);
+    ASSERT_NE(sync, std::string::npos);
+    EXPECT_LT(reconcile, sync);
+
+    const auto terrain = Source("Hunt/Renderer/GLTerrain.cpp");
+    EXPECT_NE(terrain.find("return GpuFeatureEnabled(GPUF_TERRAIN_GPU)"), std::string::npos);
+    const auto effects = Source("Hunt/Game/Effects.cpp");
+    const auto gpu = effects.find("g_GLRenderer->PrepareGpuTerrainFrame");
+    const auto cap = effects.find("ctViewR = kViewDistanceMax;", gpu);
+    const auto grid = effects.find("mapX[grid]", gpu);
+    ASSERT_NE(gpu, std::string::npos);
+    ASSERT_NE(cap, std::string::npos);
+    ASSERT_NE(grid, std::string::npos);
+    EXPECT_LT(cap, grid);
+
+    const auto model = Source("Hunt/Renderer/GLModel.cpp");
+    EXPECT_NE(model.find("if (m_isUnderwater || mesh.needsFaceCull)"), std::string::npos);
+    EXPECT_NE(model.find("needsFaceCull || (face.Flags & (sfDarkBack | sfNeedVC))"), std::string::npos);
 }
 
 TEST(SourceContracts, UnarmedSessionPolicyRunsBeforeMissingHuntWeaponGuard) {

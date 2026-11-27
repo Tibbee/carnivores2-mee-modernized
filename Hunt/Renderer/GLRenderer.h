@@ -14,6 +14,7 @@
 #include "glad/glad.h"
 #include "Renderer/GLShader.h"
 #include "Renderer/GLPerf.h"
+#include "Renderer/GLUtils.h"
 #include <windows.h>
 #include <algorithm>
 #include <array>
@@ -93,6 +94,9 @@ public:
     void RenderCircle(float cx, float cy, float z, float R, uint32_t RGBA, uint32_t RGBA2);
     void RenderElements();
 
+    bool IsGpuTerrainActive() const;
+    bool PrepareGpuTerrainFrame(const void* waterWaveCache);
+
 private:
     float CharacterCullRadius(const TCharacter& character) const;
     bool SphereOutsideView(const Vector3d& viewPosition, float radius) const;
@@ -157,6 +161,15 @@ private:
     static inline uint8_t Light255ToByte(float v) {
         return static_cast<uint8_t>(std::clamp(v, 0.0f, 255.0f) + 0.5f);
     }
+    static inline uint8_t Light255ToByte(int value) {
+        return static_cast<uint8_t>(std::clamp(value, 0, 255));
+    }
+    struct PackedFogByte {
+        uint8_t amount;
+        uint8_t r;
+        uint8_t g;
+        uint8_t b;
+    };
     static inline uint8_t CutoutToByte(bool on) {
         return on ? 255 : 0;  // normalized to 1.0 or 0.0; shader alpha-tests when vCutout > 0.5
     }
@@ -230,8 +243,10 @@ private:
         uint32_t baseIndex = 0;   // IBO offset of first index (in indices)
         uint32_t vertexCount = 0; // number of vertices in the VBO
         uint32_t indexCount = 0;  // number of indices in the IBO
+        bool needsFaceCull = false; // sfDarkBack or sfNeedVC
         bool hasTransparent = false; // Phase 2.3: model has sfTransparent blended faces
         float minX = 0.0f, maxX = 0.0f; // model-space footprint used by bounded ground-light instancing
+        float minY = 0.0f;
         float minZ = 0.0f, maxZ = 0.0f;
         unsigned int lastVertexUploadTime = 0; // animated scenery updates its shared mesh once per frame
     };
@@ -253,9 +268,17 @@ private:
     void BuildStaticMeshVertices(std::vector<StaticMeshVertex>& vertices, const TModel* mptr) const;
     void UpdateAnimatedStaticMesh(TModel* mptr);
     // Two RGBA8 texels per expanded vertex: light/fog/r/g, b/visible/0/0.
+    // Slots 0..kGlobalGroundLightSlots-1 (64 KiB) are reserved for the 256x256
+    // even-stride VMap.Light grid consumed by oversized ofGRNDLIGHT instances.
     struct ExactShade { uint8_t light, fog, r, g, b, visible, pad0, pad1; };
     static_assert(sizeof(ExactShade) == 8, "Exact shading must occupy two RGBA8 texels");
+    static constexpr size_t kGlobalGroundLightSlots = 8192;
     std::vector<ExactShade> m_exactShades;
+    bool m_needGlobalGroundLight = false;
+    int m_groundLightMinRow = 256;
+    int m_groundLightMaxRow = -1;
+    int m_groundLightMinCol = 256;
+    int m_groundLightMaxCol = -1;
     // Single-threaded placement scratch; contents never escape preparation.
     std::vector<Vector3d> m_exactPositionScratch;
     std::vector<ExactShade> m_exactVertexScratch;
@@ -264,6 +287,42 @@ private:
 #endif
     GLuint m_exactShadeBuffer = 0, m_exactShadeTexture = 0;
     GLint m_exactShadeLimit = 0;
+    // Shared GPU level-map textures and pocket-fog / terrain UBOs (bindings 1 & 2).
+    GLuint m_hmapTexture = 0;
+    GLuint m_fogsMapTexture = 0;
+    GLuint m_lmapTexture = 0;
+    GLuint m_tmapTexture = 0;
+    GLuint m_fmapTexture = 0;
+    GLuint m_wmapTexture = 0;
+    GLuint m_cloudDeltaTexture = 0;
+    GLuint m_waterWaveTexture = 0;
+    GLuint m_gpuFogUBO = 0;
+    GLuint m_gpuTerrainUBO = 0;
+    bool m_levelMapTexturesValid = false;
+    bool m_needGpuPocketFog = false;
+    int m_gpuFogLastTime = -1;
+    float m_gpuFogLastSunLight = -1.0f;
+    bool m_gpuFogTableDirty = true;
+    bool m_waterListUBODirty = true;
+    int m_cloudDeltaLastTime = -1;
+    bool m_cloudDeltaLastEnabled = false;
+    int m_waterWaveLastTime = -1;
+    float m_waterWaveLastAmp1 = -1.0f;
+    float m_waterWaveLastAmp2 = -1.0f;
+    float m_waterWaveLastAmp3 = -1.0f;
+    float m_waterWaveLastSpeed = -1.0f;
+    const void* m_waterWaveCachePtr = nullptr;
+    static constexpr int kGpuFogEntries = 256;
+    std::array<float, 8 + kGpuFogEntries * 8> m_gpuFogStaging{};
+    std::array<float, 1064> m_gpuTerrainStaging{};
+    void InitializeLevelMapResources();
+    void ShutdownLevelMapResources();
+    void InvalidateLevelMapResources();
+    void EnsureLevelMapTexturesUploaded();
+    void UpdateGpuPocketFogUBO();
+    void UpdateCloudDeltaTexture();
+    void UpdateWaterWaveTexture();
+    void UpdateGpuTerrainUBO();
     bool PopulateExactShadeInstance(ModelInstance& instance, const StaticMeshEntry& mesh,
                                     TModel* model, const Vector3d& pos, float fi);
     bool PopulateGroundLightInstance(ModelInstance& instance,
@@ -271,6 +330,12 @@ private:
                                      int worldCenterX,
                                      int worldCenterZ,
                                      int orientation) const;
+    bool PopulateGlobalGroundLightInstance(ModelInstance& instance,
+                                           const StaticMeshEntry& mesh,
+                                           int worldCenterX,
+                                           int worldCenterZ,
+                                           float worldBaseY,
+                                           int orientation);
     void EnsureStaticMeshCapacity(size_t vertexBytes, size_t indexBytes);
     void UpdatePerFrameUBO();
     void UpdatePerFrameUBO(const std::array<float, 16>& projection,
@@ -352,43 +417,30 @@ private:
                             float fadeStart, float fadeStartSq, float fadeEnd);
     // Phase 2: 2x2 chunked collection.  Reads a shared 3x3 grid of VMap
     // corners (9 reads for 4 tiles vs 16) and shared per-corner fog/alpha,
-    // then emits each child tile via EmitTerrainTile.  Falls back to four
-    // CollectTerrainTile calls when the block crosses a map/view-grid edge.
+    // then emits the visible child tiles. Falls back to individual calls
+    // when the block crosses a map/view-grid edge.
     void CollectTerrainChunk2x2(int x, int y,
                                 float fadeStart, float fadeStartSq, float fadeEnd);
     void RebuildOversizedObjectPlacements();
     void CollectOversizedMapObjects();
-    // Phase 2: shared per-tile cull + emit (back-plane / 4-corner frustum /
-    // distance / alpha-cull / texture emit / RenderObject).  The 4 EPoint
-    // corners must already have .Fog finalised; fog colours and alphas must
-    // already be computed by the caller.  Used by both the 1x1 and 2x2
-    // paths so their cull decisions stay byte-identical.
-    void EmitTerrainTile(int x, int y, float backR,
-                         const EPoint& v00, const EPoint& v10,
-                         const EPoint& v01, const EPoint& v11,
-                         const Vector3d& fog00, const Vector3d& fog10,
-                         const Vector3d& fog01, const Vector3d& fog11,
-                         float alpha00, float alpha10,
-                         float alpha01, float alpha11);
+    // The 1x1 and 2x2 paths share geometric culling before fog/alpha work,
+    // then share alpha culling and emission once those attributes are ready.
+    bool PassesTerrainTileGeometricCull(float backR, float viewDistanceSq,
+                                        const EPoint& v00, const EPoint& v10,
+                                        const EPoint& v01, const EPoint& v11);
+    void EmitVisibleTerrainTile(int x, int y,
+                                const EPoint& v00, const EPoint& v10,
+                                const EPoint& v01, const EPoint& v11,
+                                const Vector3d& fog00, const Vector3d& fog10,
+                                const Vector3d& fog01, const Vector3d& fog11,
+                                float alpha00, float alpha10,
+                                float alpha01, float alpha11);
     // Fast water tile collection: precomputed constants + squared-distance
     // alpha ramp + single FogsMap lookup per tile (~1ms saved at max dist).
     void CollectWaterTileFast(int x, int y, int r,
                               float viewDistanceSq,
                               float fadeStart, float fadeStartSq,
                               float fadeEnd, float fadeEndSq);
-    void AppendTerrainTriangle(const EPoint& v0,
-                               const EPoint& v1,
-                               const EPoint& v2,
-                               const Vector3d& fogColor0,
-                               const Vector3d& fogColor1,
-                               const Vector3d& fogColor2,
-                               int textureLayer,
-                               bool reverse,
-                               bool second,
-                               int direction,
-                               float alpha0 = 1.0f,
-                               float alpha1 = 1.0f,
-                               float alpha2 = 1.0f);
     void AppendWaterTriangle(const EPoint& v0,
                              const EPoint& v1,
                              const EPoint& v2,
@@ -410,7 +462,34 @@ private:
     // Terrain and water collection repeatedly request the same small set of
     // fog-volume colours during one frame. Cache the resolved colour by fog
     // index after the first lookup; the cache is reset in BeginTerrainFrame.
-    Vector3d GetCachedTerrainFogColor(int fogIndex);
+    struct PackedFogRGB {
+        uint8_t r;
+        uint8_t g;
+        uint8_t b;
+    };
+    void ResolveTerrainFogColor(int fogIndex);
+    Vector3d GetCachedTerrainFogColor(int fogIndex)
+    {
+        if (fogIndex < 0 || fogIndex >= static_cast<int>(m_terrainFogColorCache.size())) {
+            fogIndex = 0;
+        }
+        const size_t index = static_cast<size_t>(fogIndex);
+        if (!m_terrainFogColorValid[index]) {
+            ResolveTerrainFogColor(fogIndex);
+        }
+        return m_terrainFogColorCache[index];
+    }
+    PackedFogRGB GetCachedTerrainFogColorBytes(int fogIndex)
+    {
+        if (fogIndex < 0 || fogIndex >= static_cast<int>(m_terrainFogColorBytes.size())) {
+            fogIndex = 0;
+        }
+        const size_t index = static_cast<size_t>(fogIndex);
+        if (!m_terrainFogColorValid[index]) {
+            ResolveTerrainFogColor(fogIndex);
+        }
+        return m_terrainFogColorBytes[index];
+    }
     static Vector3d DecodeFogColor(int rgb);
     static bool IsWaterTriangleValid(const EPoint& v0, const EPoint& v1, const EPoint& v2, float backR);
     static float CalcWaterAlpha(const EPoint& vertex, float centerDistanceSq, float fadeStart, float fadeStartSq, float fadeEnd);
@@ -423,9 +502,52 @@ private:
     bool m_Initialized = false;
 
     GLShader m_terrainShader;
+    GLShader m_gpuTerrainShader;
+    GLuint m_gpuTerrainVAO = 0;
+    GLuint m_gpuTerrainTemplateVBO = 0;
+    GLuint m_gpuTerrainTemplateIBO = 0;
+    GLuint m_gpuTerrainChunkVBO = 0;
+    GLint m_locGpuTerrainPassMode = -1;
+    GLint m_locGpuTerrainSunDir = -1;
+    GLint m_locGpuTerrainSunVis = -1;
+    GLint m_locGpuTerrainFogScatter = -1;
+    GLint m_locGpuTerrainCamFogColor = -1;
+    GLint m_locGpuTerrainCamFogAmount = -1;
+    struct TerrainChunkMeta {
+        float minY = 0.0f;
+        float maxY = 0.0f;
+        float minWaterY = 0.0f;
+        float maxWaterY = 0.0f;
+        float maxObjectBoundR = 0.0f;
+        bool hasWater = false;
+        bool hasFog = false;
+        std::vector<Vector2di> objects;
+    };
+    struct ChunkInstance {
+        float originX = 0.0f;
+        float originY = 0.0f;
+    };
+    static constexpr int kTerrainChunkSize = 16;
+    static constexpr int kTerrainChunkDim = ctMapSize / kTerrainChunkSize; // 64
+    std::array<TerrainChunkMeta, kTerrainChunkDim * kTerrainChunkDim> m_terrainChunks{};
+    bool m_terrainChunksValid = false;
+    std::vector<ChunkInstance> m_visibleTerrainChunks;
+    std::vector<ChunkInstance> m_visibleWaterChunks;
+    std::vector<uint16_t> m_visibleObjectChunks;
+    bool InitializeGpuTerrainPipeline();
+    void ShutdownGpuTerrainPipeline();
+    void EnsureTerrainChunkGridBuilt();
+    void RenderGroundGpu();
+    void RenderTerrainGpu();
+    void RenderWaterGpu();
     unsigned int m_terrainVAO = 0;
     unsigned int m_terrainVBO = 0;
+    unsigned int m_terrainIBO = 0;
     unsigned int m_terrainTextureArray = 0;
+    // Number of 4-vertex quads the shared terrain index buffer can address.
+    // Index data is {0,1,2,0,2,3} offset by 4 per tile, so one static upload
+    // serves every view distance until the tile count grows past it.
+    size_t m_terrainIBOCapacityTiles = 0;
 
     // P-G1.4: optional persistent-mapped stream buffer for terrain/water.
     // Falls back to orphan + subdata when GL 4.4/ARB_buffer_storage is absent.
@@ -436,9 +558,18 @@ private:
     static constexpr size_t kTerrainStreamSlices = 6; // terrain+water over a 3-frame ring
     std::array<GLsync, kTerrainStreamSlices> m_terrainStreamFences{};
     size_t m_terrainStreamNextSlice = 0;
+    TerrainVertex* m_terrainWritePtr = nullptr;
+    size_t m_terrainWriteCapacity = 0;
+    size_t m_terrainActiveSlice = 0;
+    bool m_terrainWritingDirect = false;
+    static constexpr size_t kTerrainStageVertices = 256; // 8 KiB L1-resident burst buffer
+    TerrainVertex m_terrainStage[kTerrainStageVertices]{};
+    size_t m_terrainStageCount = 0;
+    void FlushTerrainStage();
     bool InitializeTerrainPersistentMapping(size_t sliceVertices);
     void ShutdownTerrainPersistentMapping();
     bool EnsureTerrainStreamCapacity(size_t neededVertices);
+    void EnsureTerrainIndexCapacity(size_t tileCount);
     void ConfigureTerrainVertexAttributes();
 
     GLShader m_modelShader;
@@ -467,11 +598,16 @@ private:
 
     // Scratch records used to reorder opaque/cutout instances without ever
     // separating the per-instance data from its (model, texture) key.
-    struct InstanceSortRecord {
-        ModelInstance data;
-        InstanceInfo info;
+    struct InstanceGroup {
+        const TModel* model;
+        GLuint texture;
+        uint32_t instanceStart;
+        uint32_t instanceCount;
     };
-    std::vector<InstanceSortRecord> m_instanceSortScratch;
+    std::vector<uint32_t> m_instanceOrderScratch;
+    std::vector<ModelInstance> m_instanceSortedData;
+    std::vector<InstanceInfo> m_instanceSortedInfo;
+    std::vector<InstanceGroup> m_instanceGroupsScratch;
 
     // Phase 2.3: instanced model rendering function.
     void RenderInstancedModels();
@@ -502,6 +638,14 @@ private:
     uint32_t m_staticMeshNextVertexOffset = 0;
     uint32_t m_staticMeshNextIndexOffset = 0;
     std::map<const TModel*, StaticMeshEntry> m_staticMeshCache;
+    // Direct per-slot cache for terrain map objects.  MObjects[ob] is stable
+    // for a level, so a surviving placement can skip the std::map lookups in
+    // UploadStaticMesh/UploadModelTexture.  Invalidated whenever either
+    // backing cache (or the GPU buffers behind them) is cleared.
+    std::array<const TModel*, 256> m_mapObjCachedModel{};
+    std::array<StaticMeshEntry, 256> m_mapObjCachedMesh{};
+    std::array<GLuint, 256> m_mapObjCachedTex{};
+    void InvalidateMapObjectCache();
     std::vector<StaticMeshVertex> m_animatedMeshScratch; // reused by once-per-model animation uploads
     // Phase 1.11: last-bound model texture, used to skip redundant
     // glBindTexture calls when consecutive buckets share a texture
@@ -515,6 +659,14 @@ private:
     // eliminates per-draw glGetUniformLocation lookups.
     int m_locModelTexture = -1;        // model shader: uModelTexture sampler
     int m_locModelTint = -1;           // model shader: uTintByFogColor
+    int m_locModelCamFogColor = -1;    // model shader: uCamFogColor
+    int m_locModelCamFogAmount = -1;   // model shader: uCamFogAmount
+    int m_locInstancedExactShade = -1;      // instanced shader: uExactShade
+    int m_locInstancedExactBaseVertex = -1; // instanced shader: uExactBaseVertex
+    int m_locInstancedCamFogColor = -1;     // instanced shader: uCamFogColor
+    int m_locInstancedCamFogAmount = -1;    // instanced shader: uCamFogAmount
+    int m_locInstancedUseGpuGroundLight = -1; // instanced shader: uUseGpuGroundLight
+    int m_locInstancedCloudsOn = -1;        // instanced shader: uCloudsOn
     int m_locSkyTexture = -1;          // sky shader: uSkyTexture
     int m_locSkyViewport = -1;         // sky shader: uViewport
     int m_locSkyVideoCenter = -1;      // sky shader: uVideoCenter
@@ -569,6 +721,35 @@ private:
     std::map<const TModel*, GLuint> m_modelTextureCache;
     std::map<const TBMPModel*, GLuint> m_bmpTextureCache;
     std::vector<ModelDrawItem> m_worldModelItems;
+    size_t m_worldModelItemCount = 0;
+    ModelDrawItem& PrepareWorldModelItemSlot();
+    void CommitWorldModelItem();
+    mutable std::vector<Vector3d> m_legacyTransformedScratch;
+    mutable std::vector<Vector3d> m_legacyUnrotatedScratch;
+    mutable std::vector<PackedFogByte> m_legacyFogByteScratch;
+    mutable std::vector<ModelClipVertex> m_legacyPolygonScratch;
+    struct LegacyBucketKey {
+        int pass = 0;
+        GLuint texture = 0;
+        bool additive = false;
+        bool operator<(const LegacyBucketKey& o) const {
+            if (pass != o.pass) return pass < o.pass;
+            if (texture != o.texture) return texture < o.texture;
+            if (pass == 2) return !additive && o.additive;
+            return false;
+        }
+        bool operator==(const LegacyBucketKey& o) const {
+            return pass == o.pass && texture == o.texture &&
+                   (pass != 2 || additive == o.additive);
+        }
+    };
+    struct LegacyBucket {
+        LegacyBucketKey key;
+        std::vector<ModelVertex> vertices;
+        size_t plannedSize = 0;
+    };
+    std::vector<LegacyBucket> m_legacyBuckets;
+    std::vector<ModelVertex> m_elementBatch;
     std::vector<const ModelDrawItem*> m_transparentModelItems;
     std::vector<Vector2di> m_objectList;
     std::vector<uint8_t> m_objectQueueMarks;
@@ -618,6 +799,7 @@ private:
     // count for the current ctViewR and only grows (never shrinks
     // within a session).  The count resets to 0 each frame.
     std::array<Vector3d, 256> m_terrainFogColorCache{};
+    std::array<PackedFogRGB, 256> m_terrainFogColorBytes{};
     std::array<uint8_t, 256> m_terrainFogColorValid{};
     std::unique_ptr<TerrainVertex[]> m_terrainVertices;
     size_t m_terrainVertexCapacity = 0;
@@ -626,7 +808,6 @@ private:
     struct TerrainPerfCounters {
         uint32_t chunkCandidates = 0;
         uint32_t tileCandidates = 0;
-        uint32_t coarseCulled = 0;
         uint32_t backCulled = 0;
         uint32_t frustumCulled = 0;
         uint32_t distanceCulled = 0;
@@ -657,6 +838,7 @@ private:
     // Phase 5: Cache IsUnderwater() once per frame to avoid ~500K
     // redundant global loads during the terrain walk.
     bool m_isUnderwater = false;
+    float m_underwaterFresnel = 0.0f;
 
     // Step 2: Model distance fade alpha (smoothstep curve).
     // Set before each model render call; used by BuildModelDrawItem

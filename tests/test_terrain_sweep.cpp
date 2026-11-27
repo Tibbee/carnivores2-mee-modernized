@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "TerrainSweep.h"
+#include "TerrainTileCull.h"
 #include <array>
 
 namespace {
@@ -96,6 +97,58 @@ TEST(TerrainSweep, MovingAcrossSnapCanReadPastOldSquare) {
     }
     EXPECT_TRUE(pastOldSquare);
     checkReads(b, rows);
+}
+
+TEST(TerrainTileCull, KeepsArea7HillsideWhenLookingUp) {
+    // Height samples from AREA7.MAP tile (264, 84), in 00, 10, 01, 11
+    // order. The tile has no object, so its post-load HMapO is zero.
+    // Keep the fixture local so the test does not require installed assets.
+    constexpr float toRad = 3.14159265358979323846f / 180.0f;
+    constexpr float pitch = -35.0f * toRad;
+    constexpr float yaw = 17.011f * toRad;
+    constexpr float aspect = 16.0f / 9.0f;
+    const float verticalK = FovScaleFromDegrees(49);
+    const float fovk = verticalK / aspect;
+    const float backR = (320.0f - 1024.0f * std::sin(pitch)) * (aspect / (4.0f / 3.0f));
+    constexpr float range = 96.0f * 256.0f;
+    const auto view = [=](float tileX, float height, float tileZ) {
+        const float x = tileX * 256.0f - 60416.0f;
+        const float y = height * ctHScale - 5852.0f;
+        const float z = tileZ * 256.0f - 26368.0f;
+        const float forward = z * std::cos(yaw) - x * std::sin(yaw);
+        return Vector3d{x * std::cos(yaw) + z * std::sin(yaw),
+                        y * std::cos(pitch) - forward * std::sin(pitch),
+                        forward * std::cos(pitch) + y * std::sin(pitch)};
+    };
+
+    const auto oldSample = view(264.5f, 0.0f, 84.5f);
+    ASSERT_LT(oldSample.z, 0.0f);
+    ASSERT_GT(std::fabs(oldSample.x) * fovk, -oldSample.z + 2.0f * backR + 2048.0f);
+
+    const auto center = view(264.5f, 196.5f, 84.5f);
+    ASSERT_LT(center.z, 0.0f);
+    ASSERT_NEAR(center.x * fovk / -center.z, 0.741f, 0.001f);
+    ASSERT_LT(std::fabs(center.y) * verticalK, -center.z);
+    EXPECT_EQ(terrain_tile::Classify(view(264, 185, 84), view(265, 208, 84),
+                                    view(264, 185, 85), view(265, 208, 85),
+                                    fovk, backR, range * range),
+              terrain_tile::Cull::Visible);
+}
+
+TEST(TerrainTileCull, SideRejectionRequiresAllCornersOutsideTheSamePlane) {
+    constexpr Vector3d left{-200, 0, -100};
+    constexpr Vector3d right{200, 0, -100};
+    constexpr Vector3d inside{0, 0, -100};
+
+    const auto classify = [](const Vector3d& a, const Vector3d& b,
+                             const Vector3d& c, const Vector3d& d) {
+        return terrain_tile::Classify(a, b, c, d, 1.0f, 0.0f, 1000000.0f);
+    };
+
+    EXPECT_EQ(classify(right, right, inside, right), terrain_tile::Cull::Visible);
+    EXPECT_EQ(classify(left, right, left, right), terrain_tile::Cull::Visible);
+    EXPECT_EQ(classify(right, right, right, right), terrain_tile::Cull::Side);
+    EXPECT_EQ(classify(left, left, left, left), terrain_tile::Cull::Side);
 }
 
 TEST(TerrainSweep, RowSpanUnionsEmptyAndDisjointRanges) {

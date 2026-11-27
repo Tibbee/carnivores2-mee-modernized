@@ -111,8 +111,7 @@ void GLRenderer::Render_Cross(int x, int y)
     ApplyFlashlightUniforms(m_modelShader.GetProgramID(), false);
     if (moonlit) {
         glUniform1f(m_locModelTint, 0.0f);
-        const GLint camFog = glGetUniformLocation(m_modelShader.GetProgramID(), "uCamFogAmount");
-        if (camFog >= 0) glUniform1f(camFog, 0.0f);
+        if (m_locModelCamFogAmount >= 0) glUniform1f(m_locModelCamFogAmount, 0.0f);
     }
 
     glDisable(GL_DEPTH_TEST);

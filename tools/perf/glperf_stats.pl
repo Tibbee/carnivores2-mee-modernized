@@ -53,7 +53,7 @@ sub summarize {
             my $value = 0 + $text;
             isfinite($value) or die "$file:$line_number: nonfinite $columns[$i]\n";
             my $sentinel = $columns[$i] eq 'gpu_ms' || $columns[$i] =~ /_gpu_ms\z/ ||
-                $columns[$i] eq 'previous_frame_interval_ms' || $columns[$i] eq 'previous_swap_ms';
+                $columns[$i] =~ /\A(?:previous_frame_interval_ms|previous_swap_ms|terrain_emitted_tiles|terrain_vertices)\z/;
             next if $sentinel && $value == -1;
             $value >= 0 or die "$file:$line_number: negative $columns[$i]\n";
             push @{$data{$columns[$i]}}, $value;

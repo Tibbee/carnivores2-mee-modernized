@@ -4,6 +4,7 @@
 
 #include "Hunt.h"
 #include "Core/TerrainSweep.h"
+#include "Core/WaterWaveCache.h"
 #include "GLRenderer.h"
 #include "Renderer/GLUtils.h"
 
@@ -42,8 +43,136 @@ void GLRenderer::BeginWaterFrame()
     m_waterUsedLayers.fill(false);
 }
 
+void GLRenderer::UpdateWaterWaveTexture()
+{
+    if (!m_waterWaveTexture || !m_waterWaveCachePtr) {
+        return;
+    }
+
+    const bool waveChanged = m_waterWaveLastTime != RealTime ||
+                             m_waterWaveLastAmp1 != WWave1Amp ||
+                             m_waterWaveLastAmp2 != WWave2Amp ||
+                             m_waterWaveLastAmp3 != WWave3Amp ||
+                             m_waterWaveLastSpeed != WWaveSpeed;
+    if (!waveChanged) {
+        return;
+    }
+
+    const auto* waves = static_cast<const water_wave::Cache*>(m_waterWaveCachePtr);
+    float texels[32 * 32 * 4];
+    for (int wy = 0; wy < 32; ++wy) {
+        for (int wx = 0; wx < 32; ++wx) {
+            const water_wave::Surface& s = waves->surface[wy][wx];
+            const size_t idx = (static_cast<size_t>(wy) * 32 + static_cast<size_t>(wx)) * 4;
+            texels[idx + 0] = s.wx[0] + s.wx[1] + s.wx[2];
+            texels[idx + 1] = s.wy[0] + s.wy[1] + s.wy[2];
+            texels[idx + 2] = s.wz[0] + s.wz[1] + s.wz[2];
+            texels[idx + 3] = waves->lighting[wy][wx];
+        }
+    }
+
+    glBindTexture(GL_TEXTURE_2D, m_waterWaveTexture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 32, 32, GL_RGBA, GL_FLOAT, texels);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    m_waterWaveLastTime = RealTime;
+    m_waterWaveLastAmp1 = WWave1Amp;
+    m_waterWaveLastAmp2 = WWave2Amp;
+    m_waterWaveLastAmp3 = WWave3Amp;
+    m_waterWaveLastSpeed = WWaveSpeed;
+}
+
+void GLRenderer::RenderWaterGpu()
+{
+    if (m_visibleWaterChunks.empty()) {
+        return;
+    }
+
+    EnsureTerrainTextureArray();
+    for (int wi = 0; wi < 256; ++wi) {
+        const int layer = WaterList[wi].tindex;
+        if (layer >= 0 && layer < kMaxTerrainTextureLayers && Textures[layer] &&
+            m_uploadedTerrainTextures[layer] != Textures[layer].get()) {
+            UploadTerrainLayer(layer, *Textures[layer]);
+            m_uploadedTerrainTextures[layer] = Textures[layer].get();
+        }
+    }
+
+    EnsureLevelMapTexturesUploaded();
+    UpdateWaterWaveTexture();
+    UpdateGpuPocketFogUBO();
+    UpdateGpuTerrainUBO();
+
+    const auto projection = BuildLegacyProjection();
+    UpdatePerFrameUBO(projection, 1.0f,
+                      static_cast<float>((ctViewR - 8) << 8),
+                      256.0f * static_cast<float>(ctViewR - 4),
+                      3.0f);
+    m_gpuTerrainShader.Use();
+
+    ApplyNightLightingUniforms(m_gpuTerrainShader.GetProgramID());
+    ApplyFlashlightUniforms(m_gpuTerrainShader.GetProgramID(), true);
+
+    if (m_locGpuTerrainFogScatter >= 0) {
+        glUniform1f(m_locGpuTerrainFogScatter, 0.0f);
+    }
+    if (m_locGpuTerrainCamFogColor >= 0 && m_locGpuTerrainCamFogAmount >= 0) {
+        glUniform3f(m_locGpuTerrainCamFogColor, m_camEnvelopeColor.x, m_camEnvelopeColor.y, m_camEnvelopeColor.z);
+        glUniform1f(m_locGpuTerrainCamFogAmount, m_camEnvelopeAmount);
+    }
+    if (m_locGpuTerrainPassMode >= 0) {
+        glUniform1i(m_locGpuTerrainPassMode, 2);
+    }
+#ifdef GL_PERF_HOOKS
+    GL_PERF_STATE_CHANGE();
+#endif
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m_terrainTextureArray);
+#ifdef GL_PERF_HOOKS
+    GL_PERF_TEXTURE_BIND(m_terrainTextureArray);
+#endif
+    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, m_hmapTexture);
+    glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, m_lmapTexture);
+    glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, m_tmapTexture);
+    glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, m_fmapTexture);
+    glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, m_fogsMapTexture);
+    glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, m_cloudDeltaTexture);
+    glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, m_wmapTexture);
+    glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, m_waterWaveTexture);
+    glActiveTexture(GL_TEXTURE0);
+
+    const GLsizeiptr chunkBytes = static_cast<GLsizeiptr>(m_visibleWaterChunks.size() * sizeof(ChunkInstance));
+    glBindBuffer(GL_ARRAY_BUFFER, m_gpuTerrainChunkVBO);
+    glBufferData(GL_ARRAY_BUFFER, chunkBytes, nullptr, GL_STREAM_DRAW);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, chunkBytes, m_visibleWaterChunks.data());
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    glBindVertexArray(m_gpuTerrainVAO);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    {
+        GL_PERF_SCOPE("Water_Draw");
+        glDrawElementsInstanced(GL_TRIANGLES, kTerrainChunkSize * kTerrainChunkSize * 6,
+                                GL_UNSIGNED_INT, nullptr,
+                                static_cast<GLsizei>(m_visibleWaterChunks.size()));
+    }
+#ifdef GL_PERF_HOOKS
+    GL_PERF_DRAW(static_cast<uint32_t>(m_visibleWaterChunks.size() * kTerrainChunkSize * kTerrainChunkSize * 2));
+#endif
+    SetWaterAlphaFade(0.0f, static_cast<float>((ctViewR - 8) << 8), 256.0f * static_cast<float>(ctViewR - 4), 3.0f);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glBindVertexArray(0);
+}
+
 void GLRenderer::RenderWaterSurface()
 {
+    if (IsGpuTerrainActive()) {
+        RenderWaterGpu();
+        return;
+    }
     if (m_waterVertexCount == 0) {
         return;
     }
@@ -177,7 +306,7 @@ void GLRenderer::AppendWaterTriangle(const EPoint& v0,
         m_waterUsedLayers[textureLayer] = true;
     }
 
-    // Phase 1.5: same uint8 packing as AppendTerrainTriangle. v0.Fog
+    // Phase 1.5: same uint8 packing as the terrain quad emission. v0.Fog
     // is in 0..200 from CalcFogLevel (clamped to FLimit, typically
     // 200) and the old shader divided it by 255, so the uint8 packing
     // matches byte-for-byte.
@@ -227,8 +356,10 @@ void GLRenderer::CollectWaterTileFast(int x, int y, int r,
         return;
     }
 
-    if (!((FMap[y][x] & fmWaterA) && (FMap[y][x + 1] & fmWaterA) &&
-          (FMap[y + 1][x] & fmWaterA) && (FMap[y + 1][x + 1] & fmWaterA))) {
+    const unsigned short* fmapRow0 = FMap[y];
+    const unsigned short* fmapRow1 = FMap[y + 1];
+    if (!((fmapRow0[x] & fmWaterA) && (fmapRow0[x + 1] & fmWaterA) &&
+          (fmapRow1[x] & fmWaterA) && (fmapRow1[x + 1] & fmWaterA))) {
         return;
     }
 
@@ -243,33 +374,17 @@ void GLRenderer::CollectWaterTileFast(int x, int y, int r,
         return;
     }
 
-    // Coarse frustum pre-test: same as CollectTerrainTile, but using
-    // HMapO as a rough height proxy for the water surface (water level
-    // is typically close to terrain height).  Skips 4 VMap2 reads for
-    // tiles outside the horizontal frustum.
-    // Uses a generous margin to avoid false rejects.
-    // SAFEGUARD: only reject when cz < 0 (see terrain for rationale).
-    {
-        const float wx = static_cast<float>(x * 256 + 128) - CameraX;
-        const float wz = static_cast<float>(y * 256 + 128) - CameraZ;
-        const float wy = static_cast<float>(HMapO[y][x]) * ctHScale - CameraY;
-        const float cx  = wx * ca + wz * sa;
-        const float cz1 = wz * ca - wx * sa;
-        const float cz  = cz1 * cb + wy * sb;
-        if (cz < 0.0f && std::fabs(cx * FOVK) > -cz + BackViewR * 2.0f + 2048.0f) {
-            return;
-        }
-    }
-
 #ifdef GL_PERF_HOOKS
     if (CamSpin && !terrain_sweep::footprintRefreshed(localX, localY, 1)) {
         DoHalt("Stale water precache footprint");
     }
 #endif
-    EPoint v00 = VMap2[localY][localX];
-    EPoint v10 = VMap2[localY][localX + 1];
-    EPoint v01 = VMap2[localY + 1][localX];
-    EPoint v11 = VMap2[localY + 1][localX + 1];
+    const EPoint* vRow0 = &VMap2[localY][localX];
+    const EPoint* vRow1 = &VMap2[localY + 1][localX];
+    const EPoint& v00 = vRow0[0];
+    const EPoint& v10 = vRow0[1];
+    const EPoint& v01 = vRow1[0];
+    const EPoint& v11 = vRow1[1];
 
     const float xx = (v00.v.x + v11.v.x) * 0.5f;
     const float yy = (v00.v.y + v11.v.y) * 0.5f;
@@ -284,7 +399,7 @@ void GLRenderer::CollectWaterTileFast(int x, int y, int r,
         return;
     }
 
-    const float fadeEnabled = (!m_isUnderwater && centerDistanceSq > fadeStartSq) ? 1.0f : 0.0f;
+    const uint8_t fadeByte = (!m_isUnderwater && centerDistanceSq > fadeStartSq) ? 255 : 0;
 
     float a00 = Clamp01(v00.ALPHA / 255.0f);
     float a10 = Clamp01(v10.ALPHA / 255.0f);
@@ -304,28 +419,7 @@ void GLRenderer::CollectWaterTileFast(int x, int y, int r,
     // For a flat water surface, the Fresnel effect depends on the camera's
     // pitch angle (how much you're looking up/down), not per-tile position.
     if (m_isUnderwater) {
-        // Calculate the camera's view direction relative to water surface normal
-        // Water surface normal is (0, 1, 0) in world space
-        // Camera forward direction in world space:
-        //   x = sin(CameraAlpha) * cos(CameraBeta)
-        //   y = -sin(CameraBeta)  (negative because positive beta = looking down)
-        //   z = cos(CameraAlpha) * cos(CameraBeta)
-        //
-        // ndotv = dot(viewDir, surfaceNormal) = -sin(CameraBeta)
-        // When looking straight up (CameraBeta = -PI/2): ndotv = 1.0 (transparent)
-        // When looking horizontal (CameraBeta = 0): ndotv = 0.0 (opaque)
-        // When looking down (CameraBeta = PI/2): ndotv = -1.0 (behind surface)
-
-        // Clamp ndotv to [0, 1]:
-        // - When looking up: ndotv > 0, Fresnel applies normally
-        // - When looking horizontal: ndotv = 0, Fresnel = 1.0 (opaque)
-        // - When looking down: ndotv < 0, clamps to 0, stays opaque
-        // This creates a smooth transition with no discontinuity
-        float ndotv = (std::max)(0.0f, -std::sin(CameraBeta));
-
-        // Schlick Fresnel: ndotv=1 (zenith) -> fresnel≈0 (transparent)
-        //                  ndotv=0 (horizon/down) -> fresnel≈1 (opaque)
-        float fresnel = 0.03f + 0.97f * std::pow(1.0f - ndotv, 4.0f);
+        const float fresnel = m_underwaterFresnel;
 
         // Blend base alpha toward 1.0 based on Fresnel
         a00 = Clamp01(a00 + (1.0f - a00) * fresnel);
@@ -337,21 +431,52 @@ void GLRenderer::CollectWaterTileFast(int x, int y, int r,
     // Single FogsMap lookup for the tile center (water is flat; per-corner
     // fog precision is invisible, saves 3 FogsMap lookups per tile). The
     // resolved colour is shared with terrain collection for this frame.
-    const Vector3d fogTile = GetCachedTerrainFogColor(GetFogIndexForMapPoint(x, y));
+    const int waterFogIdx = FogsMap[(y & (ctMapSize - 1)) >> 1][(x & (ctMapSize - 1)) >> 1];
+    const PackedFogRGB fogRgb = GetCachedTerrainFogColorBytes(waterFogIdx);
+
+    const uint8_t l00 = Light255ToByte(v00.Light);
+    const uint8_t l10 = Light255ToByte(v10.Light);
+    const uint8_t l01 = Light255ToByte(v01.Light);
+    const uint8_t l11 = Light255ToByte(v11.Light);
+    const uint8_t f00 = Light255ToByte(v00.Fog);
+    const uint8_t f10 = Light255ToByte(v10.Fog);
+    const uint8_t f01 = Light255ToByte(v01.Fog);
+    const uint8_t f11 = Light255ToByte(v11.Fog);
+    const uint8_t ab00 = Float01ToByte(a00);
+    const uint8_t ab10 = Float01ToByte(a10);
+    const uint8_t ab01 = Float01ToByte(a01);
+    const uint8_t ab11 = Float01ToByte(a11);
+    const float layer = static_cast<float>(textureLayer);
+
+    auto emitTri = [&](const EPoint& p0, uint8_t lp0, uint8_t fp0, uint8_t ap0,
+                       const EPoint& p1, uint8_t lp1, uint8_t fp1, uint8_t ap1,
+                       const EPoint& p2, uint8_t lp2, uint8_t fp2, uint8_t ap2,
+                       bool second) {
+        const auto& uv = TerrainUV::Get(false, second, 0);
+        TerrainVertex* dst = m_waterVertices.get() + m_waterVertexCount;
+        dst[0] = {p0.v.x, p0.v.y, p0.v.z, uv[0].x, uv[0].y, layer,
+                  lp0, fp0, ap0, fadeByte, fogRgb.r, fogRgb.g, fogRgb.b, 0};
+        dst[1] = {p1.v.x, p1.v.y, p1.v.z, uv[1].x, uv[1].y, layer,
+                  lp1, fp1, ap1, fadeByte, fogRgb.r, fogRgb.g, fogRgb.b, 0};
+        dst[2] = {p2.v.x, p2.v.y, p2.v.z, uv[2].x, uv[2].y, layer,
+                  lp2, fp2, ap2, fadeByte, fogRgb.r, fogRgb.g, fogRgb.b, 0};
+        m_waterVertexCount += 3;
+        m_waterUsedLayers[textureLayer] = true;
+    };
 
     if (a00 > 0.0f || a10 > 0.0f || a11 > 0.0f) {
         if (IsWaterTriangleValid(v00, v10, v11, BackViewR)) {
-            AppendWaterTriangle(v00, v10, v11,
-                               fogTile, fogTile, fogTile,
-                               textureLayer, false, false, 0, a00, a10, a11, fadeEnabled);
+            emitTri(v00, l00, f00, ab00,
+                    v10, l10, f10, ab10,
+                    v11, l11, f11, ab11, false);
         }
     }
 
     if (a00 > 0.0f || a11 > 0.0f || a01 > 0.0f) {
         if (IsWaterTriangleValid(v00, v11, v01, BackViewR)) {
-            AppendWaterTriangle(v00, v11, v01,
-                               fogTile, fogTile, fogTile,
-                               textureLayer, false, true, 0, a00, a11, a01, fadeEnabled);
+            emitTri(v00, l00, f00, ab00,
+                    v11, l11, f11, ab11,
+                    v01, l01, f01, ab01, true);
         }
     }
 }
@@ -421,7 +546,7 @@ void GLRenderer::RenderWCircles()
         // Build the draw item directly with additive=true. We can't go through
         // RenderModelClip / RenderModelClipWater because the public IRenderer
         // overrides don't expose the additive flag (other renderers don't need it).
-        ModelDrawItem item;
+        ModelDrawItem& item = PrepareWorldModelItemSlot();
         const bool closeEnough = fabs(rpos.z) + fabs(rpos.x) < 1000.0f;
         if (!BuildModelDrawItem(item, WCircleModel.mptr.get(),
                                 rpos.x, rpos.y, rpos.z, 250, 0, 0, CameraBeta,
@@ -432,7 +557,7 @@ void GLRenderer::RenderWCircles()
         if (!item.texture) {
             continue;
         }
-        m_worldModelItems.push_back(std::move(item));
+        CommitWorldModelItem();
     }
 
     GlassL = 0;  // reset for subsequent pass

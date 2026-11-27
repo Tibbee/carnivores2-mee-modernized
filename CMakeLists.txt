@@ -440,6 +440,7 @@ if(MSVC AND C2_BUILD_TESTS)
         tests/test_water_object_visibility.cpp
         tests/test_water_wave_fade.cpp
         tests/test_water_wave_cache.cpp
+        tests/test_renderer_perf_math.cpp
     )
     target_include_directories(Carnivores2Tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Hunt

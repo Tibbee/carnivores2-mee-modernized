@@ -669,18 +669,6 @@ void RenderModelClipEnvMap(TModel* mptr, float x0, float y0, float z0,
 // 2D rendering (called from DrawPostObjects, Interface.cpp)
 // ============================================================================
 
-// Convert 565 to 555 format for lpVideoBuf (16-bit BI_RGB DIB)
-static inline WORD Conv565to555(WORD c) {
-    // 565: RRRRRGGGGGGBBBBB
-    // 555: XRRRRRGGGGGBBBBB
-    // Split 565 into components
-    int r = (c >> 11) & 0x1F;
-    int g = (c >> 5) & 0x3F;
-    int b = c & 0x1F;
-    // Pack as 555 (drop lowest G bit)
-    return (r << 10) | ((g >> 1) << 5) | b;
-}
-
 // Scaled nearest-neighbour copy of a picture into lpVideoBuf. Kept separate
 // from DrawScaledPicture (which routes to the GPU texture directly) so the map
 // background lands in the same HUD buffer as the dots/circles drawn below,

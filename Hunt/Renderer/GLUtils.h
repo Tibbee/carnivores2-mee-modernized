@@ -7,6 +7,7 @@
 #include "Core/MathTypes.h"
 #include "Core/Constants.h"
 #include "Core/EngineAPI.h"
+#include "Core/TerrainFog.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -65,9 +66,39 @@ int ApplySunFogColourShift(int fogRGB, float sunLight);
 Vector3d GetFogColor();
 Vector3d GetDistanceFogColor();
 int GetFogIndexForMapPoint(int mapX, int mapY);
-Vector2df DecodeLegacyFaceUV(float tx, float ty, int texHeight);
-Vector3d TransformModelVertex(const TPoint3d& source, float x0, float y0, float z0, float ca, float sa, float cb, float sb);
-bool ShouldCullModelFace(WORD flags, const Vector3d& p0, const Vector3d& p1, const Vector3d& p2);
+inline Vector2df DecodeLegacyFaceUV(float tx, float ty, int texHeight)
+{
+    const float h = static_cast<float>((texHeight > 1) ? texHeight : 1);
+    return { tx / 256.0f, ty / h };
+}
+
+inline Vector3d TransformModelVertex(const TPoint3d& source, float x0, float y0, float z0, float cosYaw, float sinYaw, float cosPitch, float sinPitch)
+{
+    Vector3d outPos;
+    outPos.x = source.x * cosYaw + source.z * sinYaw + x0;
+    const float vz = source.z * cosYaw - source.x * sinYaw;
+    outPos.y = source.y * cosPitch - vz * sinPitch + y0;
+    outPos.z = vz * cosPitch + source.y * sinPitch + z0;
+    return outPos;
+}
+
+inline bool ShouldCullModelFace(WORD flags, const Vector3d& p0, const Vector3d& p1, const Vector3d& p2)
+{
+    if ((flags & (sfDarkBack | sfNeedVC)) == 0) {
+        return false;
+    }
+
+    const Vector3d edge1 = {p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
+    const Vector3d edge2 = {p2.x - p0.x, p2.y - p0.y, p2.z - p0.z};
+    const Vector3d normal = {
+        edge1.y * edge2.z - edge1.z * edge2.y,
+        edge1.z * edge2.x - edge1.x * edge2.z,
+        edge1.x * edge2.y - edge1.y * edge2.x
+    };
+
+    const float facing = normal.x * p0.x + normal.y * p0.y + normal.z * p0.z;
+    return facing < 0.0f;
+}
 float DistanceToWaterPlane(const Vector3d& position);
 ModelClipVertex InterpolateClipVertex(const ModelClipVertex& a, const ModelClipVertex& b, float t);
 void ClipTriangleAgainstWater(const ModelClipVertex& a,
@@ -116,14 +147,24 @@ __forceinline FogSample SampleFogAtPointInline(const Vector3d& point, bool disab
             fl = (d + fog.Transp * 0.5f) / fog.Transp;
         }
 
-        const float extinction = 1.0f - std::exp(-CameraWaterDepthFactor * 3.5f);
-        fl *= 1.0f + extinction * 0.5f;
+        static bool uwInit = false;
+        static float uwLastDepth = -1.0f;
+        static float uwExt35 = 0.0f;
+        static float uwExt20 = 0.0f;
+        if (!uwInit || CameraWaterDepthFactor != uwLastDepth) {
+            uwExt35 = 1.0f - std::exp(-CameraWaterDepthFactor * 3.5f);
+            uwExt20 = 1.0f - std::exp(-CameraWaterDepthFactor * 2.0f);
+            uwLastDepth = CameraWaterDepthFactor;
+            uwInit = true;
+        }
+
+        fl *= 1.0f + uwExt35 * 0.5f;
 
         const float vertDepth = (std::max)(0.0f, fog.YBegin * ctHScale - (point.y + CameraY));
         const float vertFactor = std::clamp(vertDepth / 512.0f, 0.0f, 1.0f);
         fl *= 1.0f + vertFactor * 2.5f;
 
-        const float capBoost = (1.0f - std::exp(-CameraWaterDepthFactor * 2.0f)) * 50.0f;
+        const float capBoost = uwExt20 * 50.0f;
         fl = (std::min)(fl, fog.FLimit + capBoost);
 
         const float amount = std::clamp(fl / 255.0f, 0.0f, (fog.FLimit + capBoost) / 255.0f);
@@ -158,10 +199,50 @@ __forceinline FogSample SampleFogAtPointInline(const Vector3d& point, bool disab
 }
 
 // Terrain / water helpers
-float VertexDistanceSq(const Vector3d& v);
-float CalcTerrainAlpha(float distanceSq, float fadeStart, float fadeStartSq, float fadeEnd);
-// Phase 5: overload with cached isUnderwater to avoid per-call global load
-float CalcTerrainAlpha(float distanceSq, float fadeStart, float fadeStartSq, float fadeEnd, bool isUnderwater);
-float GetTerrainFogAmountForMapPoint(int fogIndex, int legacyFog);
-// Phase 5: overload with cached isUnderwater
-float GetTerrainFogAmountForMapPoint(int fogIndex, int legacyFog, bool isUnderwater);
+inline float VertexDistanceSq(const Vector3d& point)
+{
+    return point.x * point.x + point.y * point.y + point.z * point.z;
+}
+
+// Phase 5: overload with cached isUnderwater to avoid per-call global load.
+inline float CalcTerrainAlpha(float distanceSq, float fadeStart, float fadeStartSq, float fadeEnd, bool isUnderwater)
+{
+    (void)fadeStart;
+    if (isUnderwater) {
+        return 1.0f;
+    }
+
+    if (distanceSq <= fadeStartSq) {
+        return 1.0f;
+    }
+
+    const float maxDist = fadeEnd + 765.0f;
+    const float maxDistSq = maxDist * maxDist;
+    if (distanceSq >= maxDistSq) {
+        return 0.0f;
+    }
+
+    const float distance = std::sqrt(distanceSq);
+    const float fadeZone = maxDist - fadeEnd;
+    const float t = std::clamp((distance - fadeEnd) / fadeZone, 0.0f, 1.0f);
+    if (fadeZone < 256.0f) {
+        return 1.0f - t;
+    }
+    return 1.0f - (t * t * (3.0f - 2.0f * t));
+}
+
+inline float CalcTerrainAlpha(float distanceSq, float fadeStart, float fadeStartSq, float fadeEnd)
+{
+    return CalcTerrainAlpha(distanceSq, fadeStart, fadeStartSq, fadeEnd, IsUnderwater());
+}
+
+inline float GetTerrainFogAmountForMapPoint(int fogIndex, int legacyFog, bool isUnderwater)
+{
+    return ResolveTerrainFogAmount(fogIndex, legacyFog, FOGON != 0,
+        isUnderwater, CAMERAINFOG != 0, CameraFogI);
+}
+
+inline float GetTerrainFogAmountForMapPoint(int fogIndex, int legacyFog)
+{
+    return GetTerrainFogAmountForMapPoint(fogIndex, legacyFog, IsUnderwater());
+}

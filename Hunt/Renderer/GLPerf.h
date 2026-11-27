@@ -97,8 +97,8 @@ void glperf_note_terrain_workload(uint32_t chunkCandidates,
                                  uint32_t frustumCulled,
                                  uint32_t distanceCulled,
                                  uint32_t alphaCulled,
-                                 uint32_t emittedTiles,
-                                 uint32_t vertices,
+                                 int32_t emittedTiles, // -1 if shader survivors are unmeasured
+                                 int32_t vertices,
                                  uint32_t precachePoints,
                                  uint32_t precacheWaterCells,
                                  uint32_t precacheFogOn);
@@ -136,8 +136,8 @@ private:
 #define GL_PERF_TERRAIN_WORKLOAD(chunks, candidates, coarse, back, frustum, distance, alpha, emitted, vertices, precachePoints, precacheWater, precacheFogOn) \
     ::glperf_note_terrain_workload(static_cast<uint32_t>(chunks), static_cast<uint32_t>(candidates), \
         static_cast<uint32_t>(coarse), static_cast<uint32_t>(back), static_cast<uint32_t>(frustum), \
-        static_cast<uint32_t>(distance), static_cast<uint32_t>(alpha), static_cast<uint32_t>(emitted), \
-        static_cast<uint32_t>(vertices), static_cast<uint32_t>(precachePoints), \
+        static_cast<uint32_t>(distance), static_cast<uint32_t>(alpha), static_cast<int32_t>(emitted), \
+        static_cast<int32_t>(vertices), static_cast<uint32_t>(precachePoints), \
         static_cast<uint32_t>(precacheWater), static_cast<uint32_t>(precacheFogOn))
 #define GL_PERF_TEXTURE_BIND(h)     ::glperf_note_texture_bind(static_cast<uint32_t>(h))
 #define GL_PERF_STATE_CHANGE()      ::glperf_note_state_change()

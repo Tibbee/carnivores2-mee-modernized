@@ -21,6 +21,7 @@
 
 #include "Renderer/GLUtils.h"
 #include "Core/TerrainFog.h"
+#include "Core/RendererPerfHelpers.h"
 #include "Core/WaterColor.h"  // water-colour-aware depth modulation
 #include "Core/UnattendedCapture.h"
 #include "Workbench/WorkbenchUI.h"
@@ -258,6 +259,10 @@ bool GLRenderer::Initialize()
         return false;
     }
 
+    if (!m_gpuTerrainShader.LoadFromFile("shaders/gpu_terrain.vert", "shaders/terrain.frag")) {
+        LOG_WARN("GPU terrain shader failed to load; using CPU terrain path");
+    }
+
     if (!InitializeTerrainPipeline()) {
         return false;
     }
@@ -279,17 +284,58 @@ bool GLRenderer::Initialize()
 
     InitializeSkyPipeline();
     InitializeHudPipeline();
+    InitializeLevelMapResources();
+    InitializeGpuTerrainPipeline();
 
     m_modelShader.Use();
     glUniform1i(glGetUniformLocation(m_modelShader.GetProgramID(), "uModelTexture"), 0);
     glUniform1f(glGetUniformLocation(m_modelShader.GetProgramID(), "uTintByFogColor"), 0.0f);
 
-    // Phase 2.3: set instanced model shader's texture uniform.
+    // Phase 2.3: set instanced model shader's texture uniforms.
     m_instancedModelShader.Use();
     glUniform1i(glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uModelTexture"), 0);
+    {
+        const GLint locHMap = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uHMap");
+        if (locHMap >= 0) {
+            glUniform1i(locHMap, 2);
+        }
+        const GLint locFogsMap = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uFogsMap");
+        if (locFogsMap >= 0) {
+            glUniform1i(locFogsMap, 3);
+        }
+        const GLint locLMap = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uLMap");
+        if (locLMap >= 0) {
+            glUniform1i(locLMap, 4);
+        }
+        const GLint locCloudDelta = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uCloudDelta");
+        if (locCloudDelta >= 0) {
+            glUniform1i(locCloudDelta, 5);
+        }
+    }
 
     m_terrainShader.Use();
     glUniform1i(glGetUniformLocation(m_terrainShader.GetProgramID(), "uTerrainArray"), 0);
+
+    if (m_gpuTerrainShader.IsValid()) {
+        const GLuint gpuProg = m_gpuTerrainShader.GetProgramID();
+        m_gpuTerrainShader.Use();
+        const struct { const char* name; GLint unit; } samplers[] = {
+            {"uTerrainArray", 0}, {"uHMap", 1}, {"uLMap", 2}, {"uTMap1", 3},
+            {"uFMap", 4}, {"uFogsMap", 5}, {"uCloudDelta", 6}, {"uWMap", 7}, {"uWaterWave", 8}
+        };
+        for (const auto& s : samplers) {
+            const GLint loc = glGetUniformLocation(gpuProg, s.name);
+            if (loc >= 0) {
+                glUniform1i(loc, s.unit);
+            }
+        }
+        m_locGpuTerrainPassMode = glGetUniformLocation(gpuProg, "uGpuPassMode");
+        m_locGpuTerrainSunDir = glGetUniformLocation(gpuProg, "uSunDirection");
+        m_locGpuTerrainSunVis = glGetUniformLocation(gpuProg, "uSunVisibility");
+        m_locGpuTerrainFogScatter = glGetUniformLocation(gpuProg, "uFogScatter");
+        m_locGpuTerrainCamFogColor = glGetUniformLocation(gpuProg, "uCamFogColor");
+        m_locGpuTerrainCamFogAmount = glGetUniformLocation(gpuProg, "uCamFogAmount");
+    }
 
     Vector3d fogColor = GetDistanceFogColor();
     glClearColor(fogColor.x, fogColor.y, fogColor.z, 1.0f);
@@ -317,9 +363,35 @@ bool GLRenderer::Initialize()
         if (perFrameBlock_sky != GL_INVALID_INDEX) {
             glUniformBlockBinding(m_skyShader.GetProgramID(), perFrameBlock_sky, 0);
         }
+        if (m_gpuTerrainShader.IsValid()) {
+            const GLuint perFrameBlock_gpuTerrain = glGetUniformBlockIndex(m_gpuTerrainShader.GetProgramID(), "PerFrame");
+            if (perFrameBlock_gpuTerrain != GL_INVALID_INDEX) {
+                glUniformBlockBinding(m_gpuTerrainShader.GetProgramID(), perFrameBlock_gpuTerrain, 0);
+            }
+        }
         // Bind the UBO to binding 0 once. The binding persists for the
         // program's lifetime; we update the data with glBufferSubData.
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, m_perFrameUBO);
+    }
+    if (m_gpuFogUBO) {
+        const GLuint gpuFogBlock = glGetUniformBlockIndex(m_instancedModelShader.GetProgramID(), "GpuPocketFog");
+        if (gpuFogBlock != GL_INVALID_INDEX) {
+            glUniformBlockBinding(m_instancedModelShader.GetProgramID(), gpuFogBlock, 1);
+        }
+        if (m_gpuTerrainShader.IsValid()) {
+            const GLuint gpuFogBlockTerrain = glGetUniformBlockIndex(m_gpuTerrainShader.GetProgramID(), "GpuPocketFog");
+            if (gpuFogBlockTerrain != GL_INVALID_INDEX) {
+                glUniformBlockBinding(m_gpuTerrainShader.GetProgramID(), gpuFogBlockTerrain, 1);
+            }
+        }
+        glBindBufferBase(GL_UNIFORM_BUFFER, 1, m_gpuFogUBO);
+    }
+    if (m_gpuTerrainUBO && m_gpuTerrainShader.IsValid()) {
+        const GLuint gpuTerrainBlock = glGetUniformBlockIndex(m_gpuTerrainShader.GetProgramID(), "GpuTerrainFrame");
+        if (gpuTerrainBlock != GL_INVALID_INDEX) {
+            glUniformBlockBinding(m_gpuTerrainShader.GetProgramID(), gpuTerrainBlock, 2);
+        }
+        glBindBufferBase(GL_UNIFORM_BUFFER, 2, m_gpuTerrainUBO);
     }
 
     // ---- Phase 1.6, 1.9: cache uniform locations to eliminate per-draw
@@ -328,6 +400,14 @@ bool GLRenderer::Initialize()
     // using the cached location.
     m_locModelTexture    = glGetUniformLocation(m_modelShader.GetProgramID(), "uModelTexture");
     m_locModelTint       = glGetUniformLocation(m_modelShader.GetProgramID(), "uTintByFogColor");
+    m_locModelCamFogColor = glGetUniformLocation(m_modelShader.GetProgramID(), "uCamFogColor");
+    m_locModelCamFogAmount = glGetUniformLocation(m_modelShader.GetProgramID(), "uCamFogAmount");
+    m_locInstancedExactShade = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uExactShade");
+    m_locInstancedExactBaseVertex = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uExactBaseVertex");
+    m_locInstancedCamFogColor = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uCamFogColor");
+    m_locInstancedCamFogAmount = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uCamFogAmount");
+    m_locInstancedUseGpuGroundLight = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uUseGpuGroundLight");
+    m_locInstancedCloudsOn = glGetUniformLocation(m_instancedModelShader.GetProgramID(), "uCloudsOn");
     m_locSkyTexture      = glGetUniformLocation(m_skyShader.GetProgramID(), "uSkyTexture");
     m_locSkyViewport     = glGetUniformLocation(m_skyShader.GetProgramID(), "uViewport");
     m_locSkyVideoCenter  = glGetUniformLocation(m_skyShader.GetProgramID(), "uVideoCenter");
@@ -390,12 +470,14 @@ void GLRenderer::Shutdown()
 
     // Backend GPU/font objects must die before the owning context does.
     workbench::DetachUI();
+    ShutdownGpuTerrainPipeline();
     ShutdownTerrainPipeline();
     ShutdownModelPipeline();
     ShutdownInstancingPipeline();
     ShutdownStaticMeshPipeline();
     ShutdownSkyPipeline();
     ShutdownHudPipeline();
+    ShutdownLevelMapResources();
 
     if (m_hrc) {
         if (wglGetCurrentContext() == m_hrc) {
@@ -457,6 +539,233 @@ void GLRenderer::DestroyContext()
 // space vertices).  The instanced shader uses it as a placeholder for
 // the world→view split; currently identity, to be refined in 2.5+.
 // ==========================================================================
+
+void GLRenderer::InitializeLevelMapResources()
+{
+    auto initIntTex = [](GLuint& tex, GLenum internalFormat, GLenum pixelType, int width, int height) {
+        if (!tex) {
+            glGenTextures(1, &tex);
+        }
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0,
+                     GL_RED_INTEGER, pixelType, nullptr);
+    };
+
+    initIntTex(m_hmapTexture, GL_R8UI, GL_UNSIGNED_BYTE, ctMapSize, ctMapSize);
+    initIntTex(m_lmapTexture, GL_R8UI, GL_UNSIGNED_BYTE, ctMapSize, ctMapSize);
+    initIntTex(m_tmapTexture, GL_R16UI, GL_UNSIGNED_SHORT, ctMapSize, ctMapSize);
+    initIntTex(m_fmapTexture, GL_R16UI, GL_UNSIGNED_SHORT, ctMapSize, ctMapSize);
+    initIntTex(m_wmapTexture, GL_R8UI, GL_UNSIGNED_BYTE, ctMapSize, ctMapSize);
+    initIntTex(m_fogsMapTexture, GL_R8UI, GL_UNSIGNED_BYTE, 512, 512);
+    initIntTex(m_cloudDeltaTexture, GL_R8UI, GL_UNSIGNED_BYTE, 128, 128);
+
+    if (!m_waterWaveTexture) {
+        glGenTextures(1, &m_waterWaveTexture);
+    }
+    glBindTexture(GL_TEXTURE_2D, m_waterWaveTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 32, 32, 0, GL_RGBA, GL_FLOAT, nullptr);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    if (!m_gpuFogUBO) {
+        glGenBuffers(1, &m_gpuFogUBO);
+    }
+    glBindBuffer(GL_UNIFORM_BUFFER, m_gpuFogUBO);
+    glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(sizeof(m_gpuFogStaging)),
+                 nullptr, GL_DYNAMIC_DRAW);
+
+    if (!m_gpuTerrainUBO) {
+        glGenBuffers(1, &m_gpuTerrainUBO);
+    }
+    glBindBuffer(GL_UNIFORM_BUFFER, m_gpuTerrainUBO);
+    glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(sizeof(m_gpuTerrainStaging)),
+                 nullptr, GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_UNIFORM_BUFFER, 0);
+
+    m_levelMapTexturesValid = false;
+    m_needGpuPocketFog = false;
+    m_gpuFogLastTime = -1;
+    m_gpuFogLastSunLight = -1.0f;
+    m_gpuFogTableDirty = true;
+    m_waterListUBODirty = true;
+    m_terrainChunksValid = false;
+    m_cloudDeltaLastTime = -1;
+    m_cloudDeltaLastEnabled = false;
+    m_waterWaveLastTime = -1;
+    m_waterWaveCachePtr = nullptr;
+}
+
+void GLRenderer::ShutdownLevelMapResources()
+{
+    auto delTex = [](GLuint& tex) {
+        if (tex) {
+            glDeleteTextures(1, &tex);
+            tex = 0;
+        }
+    };
+    delTex(m_hmapTexture);
+    delTex(m_lmapTexture);
+    delTex(m_tmapTexture);
+    delTex(m_fmapTexture);
+    delTex(m_wmapTexture);
+    delTex(m_fogsMapTexture);
+    delTex(m_cloudDeltaTexture);
+    delTex(m_waterWaveTexture);
+
+    if (m_gpuFogUBO) {
+        glDeleteBuffers(1, &m_gpuFogUBO);
+        m_gpuFogUBO = 0;
+    }
+    if (m_gpuTerrainUBO) {
+        glDeleteBuffers(1, &m_gpuTerrainUBO);
+        m_gpuTerrainUBO = 0;
+    }
+    m_levelMapTexturesValid = false;
+    m_needGpuPocketFog = false;
+    m_gpuFogLastTime = -1;
+    m_gpuFogLastSunLight = -1.0f;
+    m_gpuFogTableDirty = true;
+    m_waterListUBODirty = true;
+    m_terrainChunksValid = false;
+    m_cloudDeltaLastTime = -1;
+    m_cloudDeltaLastEnabled = false;
+    m_waterWaveLastTime = -1;
+    m_waterWaveCachePtr = nullptr;
+}
+
+void GLRenderer::InvalidateLevelMapResources()
+{
+    m_levelMapTexturesValid = false;
+    m_gpuFogTableDirty = true;
+    m_waterListUBODirty = true;
+    m_terrainChunksValid = false;
+    m_cloudDeltaLastTime = -1;
+    m_cloudDeltaLastEnabled = false;
+    m_waterWaveLastTime = -1;
+}
+
+void GLRenderer::EnsureLevelMapTexturesUploaded()
+{
+    if (m_levelMapTexturesValid || !m_hmapTexture || !m_fogsMapTexture) {
+        return;
+    }
+
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glBindTexture(GL_TEXTURE_2D, m_hmapTexture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ctMapSize, ctMapSize,
+                    GL_RED_INTEGER, GL_UNSIGNED_BYTE, HMap);
+    if (m_lmapTexture) {
+        glBindTexture(GL_TEXTURE_2D, m_lmapTexture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ctMapSize, ctMapSize,
+                        GL_RED_INTEGER, GL_UNSIGNED_BYTE, LMap);
+    }
+    if (m_tmapTexture) {
+        std::vector<uint16_t> sanitizedTMap(static_cast<size_t>(ctMapSize) * ctMapSize);
+        const WORD* srcTMap = &TMap1[0][0];
+        for (size_t idx = 0; idx < sanitizedTMap.size(); ++idx) {
+            const WORD layer = srcTMap[idx];
+            sanitizedTMap[idx] = (layer < kMaxTerrainTextureLayers && Textures[layer]) ? layer : 0xFFFFu;
+        }
+        glBindTexture(GL_TEXTURE_2D, m_tmapTexture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ctMapSize, ctMapSize,
+                        GL_RED_INTEGER, GL_UNSIGNED_SHORT, sanitizedTMap.data());
+    }
+    if (m_fmapTexture) {
+        glBindTexture(GL_TEXTURE_2D, m_fmapTexture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ctMapSize, ctMapSize,
+                        GL_RED_INTEGER, GL_UNSIGNED_SHORT, FMap);
+    }
+    if (m_wmapTexture) {
+        glBindTexture(GL_TEXTURE_2D, m_wmapTexture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ctMapSize, ctMapSize,
+                        GL_RED_INTEGER, GL_UNSIGNED_BYTE, WMap);
+    }
+    glBindTexture(GL_TEXTURE_2D, m_fogsMapTexture);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 512, 512,
+                    GL_RED_INTEGER, GL_UNSIGNED_BYTE, FogsMap);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    m_levelMapTexturesValid = true;
+    m_gpuFogTableDirty = true;
+    m_waterListUBODirty = true;
+}
+
+void GLRenderer::UpdateGpuPocketFogUBO()
+{
+    if (!m_gpuFogUBO) {
+        return;
+    }
+
+    m_gpuFogStaging[0] = CameraX;
+    m_gpuFogStaging[1] = CameraY;
+    m_gpuFogStaging[2] = CameraZ;
+    m_gpuFogStaging[3] = static_cast<float>(ctHScale);
+    m_gpuFogStaging[4] = CAMERAINFOG ? 1.0f : 0.0f;
+    m_gpuFogStaging[5] = static_cast<float>(CameraFogI);
+    m_gpuFogStaging[6] = FOGON ? 1.0f : 0.0f;
+    m_gpuFogStaging[7] = 0.0f;
+
+    const bool refreshTable =
+        m_gpuFogTableDirty || m_gpuFogLastTime != RealTime || m_gpuFogLastSunLight != m_sunLight;
+    if (refreshTable) {
+        static_assert(kGpuFogEntries == sizeof(FogsList) / sizeof(FogsList[0]));
+        for (int cf = 0; cf < kGpuFogEntries; ++cf) {
+            float* entry = &m_gpuFogStaging[8 + cf * 8];
+            if (cf == 0 || cf == 127) {
+                entry[0] = 0.0f;
+                entry[1] = 1.0f;
+                entry[2] = 1.0f;
+                entry[3] = 0.0f;
+                entry[4] = 0.0f;
+                entry[5] = 0.0f;
+                entry[6] = 0.0f;
+                entry[7] = 0.0f;
+            } else {
+                const bool modulated = cf < 127;
+                const float breathe = modulated ? ComputePocketFogBreatheFactor(cf, RealTime) : 1.0f;
+                const float effTransp = (std::max)(FogsList[cf].Transp / breathe, 1e-4f);
+                const float yBeginScaled = FogsList[cf].YBegin * static_cast<float>(ctHScale);
+                const float fLimit = FogsList[cf].FLimit;
+                const int rgb = FogsList[cf].fogRGB;
+                const int terrainRgb = ApplySunFogColourShift(rgb, m_sunLight);
+                const Vector3d col = DecodeFogColor(modulated ? terrainRgb : rgb);
+                entry[0] = yBeginScaled;
+                entry[1] = effTransp;
+                entry[2] = fLimit;
+                entry[3] = 0.0f;
+                entry[4] = col.x;
+                entry[5] = col.y;
+                entry[6] = col.z;
+                // CPU terrain applies sun tint to every authored volume;
+                // model fog only tints indices 1..126. Pack terrain's RGB
+                // into the spare float (all 24 bits are exact).
+                entry[7] = static_cast<float>(terrainRgb & 0xffffff);
+            }
+        }
+        m_gpuFogLastTime = RealTime;
+        m_gpuFogLastSunLight = m_sunLight;
+        m_gpuFogTableDirty = false;
+    }
+
+    glBindBuffer(GL_UNIFORM_BUFFER, m_gpuFogUBO);
+    const GLsizeiptr uploadBytes = refreshTable
+        ? static_cast<GLsizeiptr>(sizeof(m_gpuFogStaging))
+        : static_cast<GLsizeiptr>(8 * sizeof(float));
+    glBufferSubData(GL_UNIFORM_BUFFER, 0, uploadBytes, m_gpuFogStaging.data());
+    glBindBuffer(GL_UNIFORM_BUFFER, 0);
+}
 
 void GLRenderer::EnsurePerFrameUBO()
 {
@@ -1114,9 +1423,8 @@ void GLRenderer::RenderCircle(float cx, float cy, float z, float R, uint32_t RGB
 // renderers pre-baked fog into the element RGBA, but the GL
 // pipeline doesn't reuse that, so we apply the fog here at draw time using
 // the same CalcFogLevel() the rest of the scene uses.
-static uint32_t ApplyFogToABGR(uint32_t abgr, const Vector3d& worldPos)
+static uint32_t ApplyFogSampleToABGR(uint32_t abgr, const FogSample& fog)
 {
-    const FogSample fog = SampleFogAtPoint(worldPos, false);
     if (fog.amount <= 0.0f) {
         return abgr;
     }
@@ -1151,33 +1459,35 @@ void GLRenderer::RenderElements()
     // per-element RenderCircle() path is kept as the fallback and is used
     // when the feature is off (disable via config.cfg "gpufeatures 0").
     const bool elementsInstanced = GpuFeatureEnabled(GPUF_ELEMENTS_INSTANCING);
-    std::vector<ModelVertex> elementBatch;
-    elementBatch.reserve(1024);
+    m_elementBatch.clear();
+    if (m_elementBatch.capacity() < 1024) {
+        m_elementBatch.reserve(1024);
+    }
 
     // ── Regular elements (muzzle flashes, impact sparks, etc.) ─────
     for (int eg = 0; eg < ElCount; eg++) {
         for (int e = 0; e < Elements[eg].ECount; e++) {
             TElement* el = &Elements[eg].EList[e];
-            Vector3d rpos;
-            rpos.x = el->pos.x - CameraX;
-            rpos.y = el->pos.y - CameraY;
-            rpos.z = el->pos.z - CameraZ;
+            Vector3d worldRelPos;
+            worldRelPos.x = el->pos.x - CameraX;
+            worldRelPos.y = el->pos.y - CameraY;
+            worldRelPos.z = el->pos.z - CameraZ;
             float r = el->R;
 
-            // Sample fog at the world-relative position before we rotate
-            // into view space (CalcFogLevel expects world coords).
-            const uint32_t fogRGBA = ApplyFogToABGR(Elements[eg].RGBA, rpos);
-            const uint32_t fogRGBA2 = ApplyFogToABGR(Elements[eg].RGBA2, rpos);
-
-            rpos = RotateVector(rpos);
+            const Vector3d rpos = RotateVector(worldRelPos);
             if (rpos.z > -64) continue;
             if (fabs(rpos.x) > -rpos.z) continue;
             if (fabs(rpos.y) > -rpos.z) continue;
 
+            // Sample fog once per surviving particle before rotation coords are lost.
+            const FogSample fog = SampleFogAtPoint(worldRelPos, false);
+            const uint32_t fogRGBA = ApplyFogSampleToABGR(Elements[eg].RGBA, fog);
+            const uint32_t fogRGBA2 = ApplyFogSampleToABGR(Elements[eg].RGBA2, fog);
+
             float sx = VideoCX - static_cast<int>((CameraW * rpos.x / rpos.z * 16)) / 16.0f;
             float sy = VideoCY + static_cast<int>((CameraH * rpos.y / rpos.z * 16)) / 16.0f;
             if (elementsInstanced)
-                BuildElementOctagon(elementBatch, sx, sy, rpos.z, -r * CameraW * 0.64f / rpos.z, fogRGBA, fogRGBA2);
+                BuildElementOctagon(m_elementBatch, sx, sy, rpos.z, -r * CameraW * 0.64f / rpos.z, fogRGBA, fogRGBA2);
             else
                 RenderCircle(sx, sy, rpos.z, -r * CameraW * 0.64f / rpos.z,
                              fogRGBA, fogRGBA2);
@@ -1186,15 +1496,20 @@ void GLRenderer::RenderElements()
 
     // ── Blood trails ──────────────────────────────────────────────
     for (int b = 0; b < BloodTrail.Count; b++) {
-        Vector3d rpos = BloodTrail.Trail[b].pos;
+        Vector3d worldRelPos = BloodTrail.Trail[b].pos;
+        worldRelPos.x = worldRelPos.x - CameraX;
+        worldRelPos.y = worldRelPos.y - CameraY;
+        worldRelPos.z = worldRelPos.z - CameraZ;
+
+        const Vector3d rpos = RotateVector(worldRelPos);
+        if (rpos.z > -64) continue;
+        if (fabs(rpos.x) > -rpos.z) continue;
+        if (fabs(rpos.y) > -rpos.z) continue;
+
         uint32_t A1 = (0xE0 * BloodTrail.Trail[b].LTime / 20000);
         if (A1 > 0xE0) A1 = 0xE0;
         uint32_t A2 = (0x20 * BloodTrail.Trail[b].LTime / 20000);
         if (A2 > 0x20) A2 = 0x20;
-
-        rpos.x = rpos.x - CameraX;
-        rpos.y = rpos.y - CameraY;
-        rpos.z = rpos.z - CameraZ;
 
         // Blood colors are constructed in ARGB format (R<<16 | G<<8 | B).
         // conv_xGx processes them but returns unchanged in daytime.
@@ -1205,20 +1520,15 @@ void GLRenderer::RenderElements()
         uint32_t centerColor = (A1 << 24) | conv_xGx((db << 16) | (dg << 8) | dr);
         uint32_t edgeColor   = (A2 << 24) | conv_xGx((db/2 << 16) | (dg/2 << 8) | dr/2);
 
-        // Apply fog at the world-relative position before rotation.
-        const uint32_t fogCenter = ApplyFogToABGR(centerColor, rpos);
-        const uint32_t fogEdge   = ApplyFogToABGR(edgeColor, rpos);
-
-        rpos = RotateVector(rpos);
-        if (rpos.z > -64) continue;
-        if (fabs(rpos.x) > -rpos.z) continue;
-        if (fabs(rpos.y) > -rpos.z) continue;
+        const FogSample fog = SampleFogAtPoint(worldRelPos, false);
+        const uint32_t fogCenter = ApplyFogSampleToABGR(centerColor, fog);
+        const uint32_t fogEdge   = ApplyFogSampleToABGR(edgeColor, fog);
 
         float sx = VideoCX - static_cast<int>((CameraW * rpos.x / rpos.z * 16)) / 16.0f;
         float sy = VideoCY + static_cast<int>((CameraH * rpos.y / rpos.z * 16)) / 16.0f;
 
         if (elementsInstanced)
-            BuildElementOctagon(elementBatch, sx, sy, rpos.z, -12.0f * CameraW * 0.64f / rpos.z, fogCenter, fogEdge);
+            BuildElementOctagon(m_elementBatch, sx, sy, rpos.z, -12.0f * CameraW * 0.64f / rpos.z, fogCenter, fogEdge);
         else
             RenderCircle(sx, sy, rpos.z, -12.0f * CameraW * 0.64f / rpos.z,
                          fogCenter, fogEdge);
@@ -1227,10 +1537,15 @@ void GLRenderer::RenderElements()
     // ── Snow particles ────────────────────────────────────────────
     for (int st = 0; st < SnowCh; st++) {
         for (int s = SnowInfo[st].addr; s < SnowInfo[st].addr + SnowInfo[st].SnCount; s++) {
-            Vector3d rpos = Snow[s].pos;
-            rpos.x = rpos.x - CameraX;
-            rpos.y = rpos.y - CameraY;
-            rpos.z = rpos.z - CameraZ;
+            Vector3d worldRelPos = Snow[s].pos;
+            worldRelPos.x = worldRelPos.x - CameraX;
+            worldRelPos.y = worldRelPos.y - CameraY;
+            worldRelPos.z = worldRelPos.z - CameraZ;
+
+            const Vector3d rpos = RotateVector(worldRelPos);
+            if (rpos.z > -64) continue;
+            if (fabs(rpos.x) > -rpos.z) continue;
+            if (fabs(rpos.y) > -rpos.z) continue;
 
             uint32_t A11 = SnowInfo[st].snow_a;
             if (Snow[s].ftime) {
@@ -1248,20 +1563,15 @@ void GLRenderer::RenderElements()
                 (SnowInfo[st].snow_g / 2 << 8) |
                 SnowInfo[st].snow_r / 2);
 
-            // Apply fog at the world-relative position before rotation.
-            const uint32_t fogCenter = ApplyFogToABGR(centerColor, rpos);
-            const uint32_t fogEdge   = ApplyFogToABGR(edgeColor, rpos);
-
-            rpos = RotateVector(rpos);
-            if (rpos.z > -64) continue;
-            if (fabs(rpos.x) > -rpos.z) continue;
-            if (fabs(rpos.y) > -rpos.z) continue;
+            const FogSample fog = SampleFogAtPoint(worldRelPos, false);
+            const uint32_t fogCenter = ApplyFogSampleToABGR(centerColor, fog);
+            const uint32_t fogEdge   = ApplyFogSampleToABGR(edgeColor, fog);
 
             float sx = VideoCX - static_cast<int>((CameraW * rpos.x / rpos.z * 16)) / 16.0f;
             float sy = VideoCY + static_cast<int>((CameraH * rpos.y / rpos.z * 16)) / 16.0f;
 
             if (elementsInstanced)
-                BuildElementOctagon(elementBatch, sx, sy, rpos.z,
+                BuildElementOctagon(m_elementBatch, sx, sy, rpos.z,
                                    -8.0f * CameraW * 0.64f / rpos.z * SnowInfo[st].snow_rad,
                                    fogCenter, fogEdge);
             else
@@ -1271,8 +1581,8 @@ void GLRenderer::RenderElements()
         }
     }
 
-    if (elementsInstanced && !elementBatch.empty()) {
-        DrawElementBatch(elementBatch);
+    if (elementsInstanced && !m_elementBatch.empty()) {
+        DrawElementBatch(m_elementBatch);
     }
 }
 
@@ -1364,11 +1674,8 @@ Vector3d GLRenderer::GetFogColorForMapPoint(int fogIndex)
     return GetDistanceFogColor();
 }
 
-Vector3d GLRenderer::GetCachedTerrainFogColor(int fogIndex)
+void GLRenderer::ResolveTerrainFogColor(int fogIndex)
 {
-    // FogsMap is an unsigned byte, but keep the fallback defensive because
-    // this helper is also used by the water path and should never index the
-    // cache out of bounds if a malformed map value reaches it.
     if (fogIndex < 0 || fogIndex >= static_cast<int>(m_terrainFogColorCache.size())) {
         fogIndex = 0;
     }
@@ -1380,10 +1687,15 @@ Vector3d GLRenderer::GetCachedTerrainFogColor(int fogIndex)
         // FOGON, camera pocket state, sky colour, fog records, and sun visibility.
         // Index 0 now caches the camera-pocket colour while inside fog. Resolve
         // each index once instead of decoding it for every terrain corner.
-        m_terrainFogColorCache[index] = GetFogColorForMapPoint(fogIndex);
+        const Vector3d color = GetFogColorForMapPoint(fogIndex);
+        m_terrainFogColorCache[index] = color;
+        m_terrainFogColorBytes[index] = {
+            Float01ToByte(color.x),
+            Float01ToByte(color.y),
+            Float01ToByte(color.z)
+        };
         m_terrainFogColorValid[index] = 1;
     }
-    return m_terrainFogColorCache[index];
 }
 
 void GLRenderer::UpdateCameraFogEnvelope()
@@ -1466,6 +1778,7 @@ float GetTerrainFogAmountForMapPoint(int mapX, int mapY, int legacyFog)
 
 void GLRenderer::DrawVertexBatch(const TerrainVertex* vertices, size_t count, const char* drawScopeName)
 {
+    (void)drawScopeName;
     if (count == 0 || !m_terrainVBO) {
         return;
     }

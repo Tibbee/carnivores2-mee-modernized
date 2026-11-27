@@ -19,6 +19,7 @@
 
 #ifdef _gl
 #include "Renderer/GLPerf.h"
+#include "Renderer/GLRenderer.h"
 #endif
 
 // Imported from Game.cpp
@@ -196,6 +197,22 @@ void HideWeapon()
 void InitGameInfo()
 {
   LoadResourcesScript();
+}
+
+int ActiveViewDistanceLimit()
+{
+#ifdef _gl
+  if (g_GLRenderer && g_GLRenderer->IsGpuTerrainActive())
+    return kViewDistanceMaxGL;
+#endif
+  return kViewDistanceMax;
+}
+
+void ReconcileViewDistance()
+{
+  ctViewR = std::clamp(ctViewR, kViewDistanceMin, ActiveViewDistanceLimit());
+  // Keep character processing independent of the extended rendering radius.
+  charViewR = (std::min)(ctViewR, 120);
 }
 
 void InitEngine()
@@ -465,13 +482,8 @@ OptFpsLimit = kFpsLimitDefault;  // 0 remains available for unlimited
 
   if (g_GameMode == GameMode::SurvivalMode) OptViewR = kViewOptMax;
 
-  ctViewR = ViewOptToCtViewR(OptViewR);
-  // Cap the character-processing view radius independently of the
-  // rendering radius.  At ctViewR=230 the game processes characters
-  // within a ~4B sq-unit area, causing multi-second frame freezes.
-  // A cap of 120 keeps character LOD ~2.2x default while preventing
-  // the worst scalability cliff.
-  charViewR = (std::min)(ctViewR, 120);
+  ctViewR = ViewOptToCtViewR(OptViewR, ActiveViewDistanceLimit());
+  ReconcileViewDistance();
   ctViewRM = ClampObjectDetail(OptObjectDetail);
 
   Soft_Persp_K = 1.5f;

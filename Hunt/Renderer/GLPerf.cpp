@@ -126,8 +126,8 @@ struct GLPerfState {
     uint32_t frameTerrainFrustumCulled = 0;
     uint32_t frameTerrainDistanceCulled = 0;
     uint32_t frameTerrainAlphaCulled = 0;
-    uint32_t frameTerrainEmittedTiles = 0;
-    uint32_t frameTerrainVertices = 0;
+    int32_t frameTerrainEmittedTiles = 0;
+    int32_t frameTerrainVertices = 0;
     uint32_t framePrecachePoints = 0;
     uint32_t framePrecacheWaterCells = 0;
     uint32_t framePrecacheFogOn = 0;
@@ -442,7 +442,7 @@ void WriteCaptureFrame() {
     // GPU query results are asynchronous. Keep the sentinel explicit instead
     // of writing a result from another frame or a rolling average here.
     std::fprintf(g_state.captureFile,
-        "%d,%.3f,%.3f,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u",
+        "%d,%.3f,%.3f,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%u,%u,%u",
         g_state.captureFramesWritten,
         g_state.frameCpuMs,
         -1.0,
@@ -906,8 +906,8 @@ extern "C" void glperf_note_terrain_workload(uint32_t chunkCandidates,
                                                    uint32_t frustumCulled,
                                                    uint32_t distanceCulled,
                                                    uint32_t alphaCulled,
-                                                   uint32_t emittedTiles,
-                                                   uint32_t vertices,
+                                                   int32_t emittedTiles,
+                                                   int32_t vertices,
                                                    uint32_t precachePoints,
                                                    uint32_t precacheWaterCells,
                                                    uint32_t precacheFogOn) {

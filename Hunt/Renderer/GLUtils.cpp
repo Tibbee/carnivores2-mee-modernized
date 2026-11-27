@@ -159,50 +159,6 @@ int GetFogIndexForMapPoint(int mapX, int mapY)
     return FogsMap[fogY][fogX];
 }
 
-Vector2df DecodeLegacyFaceUV(float tx, float ty, int texHeight)
-{
-    // Legacy integer pixel coordinates are texel EDGES, not centers:
-    //  - the original D3D path (fp_conv -> i / 256) and the Glide path
-    //    (raw texel units) both address edges;
-    //  - the shipped data uses V = textureHeight for the bottom edge
-    //    (icth30.car, U 0..32 / V 224..256);
-    //  - the community editor c3dit renders and exports as i / 256 too.
-    // The software renderer is the outlier: CorrectModel adds a half-texel
-    // offset ((i << 16) + 0x8000) and masks V to 8 bits, which wraps
-    // V = textureHeight back to row 0 instead of the bottom edge.
-    // Match the hardware/data convention here.
-    const float h = static_cast<float>((texHeight > 1) ? texHeight : 1);
-    return { tx / 256.0f, ty / h };
-}
-
-Vector3d TransformModelVertex(const TPoint3d& source, float x0, float y0, float z0, float ca, float sa, float cb, float sb)
-{
-    Vector3d result;
-    result.x = source.x * ca + source.z * sa + x0;
-    const float vz = source.z * ca - source.x * sa;
-    result.y = source.y * cb - vz * sb + y0;
-    result.z = vz * cb + source.y * sb + z0;
-    return result;
-}
-
-bool ShouldCullModelFace(WORD flags, const Vector3d& p0, const Vector3d& p1, const Vector3d& p2)
-{
-    if ((flags & (sfDarkBack | sfNeedVC)) == 0) {
-        return false;
-    }
-
-    const Vector3d edge1 = {p1.x - p0.x, p1.y - p0.y, p1.z - p0.z};
-    const Vector3d edge2 = {p2.x - p0.x, p2.y - p0.y, p2.z - p0.z};
-    const Vector3d normal = {
-        edge1.y * edge2.z - edge1.z * edge2.y,
-        edge1.z * edge2.x - edge1.x * edge2.z,
-        edge1.x * edge2.y - edge1.y * edge2.x
-    };
-
-    const float facing = normal.x * p0.x + normal.y * p0.y + normal.z * p0.z;
-    return facing < 0.0f;
-}
-
 float DistanceToWaterPlane(const Vector3d& position)
 {
     const float dx = position.x - waterclipbase.x;
@@ -283,8 +239,11 @@ void EnsureNightSceneTex(GLuint& tex, int& texW, int& texH, int winW, int winH)
         glBindTexture(GL_TEXTURE_2D, tex);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        // Linear sampling: the centre tap is 1:1 either way, but the night-
+        // vision halation taps read offset texels and would look blocky with
+        // nearest filtering.
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, winW, winH, 0,
                      GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         texW = winW;
@@ -300,67 +259,4 @@ WORD Conv565to555(WORD c)
     return (r << 10) | ((g >> 1) << 5) | b;
 }
 
-float VertexDistanceSq(const Vector3d& v)
-{
-    return v.x * v.x + v.y * v.y + v.z * v.z;
-}
-
-float CalcTerrainAlpha(float distanceSq, float fadeStart, float fadeStartSq, float fadeEnd)
-{
-    return CalcTerrainAlpha(distanceSq, fadeStart, fadeStartSq, fadeEnd, IsUnderwater());
-}
-
-// Phase 5: overload with cached isUnderwater: avoids the per-call
-// global IsUnderwater() load (~500K calls saved per frame at max view).
-float CalcTerrainAlpha(float distanceSq, float fadeStart, float fadeStartSq, float fadeEnd, bool isUnderwater)
-{
-    if (isUnderwater) {
-        return 1.0f;
-    }
-
-    // Phase 1: distanceSq in [0, fadeStartSq] → alpha = 1.0 (no fade)
-    if (distanceSq <= fadeStartSq) {
-        return 1.0f;
-    }
-
-    // Phase 2: distanceSq in (fadeStartSq, maxDistSq] → smooth fade
-    // 765 = 255 * 3 (preserves original total fade zone length)
-    const float maxDist = fadeEnd + 765.0f;
-    const float maxDistSq = maxDist * maxDist;
-
-    if (distanceSq >= maxDistSq) {
-        return 0.0f;
-    }
-
-    // Normalised position within the fade zone: 0 at fadeEnd, 1 at maxDist
-    const float distance = std::sqrt(distanceSq);
-    float fadeZone = maxDist - fadeEnd;
-    float t = std::clamp((distance - fadeEnd) / fadeZone, 0.0f, 1.0f);
-
-    // Edge case: short fade distance: fall back to linear to prevent stretching
-    if (fadeZone < 256.0f) {
-        return 1.0f - t;
-    }
-
-    // Smoothstep (Hermite) ease-in-out curve:
-    // t=0.0 → alpha=1.0
-    // t=0.1 → alpha≈0.972  (subtle start)
-    // t=0.5 → alpha=0.5
-    // t=0.9 → alpha≈0.028  (gentle end)
-    // t=1.0 → alpha=0.0
-    return 1.0f - (t * t * (3.0f - 2.0f * t));
-}
-
-float GetTerrainFogAmountForMapPoint(int fogIndex, int legacyFog)
-{
-    return GetTerrainFogAmountForMapPoint(fogIndex, legacyFog, IsUnderwater());
-}
-
-// Phase 5: overload with cached isUnderwater: avoids the per-call
-// global IsUnderwater() load.
-float GetTerrainFogAmountForMapPoint(int fogIndex, int legacyFog, bool isUnderwater)
-{
-    return ResolveTerrainFogAmount(fogIndex, legacyFog, FOGON != 0,
-        isUnderwater, CAMERAINFOG != 0, CameraFogI);
-}
 #endif // _gl

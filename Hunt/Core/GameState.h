@@ -143,6 +143,7 @@ GLOBAL   WORD SkyPic[256*256];
 GLOBAL   WORD SkyFade[9][128*128];
 
 GLOBAL   BYTE SkyMap[128*128];
+GLOBAL   unsigned char CloudDeltaLUT[128][128];
 
 // Phase 5B.2: Textures is now std::array<unique_obj_ptr<TEXTURE>, 1024>.
 // std::array is used (not a raw C array) so the size is fixed at
@@ -621,6 +622,7 @@ enum GpuFeature : uint32_t {
     GPUF_NEAR_CLIP_GPU         = 1u << 4,  // 2.11 near-plane clip on GPU
     GPUF_BACKFACE_CULL         = 1u << 5,  // 2.8  GPU back-face cull
     GPUF_ANIMATED_SCENERY      = 1u << 6,  // shared-pose animated map-object instancing
+    GPUF_TERRAIN_GPU           = 1u << 7,  // GPU terrain and water
 };
 GLOBAL uint32_t g_gpuFeatures;
 inline bool GpuFeatureEnabled(GpuFeature f) {
@@ -629,7 +631,7 @@ inline bool GpuFeatureEnabled(GpuFeature f) {
 constexpr uint32_t kGpuFeaturesDefault =
     GPUF_ELEMENTS_INSTANCING | GPUF_SHADOWS_INSTANCING | GPUF_CHARACTERS_INSTANCING |
     GPUF_WATER_CLIP_GPU | GPUF_NEAR_CLIP_GPU | GPUF_BACKFACE_CULL |
-    GPUF_ANIMATED_SCENERY;
+    GPUF_ANIMATED_SCENERY | GPUF_TERRAIN_GPU;
 
 GLOBAL int  OptFpsLimit;
 

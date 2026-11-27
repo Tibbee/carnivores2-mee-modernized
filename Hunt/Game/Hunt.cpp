@@ -189,14 +189,24 @@ float CalcFogLevel(Vector3d v, int cachedFogIndex)
   // vertical gradient so deeper terrain gets foggier.
   if (IsUnderwater())
   {
+    static bool uwInit = false;
+    static float uwLastDepth = -1.0f;
+    static float uwExt35 = 0.0f;
+    static float uwExt20 = 0.0f;
+    if (!uwInit || CameraWaterDepthFactor != uwLastDepth) {
+      uwExt35 = 1.0f - std::exp(-CameraWaterDepthFactor * 3.5f);
+      uwExt20 = 1.0f - std::exp(-CameraWaterDepthFactor * 2.0f);
+      uwLastDepth = CameraWaterDepthFactor;
+      uwInit = true;
+    }
+
     // Base density multiplier: scales the horizontal-distance fog.
     fl *= UWFog_BaseDensityMult;
 
     // Beer-Lambert camera depth multiplier: fog increases as camera
     // goes deeper (exponential curve).
     if (UWFog_CameraDepthMult > 0.01f) {
-      float extinction = 1.0f - std::exp(-CameraWaterDepthFactor * 3.5f);
-      fl *= 1.0f + extinction * UWFog_CameraDepthMult;
+      fl *= 1.0f + uwExt35 * UWFog_CameraDepthMult;
     }
 
     // Vertical fog gradient: deeper terrain vertices get more fog,
@@ -213,7 +223,7 @@ float CalcFogLevel(Vector3d v, int cachedFogIndex)
     fl += vertFactor * UWFog_VertStrength;
 
     // Soft cap from debug parameters.
-    float cameraBoost = (1.0f - std::exp(-CameraWaterDepthFactor * 2.0f)) * UWFog_CapCameraBoost;
+    float cameraBoost = uwExt20 * UWFog_CapCameraBoost;
     float softCap = fptr->FLimit + UWFog_CapBase + cameraBoost;
     return (std::min)(fl, softCap);
   }
@@ -406,6 +416,7 @@ void ProcessGame()
       SetFocus(hwndMain);
     }
     Activate3DHardware();
+    ReconcileViewDistance();
 	NeedRVM = false;
   }
 

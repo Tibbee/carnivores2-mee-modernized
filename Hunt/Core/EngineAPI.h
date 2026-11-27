@@ -209,6 +209,8 @@ void ProcessCommandLine();
 
 // === GAME CONTROLS / MOVEMENT (Hunt split) ===
 void SwitchMode(LPSTR lps, BOOL& b);
+int ActiveViewDistanceLimit();
+void ReconcileViewDistance();
 void ChangeViewR(int d1, int d2, int d3);
 void ChangeCall();
 void ToggleBinocular();

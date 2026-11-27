@@ -41,7 +41,7 @@ the working directory when you test.
 | `render.log` | The older `PrintLog` channel, plus the AI trace when that's enabled. |
 | `menu.log` | The standalone menu. |
 | `glperf-*.log` | Rolling one-second averages, only with `GL_PERF_HOOKS` and `glperf_logging 1`. |
-| `glperf-capture-*.csv` | The `F11` capture. |
+| `glperf-capture-*.csv` | The `F11` capture. On GPU terrain, `terrain_tile_candidates` counts submitted tiles; `terrain_emitted_tiles` and `terrain_vertices` are `-1` (unmeasured). CPU precache counters are zero. |
 
 Enable the verbose channel with `verbose_logging 1` in `config.cfg`.
 
@@ -197,7 +197,7 @@ about survive. Values are validated on load.
 | `terrain_mip_level` | `3` | 0-3 over the 128/64/32/16 chain. `3` uses the whole chain; `1` reproduces the old D3D/3DFX behaviour; `0` disables filtering. |
 | `water_mipmap` | `1` | Software renderer only. Distanced water vs. legacy full resolution. |
 | `water_wave_fade_rings` | `8` | Rings over which wave displacement fades to zero before the legacy cutoff. `0` is the hard cutoff. |
-| `gpufeatures` | all on | Bitmask. `0` disables every GPU optimisation. |
+| `gpufeatures` | `255` (all on) | Bitmask. `0` disables every GPU optimisation. Bit 7 (`128`) selects GPU terrain and water; an existing mask of `127` keeps them on the CPU. |
 | `glperf_logging` | `0` | Requires a `GL_PERF_HOOKS` build. Writes `glperf-*.log`. |
 
 The VS Code deployment task now appends missing supported defaults without

@@ -3,6 +3,7 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/RendererPerfHelpers.h"
 
 float GetLandOH(int x, int y)
 {
@@ -84,16 +85,28 @@ float GetLandLt(float x, float y)
 
 float GetLandLt2(float x, float y)
 {
-  int CX = (static_cast<int>(x) / 512)*2 - CCX;
-  int CY = (static_cast<int>(y) / 512)*2 - CCY;
-
   int dx = static_cast<int>(x) % 512;
   int dy = static_cast<int>(y) % 512;
+
+#ifdef _gl
+  const int mx0 = ((static_cast<int>(x) / 512) * 2) & (ctMapSize - 1);
+  const int my0 = ((static_cast<int>(y) / 512) * 2) & (ctMapSize - 1);
+  const int mx1 = (mx0 + 2) & (ctMapSize - 1);
+  const int my1 = (my0 + 2) & (ctMapSize - 1);
+  const bool clouds = Clouds != 0;
+  const int h1 = ComputeTerrainVertexLight(LMap[my0][mx0], CloudDeltaLUT[my0 & 127][mx0 & 127], clouds);
+  const int h2 = ComputeTerrainVertexLight(LMap[my0][mx1], CloudDeltaLUT[my0 & 127][mx1 & 127], clouds);
+  const int h3 = ComputeTerrainVertexLight(LMap[my1][mx1], CloudDeltaLUT[my1 & 127][mx1 & 127], clouds);
+  const int h4 = ComputeTerrainVertexLight(LMap[my1][mx0], CloudDeltaLUT[my1 & 127][mx0 & 127], clouds);
+#else
+  int CX = (static_cast<int>(x) / 512)*2 - CCX;
+  int CY = (static_cast<int>(y) / 512)*2 - CCY;
 
   int h1 = VMap[CY+kViewGridCenter][CX+kViewGridCenter].Light;
   int h2 = VMap[CY+kViewGridCenter][CX+2+kViewGridCenter].Light;
   int h3 = VMap[CY+2+kViewGridCenter][CX+2+kViewGridCenter].Light;
   int h4 = VMap[CY+2+kViewGridCenter][CX+kViewGridCenter].Light;
+#endif
 
   float h = static_cast<float>((h1   * (512-dx) + h2 * dx)) * (512-dy) +
             (h4   * (512-dx) + h3 * dx) * dy;
