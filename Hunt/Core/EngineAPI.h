@@ -102,6 +102,8 @@ void NotifyHunterMovementNoise(Vector3d pos, float baseRange, const char* kind);
 void ReactToHunterCall(Vector3d, int);
 void CheckAfraid(float hunterSpeed);
 void CreateChMorphedModel(TCharacter* cptr);
+// Evaluates one pose into caller-owned storage of model VCount vertices.
+bool BuildCharacterPose(const TCharacter& character, TPoint3d* vertices);
 void CreateMorphedObject(TModel* mptr, TVTL &vtl, int FTime);
 void CreateMorphedModel(TModel* mptr, TAni *aptr, int FTime, float scale);
 void CreateMorphedModelBetaGamma(TModel* mptr, TAni *aptr, int FTime, float scale, float beta, float gamma);

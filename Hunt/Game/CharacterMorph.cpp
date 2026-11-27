@@ -9,17 +9,23 @@
 
 void CreateChMorphedModel(TCharacter *cptr)
 {
-	if (!cptr || !cptr->pinfo || !cptr->pinfo->mptr)
-		return;
+	if (cptr && cptr->pinfo && cptr->pinfo->mptr)
+		BuildCharacterPose(*cptr, cptr->pinfo->mptr->gVertex.get());
+}
 
-	TAni *aptr = &cptr->pinfo->Animation[cptr->Phase];
-	TAni *paptr = &cptr->pinfo->Animation[cptr->PrevPhase];
+bool BuildCharacterPose(const TCharacter& character, TPoint3d* vertices)
+{
+	const TCharacter* cptr = &character;
+	if (!vertices || !cptr->pinfo || !cptr->pinfo->mptr)
+		return false;
 
-	// ModelLoader keeps an explicit BLANK placeholder as a zero-frame
-	// animation with no payload. Such a phase has no pose to morph, so keep
-	// the model's current vertices instead of dereferencing a null buffer.
+	const TAni *aptr = &cptr->pinfo->Animation[cptr->Phase];
+	const TAni *paptr = &cptr->pinfo->Animation[cptr->PrevPhase];
+
+	// A BLANK phase has no pose. Do not read the animation or borrow the
+	// last dinosaur's pose from the shared model buffer.
 	if (!aptr->aniData || aptr->FramesCount <= 0)
-		return;
+		return false;
 
 	int CurFrame, SplineD, PCurFrame = 0, PSplineD = 0;
 	float scale = cptr->scale;
@@ -138,11 +144,12 @@ void CreateChMorphedModel(TCharacter *cptr)
 
 		}
 
-		cptr->pinfo->mptr->gVertex[v].x = xx * scale;
-		cptr->pinfo->mptr->gVertex[v].y = cb * yy - sb * zz;
-		cptr->pinfo->mptr->gVertex[v].z = cb * zz + sb * yy;
-
+		vertices[v].x = xx * scale;
+		vertices[v].y = cb * yy - sb * zz;
+		vertices[v].z = cb * zz + sb * yy;
 	}
+
+	return true;
 }
 
 void CreateMorphedModelBetaGamma(TModel* mptr, TAni *aptr, int FTime, float scale, float beta, float gamma)

@@ -9,6 +9,7 @@
 
 #include "Renderer/IRenderer.h"
 #include "Core/TerrainMip.h"
+#include "Core/ShadowProjection.h"
 #include "Core/NightPresentation.h"
 #include "Core/UniformValueCache.h"
 #include "glad/glad.h"
@@ -353,12 +354,10 @@ private:
     // Step 2: Apply model distance fade using CalcTerrainAlpha (smoothstep).
     // Sets m_modelDistanceAlpha and clears GlassL for legacy compatibility.
     void ApplyModelDistanceFade(const Vector3d& rpos);
-    // 2.19: builds a character's projected shadow triangles into `outVerts`
-    // (no draw); shared by RenderProjectedCharacterShadow (fallback) and the
-    // batched path in RenderProjectedShadows.
-    static void BuildCharacterShadowVertices(const TCharacter& character, float alpha,
-                                            std::vector<ModelVertex>& outVerts);
-    void RenderProjectedCharacterShadow(const TCharacter& character, float alpha);
+    // Appends a character's projected shadow triangles without drawing.
+    void BuildCharacterShadowVertices(const TCharacter& character, float alpha,
+                                      std::vector<ModelVertex>& outVerts);
+    void DrawProjectedShadowRanges(const std::vector<GLsizei>& vertexCounts);
     void DrawVertexBatch(const TerrainVertex* vertices, size_t count, const char* drawScopeName);
     GLuint UploadModelTexture(TModel* mptr);
     GLuint UploadBMPModelTexture(TBMPModel* mptr);
@@ -410,7 +409,8 @@ private:
                            bool additive,
                            bool tintByFogColor = false,
                            bool worldLit = true,
-                           NightDrawKind nightKind = NightDrawKind::World);
+                           NightDrawKind nightKind = NightDrawKind::World,
+                           const std::vector<GLsizei>* shadowVertexCounts = nullptr);
     void EnsureTerrainTextureArray();
     void UploadTerrainLayer(int layer, const TEXTURE& texture);
     void CollectTerrainTile(int x, int y, int r,
@@ -499,6 +499,7 @@ private:
     HWND m_hwnd = nullptr;
     HDC m_hdc = nullptr;
     HGLRC m_hrc = nullptr;
+    GLuint m_shadowStencilMask = 0;
     bool m_Initialized = false;
 
     GLShader m_terrainShader;
@@ -750,6 +751,15 @@ private:
     };
     std::vector<LegacyBucket> m_legacyBuckets;
     std::vector<ModelVertex> m_elementBatch;
+    std::vector<shadow_projection::Point> m_shadowProjectedScratch;
+    std::vector<TPoint3d> m_shadowPoseScratch;
+    std::vector<ModelVertex> m_shadowBatchScratch;
+    std::vector<GLsizei> m_shadowVertexCounts;
+    struct ShadowCaster {
+        float distanceSq, alpha;
+        const TCharacter* character;
+    };
+    std::vector<ShadowCaster> m_shadowSortScratch;
     std::vector<const ModelDrawItem*> m_transparentModelItems;
     std::vector<Vector2di> m_objectList;
     std::vector<uint8_t> m_objectQueueMarks;

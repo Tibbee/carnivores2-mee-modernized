@@ -435,6 +435,7 @@ if(MSVC AND C2_BUILD_TESTS)
         tests/test_terrain_fog_smoothing.cpp
         tests/test_terrain_mip.cpp
         tests/test_terrain_sweep.cpp
+        tests/test_shadow_projection.cpp
         tests/test_unattended_capture.cpp
         tests/test_water_color.cpp
         tests/test_water_object_visibility.cpp

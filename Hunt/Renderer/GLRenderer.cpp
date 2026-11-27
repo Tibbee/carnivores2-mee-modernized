@@ -126,6 +126,15 @@ bool GLRenderer::CreateContext()
         return false;
     }
 
+    // ChoosePixelFormat can return a match with fewer stencil bits than requested.
+    PIXELFORMATDESCRIPTOR actualFormat = {};
+    DescribePixelFormat(m_hdc, pixelFormat, sizeof(actualFormat), &actualFormat);
+    const unsigned stencilBits = (std::min)(8u, static_cast<unsigned>(actualFormat.cStencilBits));
+    m_shadowStencilMask = (1u << stencilBits) - 1u;
+    if (m_shadowStencilMask == 0) {
+        LOG_WARN("No stencil buffer; projected shadows may darken where their triangles overlap");
+    }
+
     HGLRC tempContext = wglCreateContext(m_hdc);
     if (!tempContext) {
         LOG_ERROR("Failed to create temporary context");
