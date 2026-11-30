@@ -84,7 +84,7 @@ void LoadCharacters()
 
       ValidateWeaponAnimationReferences(c);
 
-	  if (WeapInfo[c].bullet) {
+	  if (WeapInfo[c].bullet && !Weapon.Bullet[c].mptr) {
 		  char src[192];
 		  sprintf_s(src, sizeof(src), "_RES.TXT weapon '%s' (bullet model)", WeapInfo[c].Name);
 		  sprintf_s(logt, sizeof(logt), "HUNTDAT\\WEAPONS\\%s", WeapInfo[c].BLName);
@@ -144,16 +144,18 @@ void LoadCharacters()
         LoadWav(logt, fxCall[c-10][2]);
       }
 
-  sprintf_s(logt, sizeof(logt), "MULTIPLAYER\\AVATARS\\Hitbox.car");
-  LoadCharacterInfo(HitBoxModel, logt);
-  PrintLog("Loading: ");
-  PrintLog(logt);
-  PrintLog("\n");
+  if (!HitBoxModel.mptr) {
+    sprintf_s(logt, sizeof(logt), "MULTIPLAYER\\AVATARS\\Hitbox.car");
+    LoadCharacterInfo(HitBoxModel, logt);
+    PrintLog("Loading: ");
+    PrintLog(logt);
+    PrintLog("\n");
+  }
 
   //multiplayer hunter models
   //test - 1 other player
   //test - add custom models at some point?
-  if (Multiplayer) {
+  if (Multiplayer && !MPlayerInfo[0].mptr) {
 	  sprintf_s(logt, sizeof(logt), "MULTIPLAYER\\AVATARS\\Poacher.car");
 	  LoadCharacterInfo(MPlayerInfo[0], logt);
 	  PrintLog("Loading: ");

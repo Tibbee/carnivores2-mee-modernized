@@ -1014,24 +1014,26 @@ void GLRenderer::ClearLevelTextureCache()
     // level (a one-time cost per level transition).
 
     for (const auto& item : m_modelTextureCache) {
-        if (item.second) {
+        if (item.second && m_hrc) {
             glDeleteTextures(1, &item.second);
         }
     }
     m_modelTextureCache.clear();
 
     for (const auto& item : m_bmpTextureCache) {
-        if (item.second) {
+        if (item.second && m_hrc) {
             glDeleteTextures(1, &item.second);
         }
     }
     m_bmpTextureCache.clear();
 
     // Static mesh cache entries hold VBO/IBO offsets that are no longer
-    // valid for the new level's models. Clear the map so UploadStaticMesh
-    // re-uploads fresh geometry. The VBO/IBO data is orphaned but will be
-    // reused when EnsureStaticMeshCapacity regrows the buffers.
+    // valid for the new level's models. Clear the map and rewind the bump
+    // cursors so UploadStaticMesh reuses the existing VBO/IBO from offset 0
+    // instead of growing the buffers across level transitions.
     m_staticMeshCache.clear();
+    m_staticMeshNextVertexOffset = 0;
+    m_staticMeshNextIndexOffset = 0;
     InvalidateMapObjectCache();
 
     // OMap and MObjects are per-level. Rebuild the supplementary placement

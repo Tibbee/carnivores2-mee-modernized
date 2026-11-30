@@ -275,8 +275,9 @@ BOOL _HeapFree(HANDLE hHeap,
   if (LevelArena != nullptr && LevelArena->Contains(lpMem))
     return true;
 
-  HeapReleased+=
-    HeapSize(hHeap, HEAP_NO_SERIALIZE, lpMem);
+  const SIZE_T blockSize = HeapSize(hHeap, dwFlags, lpMem);
+  if (blockSize != static_cast<SIZE_T>(-1))
+    HeapReleased += static_cast<DWORD>(blockSize);
 
   BOOL res = HeapFree(hHeap,
                       dwFlags,

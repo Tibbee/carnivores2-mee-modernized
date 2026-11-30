@@ -5,6 +5,27 @@
 #include "Hunt.h"
 #include "LoadValidate.h"
 
+namespace {
+// RAII guard for Win32 file handles opened by model/character loaders.
+// Resets the referenced handle to INVALID_HANDLE_VALUE on scope exit so
+// both normal returns and DoHalt() throws in test harnesses cannot leak OS handles.
+struct ScopedFileHandle final
+{
+  explicit ScopedFileHandle(HANDLE& handle) : m_handle(handle) {}
+  ~ScopedFileHandle()
+  {
+    if (m_handle != INVALID_HANDLE_VALUE)
+    {
+      CloseHandle(m_handle);
+      m_handle = INVALID_HANDLE_VALUE;
+    }
+  }
+  ScopedFileHandle(const ScopedFileHandle&) = delete;
+  ScopedFileHandle& operator=(const ScopedFileHandle&) = delete;
+  HANDLE& m_handle;
+};
+} // namespace
+
 // Corrupt/modded-model fail-fast. All shipped .CAR files pass these checks
 // (audit-scanned 111/111); anything rejected here would previously have
 // driven shift overflows, fixed-array overruns, or unbounded allocations.
@@ -405,6 +426,7 @@ void LoadModelEx(unique_obj_ptr<TModel> &mptr, char* FName, MemoryTag tag)
   hfile = CreateFile(FName,
                      GENERIC_READ, FILE_SHARE_READ,
                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  ScopedFileHandle fileGuard(hfile);
 
   if (hfile==INVALID_HANDLE_VALUE)
   {
@@ -604,6 +626,10 @@ void ReleaseCharacterInfo(TCharacterInfo &chinfo)
 {
   if (!chinfo.mptr) return;
 
+  // Evict any cached GPU texture keyed by this TModel* before freeing it so
+  // restarts do not leak GL textures or hit stale entries on address reuse.
+  ReleaseModelTexture(chinfo.mptr.get());
+
   // The old code reset the smart pointer here, orphaning the raw gFace
   // and VLight[0] blocks (unique_obj_ptr only frees the TModel shell).
   // Every replacement and every shutdown leaked them; route through the
@@ -634,6 +660,7 @@ void LoadCharacterInfo(TCharacterInfo &chinfo, char* FName, MemoryTag tag, const
   HANDLE hfile = CreateFile(FName,
                             GENERIC_READ, FILE_SHARE_READ,
                             nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  ScopedFileHandle fileGuard(hfile);
 
   if (hfile==INVALID_HANDLE_VALUE)
   {
@@ -784,7 +811,6 @@ void LoadCharacterInfo(TCharacterInfo &chinfo, char* FName, MemoryTag tag, const
   l = 0;
   if (!ReadFile(hfile, chinfo.Anifx, 64*4, &l, nullptr) || l != 256)
     for (l=0; l<64; l++) chinfo.Anifx[l] = -1;
-  CloseHandle(hfile); 
 }
 
 void CreateMipMapMT(WORD* dst, WORD* src, int H)

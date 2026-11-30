@@ -45,3 +45,74 @@ TEST_F(MenuWaveTest, EmptySoundCopyIsInitializedAndValidCopyIsIndependent) {
     SoundFX populated(empty);EXPECT_NE(populated.m_Data,empty.m_Data);
     EXPECT_EQ(populated.m_Length,empty.m_Length);EXPECT_EQ(populated.m_Data[1],-456);
 }
+
+TEST_F(MenuWaveTest, SoundFXCopyAndMoveAssignmentPreserveOwnership) {
+    Write(wav_fixture::Pcm16({111, -222}));
+    SoundFX src;
+    ASSERT_TRUE(LoadWave(src, path.string()));
+
+    SoundFX dst;
+    dst.m_Data = new int16_t[1]{99};
+    dst.m_Length = 2u;
+
+    dst = src;
+    EXPECT_NE(dst.m_Data, src.m_Data);
+    ASSERT_EQ(dst.m_Length, 4u);
+    EXPECT_EQ(dst.m_Data[0], 111);
+    EXPECT_EQ(dst.m_Data[1], -222);
+
+    // Self-assignment must leave data intact.
+    auto* beforeSelf = dst.m_Data;
+    dst = dst;
+    EXPECT_EQ(dst.m_Data, beforeSelf);
+    EXPECT_EQ(dst.m_Data[0], 111);
+
+    SoundFX moved(std::move(dst));
+    EXPECT_EQ(dst.m_Data, nullptr);
+    EXPECT_EQ(dst.m_Length, 0u);
+    ASSERT_NE(moved.m_Data, nullptr);
+    EXPECT_EQ(moved.m_Data[1], -222);
+
+    SoundFX moveAssigned;
+    moveAssigned = std::move(moved);
+    EXPECT_EQ(moved.m_Data, nullptr);
+    EXPECT_EQ(moved.m_Length, 0u);
+    ASSERT_NE(moveAssigned.m_Data, nullptr);
+    EXPECT_EQ(moveAssigned.m_Data[0], 111);
+}
+
+TEST(MenuPictureTest, PictureCopySelfAndMoveAssignmentPreserveOwnership) {
+    Picture src;
+    src.m_Width = 2;
+    src.m_Height = 2;
+    src.m_Data = new uint16_t[4]{1, 2, 3, 4};
+
+    Picture dst;
+    dst.m_Width = 1;
+    dst.m_Height = 1;
+    dst.m_Data = new uint16_t[1]{99};
+
+    dst = src;
+    EXPECT_NE(dst.m_Data, src.m_Data);
+    EXPECT_EQ(dst.m_Width, 2u);
+    EXPECT_EQ(dst.m_Height, 2u);
+    EXPECT_EQ(dst.m_Data[3], 4u);
+
+    auto* beforeSelf = dst.m_Data;
+    dst = dst;
+    EXPECT_EQ(dst.m_Data, beforeSelf);
+    EXPECT_EQ(dst.m_Data[0], 1u);
+
+    Picture moved(std::move(dst));
+    EXPECT_EQ(dst.m_Data, nullptr);
+    EXPECT_EQ(dst.m_Width, 0u);
+    EXPECT_EQ(dst.m_Height, 0u);
+    ASSERT_NE(moved.m_Data, nullptr);
+    EXPECT_EQ(moved.m_Data[2], 3u);
+
+    Picture moveAssigned;
+    moveAssigned = std::move(moved);
+    EXPECT_EQ(moved.m_Data, nullptr);
+    ASSERT_NE(moveAssigned.m_Data, nullptr);
+    EXPECT_EQ(moveAssigned.m_Data[1], 2u);
+}

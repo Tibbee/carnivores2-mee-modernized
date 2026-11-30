@@ -491,6 +491,11 @@ void GLRenderer::Shutdown()
     ShutdownHudPipeline();
     ShutdownNightVision();
     ShutdownLevelMapResources();
+    if (m_perFrameUBO) {
+        glDeleteBuffers(1, &m_perFrameUBO);
+        m_perFrameUBO = 0;
+    }
+    m_perFrameUBOInitialized = false;
 
     if (m_hrc) {
         if (wglGetCurrentContext() == m_hrc) {

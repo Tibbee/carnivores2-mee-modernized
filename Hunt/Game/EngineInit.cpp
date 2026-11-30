@@ -521,7 +521,31 @@ void ShutDownEngine()
   // ReleaseResources() call will also trigger LevelArena->Reset().
   ReleaseResources();
   ReleaseGlobalResources();
-  ReleaseDC(hwndMain,hdcMain);
+  if (hbmpVideoBuf) {
+    DeleteObject(hbmpVideoBuf);
+    hbmpVideoBuf = nullptr;
+    lpVideoBuf = nullptr;
+  }
+  if (hdcCMain) {
+    DeleteDC(hdcCMain);
+    hdcCMain = nullptr;
+  }
+  if (hdcMain) {
+    ReleaseDC(hwndMain, hdcMain);
+    hdcMain = nullptr;
+  }
+  if (fnt_BIG) {
+    DeleteObject(fnt_BIG);
+    fnt_BIG = nullptr;
+  }
+  if (fnt_Small) {
+    DeleteObject(fnt_Small);
+    fnt_Small = nullptr;
+  }
+  if (fnt_Midd) {
+    DeleteObject(fnt_Midd);
+    fnt_Midd = nullptr;
+  }
 
   // Phase 5F.2: Print the leak report to carnivor.log before tearing
   // down the arena. Must run AFTER Release* (so the per-level

@@ -207,10 +207,47 @@ SoundFX::SoundFX(const SoundFX& w) : SoundFX()
 	m_Frequency = w.m_Frequency;
 }
 
+SoundFX::SoundFX(SoundFX&& w) noexcept :
+	m_Data(w.m_Data),
+	m_Length(w.m_Length),
+	m_Frequency(w.m_Frequency)
+{
+	w.m_Data = nullptr;
+	w.m_Length = 0U;
+	w.m_Frequency = 22050U;
+}
+
 SoundFX::~SoundFX()
 {
 	if (m_Data)
 		delete[] m_Data;
+}
+
+SoundFX& SoundFX::operator=(const SoundFX& rhs)
+{
+	if (this == &rhs)
+		return *this;
+
+	SoundFX tmp(rhs);
+	std::swap(m_Data, tmp.m_Data);
+	std::swap(m_Length, tmp.m_Length);
+	std::swap(m_Frequency, tmp.m_Frequency);
+	return *this;
+}
+
+SoundFX& SoundFX::operator=(SoundFX&& rhs) noexcept
+{
+	if (this == &rhs)
+		return *this;
+
+	delete[] m_Data;
+	m_Data = rhs.m_Data;
+	m_Length = rhs.m_Length;
+	m_Frequency = rhs.m_Frequency;
+	rhs.m_Data = nullptr;
+	rhs.m_Length = 0U;
+	rhs.m_Frequency = 22050U;
+	return *this;
 }
 
 Picture::Picture() :
@@ -224,12 +261,23 @@ Picture::Picture(const Picture& p)
 	m_Data = nullptr;
 
 	if (p.m_Width && p.m_Height && p.m_Data) {
-		m_Data = new uint16_t[p.m_Width * p.m_Height];
-		memcpy(m_Data, p.m_Data, (p.m_Width * 2) * p.m_Height);
+		const size_t pixelCount = static_cast<size_t>(p.m_Width) * p.m_Height;
+		m_Data = new uint16_t[pixelCount];
+		memcpy(m_Data, p.m_Data, pixelCount * sizeof(uint16_t));
 	}
 
 	m_Width = p.m_Width;
 	m_Height = p.m_Height;
+}
+
+Picture::Picture(Picture&& p) noexcept :
+	m_Width(p.m_Width),
+	m_Height(p.m_Height),
+	m_Data(p.m_Data)
+{
+	p.m_Width = 0;
+	p.m_Height = 0;
+	p.m_Data = nullptr;
 }
 
 Picture::~Picture()
@@ -240,16 +288,28 @@ Picture::~Picture()
 
 Picture& Picture::operator= (const Picture& rhs)
 {
-	m_Data = nullptr;
+	if (this == &rhs)
+		return *this;
 
-	if (rhs.m_Width && rhs.m_Height && rhs.m_Data) {
-		m_Data = new uint16_t[rhs.m_Width * rhs.m_Height];
-		memcpy(m_Data, rhs.m_Data, (rhs.m_Width * 2u) * rhs.m_Height);
-	}
+	Picture tmp(rhs);
+	std::swap(m_Width, tmp.m_Width);
+	std::swap(m_Height, tmp.m_Height);
+	std::swap(m_Data, tmp.m_Data);
+	return *this;
+}
 
+Picture& Picture::operator= (Picture&& rhs) noexcept
+{
+	if (this == &rhs)
+		return *this;
+
+	delete[] m_Data;
 	m_Width = rhs.m_Width;
 	m_Height = rhs.m_Height;
-
+	m_Data = rhs.m_Data;
+	rhs.m_Width = 0;
+	rhs.m_Height = 0;
+	rhs.m_Data = nullptr;
 	return *this;
 }
 

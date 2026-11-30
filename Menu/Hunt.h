@@ -159,7 +159,11 @@ public:
 
 	SoundFX();
 	SoundFX(const SoundFX& w);
+	SoundFX(SoundFX&& w) noexcept;
 	~SoundFX();
+
+	SoundFX& operator=(const SoundFX& rhs);
+	SoundFX& operator=(SoundFX&& rhs) noexcept;
 };
 
 class MenuItem
@@ -216,9 +220,11 @@ public:
 
 	Picture();
 	Picture(const Picture& p);
+	Picture(Picture&& p) noexcept;
 	~Picture();
 
 	Picture& operator= (const Picture& rhs);
+	Picture& operator= (Picture&& rhs) noexcept;
 
 	bool IsValid() const;
 
