@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <cstring>
 
 // Test-double: satisfies the Memory.h reference without engine linkage.
 void PrintLog(char* msg) { (void)msg; }
@@ -180,6 +181,44 @@ TEST(MemoryArena, LogStatsDoesNotCrash) {
     (void)arena.Allocate(64);
     arena.LogStats(" after load");
     SUCCEED();
+}
+
+TEST(MemoryArena, ZeroSizedArenaIsSafelyInvalid) {
+    MemoryArena arena(0, "zero");
+    EXPECT_FALSE(arena.IsValid());
+    EXPECT_EQ(arena.GetCapacity(), 0u);
+    EXPECT_EQ(arena.GetCommitted(), 0u);
+    EXPECT_FLOAT_EQ(arena.GetUtilization(), 0.0f);
+    EXPECT_EQ(arena.Allocate(16), nullptr);
+}
+
+TEST(MemoryArena, OnDemandCommitGrowsAndResetDecommitsAboveFloor) {
+    constexpr size_t kArenaSize = 32u * 1024u * 1024u;
+    MemoryArena arena(kArenaSize, "commit-test");
+    ASSERT_TRUE(arena.IsValid());
+    EXPECT_EQ(arena.GetCommitted(), 0u);
+
+    void* smallBlock = arena.Allocate(64);
+    ASSERT_NE(smallBlock, nullptr);
+    EXPECT_EQ(arena.GetCommitted(), MemoryArena::kCommitGranularity);
+
+    constexpr size_t kLargeAlloc = 18u * 1024u * 1024u;
+    auto* largeBlock = static_cast<uint8_t*>(arena.Allocate(kLargeAlloc));
+    ASSERT_NE(largeBlock, nullptr);
+    std::memset(largeBlock, 0xA5, kLargeAlloc);
+    EXPECT_GE(arena.GetCommitted(), kLargeAlloc);
+    EXPECT_LE(arena.GetCommitted(), kArenaSize);
+
+    arena.Reset();
+    EXPECT_EQ(arena.GetUsed(), 0u);
+    EXPECT_EQ(arena.GetCommitted(), MemoryArena::kWarmCommitFloor);
+
+    // Re-growing past the warm floor after Reset() re-commits cleanly.
+    auto* reallocated = static_cast<uint8_t*>(arena.Allocate(20u * 1024u * 1024u));
+    ASSERT_NE(reallocated, nullptr);
+    reallocated[0] = 0x5A;
+    reallocated[20u * 1024u * 1024u - 1] = 0x7E;
+    EXPECT_GE(arena.GetCommitted(), 20u * 1024u * 1024u);
 }
 
 }  // namespace

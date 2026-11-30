@@ -304,6 +304,10 @@ add_subdirectory(Menu)
 if(RENDERER)
     add_executable(Carnivores1 WIN32 ${CORE_FILES} ${RENDER_SRC})
 
+    if(MSVC)
+        target_link_options(Carnivores1 PRIVATE /LARGEADDRESSAWARE)
+    endif()
+
     if(C2_PGO_MODE STREQUAL "INSTRUMENT")
         target_link_options(Carnivores1 PRIVATE "/GENPROFILE:PGD=${C2_PGO_PGD_FILE}")
     elseif(C2_PGO_MODE STREQUAL "OPTIMIZE")

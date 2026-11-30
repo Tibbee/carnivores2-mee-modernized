@@ -307,7 +307,8 @@ void InitEngine()
                 ANSI_CHARSET,
                 OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_SWISS, nullptr);
 
-  Heap = HeapCreate( 0, 60000000, 0 );
+  // Start with a modest 4 MiB commit; dwMaximumSize=0 grows on demand.
+  Heap = HeapCreate( 0, 4 * 1024 * 1024, 0 );
   if( Heap == nullptr )
   {
     if (unattended_capture::options.enabled) DoHalt2("Error creating heap.");
@@ -334,6 +335,12 @@ void InitEngine()
   static_assert(sizeof(unique_obj_ptr<TModel>) == sizeof(void*),
                 "unique_obj_ptr<TModel> must be the same size as a raw pointer (x86 EBO)");
   LevelArena = new MemoryArena(LEVEL_ARENA_SIZE, "LevelArena");
+  if (!LevelArena->IsValid())
+  {
+    if (unattended_capture::options.enabled) DoHalt2("Error reserving level arena.");
+    MessageBox(hwndMain, "Error reserving level arena.", "Error", IDOK);
+    return;
+  }
 
   WaterR = 10;
   WaterG = 38;

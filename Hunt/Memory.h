@@ -23,6 +23,7 @@
 
 #include <cstdint>
 #include <cstddef>
+#include <cstdio>
 #include <windows.h>
 #include <memory>
 #include <new>
@@ -170,11 +171,16 @@ unique_heap_ptr<T[]> make_heap_array(size_t count, MemoryTag tag = MemoryTag::Gl
 
 class MemoryArena {
 public:
+    static constexpr size_t kCommitGranularity = 1024 * 1024;       // 1 MiB commit chunks
+    static constexpr size_t kWarmCommitFloor   = 16 * 1024 * 1024;  // 16 MiB kept warm across Reset()
+
     MemoryArena(size_t size, const char* debugName = nullptr)
-        : m_Size(size), m_Offset(0), m_DebugName(debugName)
+        : m_Base(nullptr), m_Size(size), m_Offset(0), m_Committed(0), m_DebugName(debugName)
     {
-        m_Base = static_cast<uint8_t*>(
-            VirtualAlloc(nullptr, m_Size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+        if (m_Size > 0) {
+            m_Base = static_cast<uint8_t*>(
+                VirtualAlloc(nullptr, m_Size, MEM_RESERVE, PAGE_READWRITE));
+        }
     }
 
     ~MemoryArena() {
@@ -187,6 +193,8 @@ public:
     // must be released exactly once.
     MemoryArena(const MemoryArena&) = delete;
     MemoryArena& operator=(const MemoryArena&) = delete;
+
+    bool IsValid() const { return m_Base != nullptr; }
 
     [[nodiscard]] void* Allocate(size_t size, size_t alignment = 16) {
         if (!m_Base) return nullptr;
@@ -219,33 +227,39 @@ public:
         // The intermediate guards prove `used <= m_Size` before the
         // subtraction, so `m_Size - used` cannot underflow even for
         // adversarial (size, alignment) pairs.
-        if (allocationSize > m_Size) return nullptr;
-        if (padding > m_Size) return nullptr;
+        if (allocationSize > m_Size || padding > m_Size) {
+            LogOverflow(allocationSize);
+            return nullptr;
+        }
         size_t used = m_Offset + padding;
-        if (used < m_Offset) return nullptr;  // defensive wrap guard
-        if (used > m_Size) return nullptr;
-        if (allocationSize > m_Size - used) {
-#ifdef _DEBUG
-            char buf[128];
-            sprintf(buf, "Arena '%s' overflow: need %u, free %u (used %u / %u)\n",
-                    m_DebugName ? m_DebugName : "?",
-                    (unsigned)allocationSize, (unsigned)(m_Size - m_Offset),
-                    (unsigned)m_Offset, (unsigned)m_Size);
-            PrintLog(buf);
-#endif
+        if (used < m_Offset || used > m_Size || allocationSize > m_Size - used) {
+            LogOverflow(allocationSize);
             return nullptr;
         }
 
-        void* ptr = m_Base + m_Offset + padding;
-        m_Offset += padding + allocationSize;
+        const size_t needed = used + allocationSize;
+        if (needed > m_Committed) {
+            const size_t alignPad = (kCommitGranularity - (needed % kCommitGranularity)) % kCommitGranularity;
+            const size_t targetCommit = (alignPad > m_Size - needed) ? m_Size : (needed + alignPad);
+            const size_t commitBytes = targetCommit - m_Committed;
+            if (!VirtualAlloc(m_Base + m_Committed, commitBytes, MEM_COMMIT, PAGE_READWRITE)) {
+                LogOverflow(allocationSize);
+                return nullptr;
+            }
+            m_Committed = targetCommit;
+        }
+
+        void* ptr = m_Base + used;
+        m_Offset = needed;
         m_AllocCount++;
         if (m_Offset > m_PeakUsage) m_PeakUsage = m_Offset;
         if (m_Offset > m_SessionPeak) m_SessionPeak = m_Offset;
         return ptr;
     }
 
-    // Bulk-reclaim everything. Also advances the allocation generation so
-    // the leak tracker can tell which arena epoch a block belongs to.
+    // Bulk-reclaim everything. Advances the allocation generation so the leak
+    // tracker can tell which arena epoch a block belongs to, and decommits
+    // pages above the warm floor so peak-mod loads do not hold excess commit.
     void Reset() {
         m_Offset = 0;
         m_AllocCount = 0;
@@ -253,6 +267,10 @@ public:
         // m_SessionPeak intentionally survives Reset: it is the telemetry
         // for restart-accumulation and mod headroom (the arena size itself
         // stays fixed; see LEVEL_ARENA_SIZE).
+        if (m_Base && m_Committed > kWarmCommitFloor) {
+            VirtualFree(m_Base + kWarmCommitFloor, m_Committed - kWarmCommitFloor, MEM_DECOMMIT);
+            m_Committed = kWarmCommitFloor;
+        }
         m_Generation++;
     }
 
@@ -260,23 +278,28 @@ public:
 
     size_t GetUsed() const      { return m_Offset; }
     size_t GetCapacity() const   { return m_Size; }
+    size_t GetCommitted() const  { return m_Committed; }
     size_t GetRemaining() const  { return m_Size - m_Offset; }
-    float  GetUtilization() const { return static_cast<float>(m_Offset) / static_cast<float>(m_Size); }
+    float  GetUtilization() const {
+        return m_Size > 0 ? static_cast<float>(m_Offset) / static_cast<float>(m_Size) : 0.0f;
+    }
     size_t GetAllocCount() const { return m_AllocCount; }
     size_t GetPeakUsage() const  { return m_PeakUsage; }
     size_t GetSessionPeak() const { return m_SessionPeak; }
 
     void LogStats(const char* context = nullptr) const {
-        char buf[192];
-        sprintf(buf, "Arena '%s'%s: %u KB used / %u KB (%.1f%%), %u allocs, peak %u KB, session peak %u KB\n",
-                m_DebugName ? m_DebugName : "?",
-                context ? context : "",
-                (unsigned)(m_Offset / 1024),
-                (unsigned)(m_Size / 1024),
-                GetUtilization() * 100.0f,
-                (unsigned)m_AllocCount,
-                (unsigned)(m_PeakUsage / 1024),
-                (unsigned)(m_SessionPeak / 1024));
+        char buf[224];
+        sprintf_s(buf, sizeof(buf),
+                  "Arena '%s'%s: %u KB used / %u KB committed / %u KB reserved (%.1f%%), %u allocs, peak %u KB, session peak %u KB\n",
+                  m_DebugName ? m_DebugName : "?",
+                  context ? context : "",
+                  (unsigned)(m_Offset / 1024),
+                  (unsigned)(m_Committed / 1024),
+                  (unsigned)(m_Size / 1024),
+                  GetUtilization() * 100.0f,
+                  (unsigned)m_AllocCount,
+                  (unsigned)(m_PeakUsage / 1024),
+                  (unsigned)(m_SessionPeak / 1024));
         PrintLog(buf);
     }
 
@@ -288,9 +311,22 @@ public:
     }
 
 private:
+    void LogOverflow(size_t requested) const {
+        char buf[160];
+        sprintf_s(buf, sizeof(buf),
+                  "Arena '%s' overflow: need %u, free %u (used %u / %u)\n",
+                  m_DebugName ? m_DebugName : "?",
+                  (unsigned)requested,
+                  (unsigned)(m_Offset <= m_Size ? m_Size - m_Offset : 0),
+                  (unsigned)m_Offset,
+                  (unsigned)m_Size);
+        PrintLog(buf);
+    }
+
     uint8_t* m_Base;
     size_t m_Size;
     size_t m_Offset;
+    size_t m_Committed;
     size_t m_AllocCount = 0;
     size_t m_PeakUsage = 0;
     size_t m_SessionPeak = 0;
