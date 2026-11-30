@@ -113,8 +113,17 @@ static LPVOID AllocDispatch(HANDLE hHeap,
     res = LevelArena->Allocate(dwBytes);
     if (res)
       memset(res, 0, dwBytes);
+    else
+    {
+      char msg[160];
+      sprintf_s(msg, sizeof(msg),
+                "WARNING: LevelArena full for %u-byte request; falling back to persistent heap.\n",
+                (unsigned)dwBytes);
+      PrintLog(msg);
+    }
   }
-  else
+
+  if (!res)
   {
     res = HeapAlloc(hHeap,
                     dwFlags | HEAP_ZERO_MEMORY,
