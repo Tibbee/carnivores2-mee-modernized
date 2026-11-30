@@ -166,27 +166,12 @@ LPVOID _HeapAlloc(HANDLE hHeap,
 #ifndef MEM_DEBUG
   return AllocDispatch(hHeap, dwFlags, dwBytes, tag);
 #else
-  // In MEM_DEBUG builds, every allocation is recorded so the leak report
-  // has complete coverage, even call sites that don't use _AllocTrack.
-  std::lock_guard<std::mutex> lock(g_AllocMutex);
-  if (!g_Allocations) g_Allocations = new std::map<void*, AllocationInfo>();
-  LPVOID res = AllocDispatch(hHeap, dwFlags, dwBytes, tag);
-  (*g_Allocations)[res] = { (size_t)dwBytes, tag,
-                            "unknown", 0 };
-  return res;
+  return _HeapAllocImpl(hHeap, dwFlags, dwBytes, tag, "unknown", 0);
 #endif
 }
 
 #ifdef MEM_DEBUG
-// 5-arg _HeapAlloc (Phase 5F): additive overload that captures the
-// call-site file/line for the leak report. Calls AllocDispatch for the
-// actual allocation and then records the pointer in g_Allocations under
-// g_AllocMutex.
-//
-// The map and mutex are allocated lazily and are themselves NOT
-// tracked (recursive tracking would be unsafe; see the bootstrap note
-// in Memory.h). The map entry is the source of truth for the leak
-// report at shutdown.
+// Additive overload that captures the call-site file/line for the leak report.
 LPVOID _HeapAlloc(HANDLE hHeap,
                   DWORD dwFlags,
                   DWORD dwBytes,
@@ -194,14 +179,7 @@ LPVOID _HeapAlloc(HANDLE hHeap,
                   const char* file,
                   int line)
 {
-  std::lock_guard<std::mutex> lock(g_AllocMutex);
-  if (!g_Allocations) g_Allocations = new std::map<void*, AllocationInfo>();
-
-  LPVOID res = AllocDispatch(hHeap, dwFlags, dwBytes, tag);
-
-  (*g_Allocations)[res] = { (size_t)dwBytes, tag,
-                            file ? file : "unknown", line };
-  return res;
+  return _HeapAllocImpl(hHeap, dwFlags, dwBytes, tag, file, line);
 }
 
 // _HeapAllocImpl: the MEM_DEBUG workhorse behind the Memory.h selector
@@ -215,9 +193,8 @@ LPVOID _HeapAllocImpl(HANDLE hHeap,
                       const char* file,
                       int line)
 {
-  std::lock_guard<std::mutex> lock(g_AllocMutex);
-  if (!g_Allocations) g_Allocations = new std::map<void*, AllocationInfo>();
-
+  // Allocate before taking g_AllocMutex so an out-of-memory DoHalt() inside
+  // AllocDispatch cannot deadlock if teardown paths ever invoke _HeapFree.
   LPVOID res = AllocDispatch(hHeap, dwFlags, dwBytes, tag);
 
   AllocationInfo info{ (size_t)dwBytes, tag,
@@ -227,6 +204,9 @@ LPVOID _HeapAllocImpl(HANDLE hHeap,
     info.backend = AllocBackend::Arena;
     info.arenaGen = LevelArena->GetGeneration();
   }
+
+  std::lock_guard<std::mutex> lock(g_AllocMutex);
+  if (!g_Allocations) g_Allocations = new std::map<void*, AllocationInfo>();
   (*g_Allocations)[res] = std::move(info);
   return res;
 }
@@ -317,6 +297,7 @@ const char* MemoryTagToString(MemoryTag tag) {
 // CloseLog in WinMain's cleanup path).
 void PrintMemoryLeaks()
 {
+    std::lock_guard<std::mutex> lock(g_AllocMutex);
     if (!g_Allocations || g_Allocations->empty()) {
         PrintLog("No memory leaks detected.\n");
         if (g_Allocations) {
@@ -327,7 +308,7 @@ void PrintMemoryLeaks()
     }
 
     char buf[512];
-    sprintf(buf, "Memory leaks detected: %u blocks\n", (unsigned)g_Allocations->size());
+    sprintf_s(buf, sizeof(buf), "Memory leaks detected: %u blocks\n", (unsigned)g_Allocations->size());
     PrintLog(buf);
 
     std::map<MemoryTag, size_t> tagTotals;
@@ -337,13 +318,13 @@ void PrintMemoryLeaks()
         void* ptr = kv.first;
         const AllocationInfo& info = kv.second;
         if (info.backend == AllocBackend::Arena)
-            sprintf(buf, "[%s/arena gen %u] Leak: %p, size: %u, at %s:%d\n",
-                    MemoryTagToString(info.tag), info.arenaGen, ptr,
-                    (unsigned)info.size, info.file.c_str(), info.line);
+            sprintf_s(buf, sizeof(buf), "[%s/arena gen %u] Leak: %p, size: %u, at %s:%d\n",
+                      MemoryTagToString(info.tag), info.arenaGen, ptr,
+                      (unsigned)info.size, info.file.c_str(), info.line);
         else
-            sprintf(buf, "[%s/heap] Leak: %p, size: %u, at %s:%d\n",
-                    MemoryTagToString(info.tag), ptr,
-                    (unsigned)info.size, info.file.c_str(), info.line);
+            sprintf_s(buf, sizeof(buf), "[%s/heap] Leak: %p, size: %u, at %s:%d\n",
+                      MemoryTagToString(info.tag), ptr,
+                      (unsigned)info.size, info.file.c_str(), info.line);
         PrintLog(buf);
         tagTotals[info.tag] += info.size;
         total += info.size;
@@ -351,12 +332,12 @@ void PrintMemoryLeaks()
 
     PrintLog("\nMemory leaks summary by category:\n");
     for (auto const& kv : tagTotals) {
-        sprintf(buf, "  %-10s: %u bytes\n",
-                MemoryTagToString(kv.first), (unsigned)kv.second);
+        sprintf_s(buf, sizeof(buf), "  %-10s: %u bytes\n",
+                  MemoryTagToString(kv.first), (unsigned)kv.second);
         PrintLog(buf);
     }
 
-    sprintf(buf, "Total leaked memory: %u bytes\n", (unsigned)total);
+    sprintf_s(buf, sizeof(buf), "Total leaked memory: %u bytes\n", (unsigned)total);
     PrintLog(buf);
 
     delete g_Allocations;
@@ -369,8 +350,8 @@ void PrintMemoryLeaks()
 // until its owner explicitly frees it.
 void ClearTagAllocations(MemoryTag tag)
 {
-    if (!g_Allocations) return;
     std::lock_guard<std::mutex> lock(g_AllocMutex);
+    if (!g_Allocations) return;
     for (auto it = g_Allocations->begin(); it != g_Allocations->end(); ) {
         if (IsReclaimedByArenaReset(it->second.tag, it->second.backend, tag)) {
             it = g_Allocations->erase(it);
@@ -532,15 +513,10 @@ void ReleaseResources()
   HeapReleased=0;
 
   // Release per-level objects before rewinding the arena. _HeapFree() knows
-  // how to ignore arena-owned pointers, and this also covers Phase 5A builds
-  // where LevelArena is null and the allocations really are heap-backed.
-  for (int t=0; t<1024; t++)
-    if (Textures[t].get())
-    {
-      Textures[t].reset();
-      Textures[t] = nullptr;
-    }
-    else break;
+  // how to ignore arena-owned pointers, and this also covers builds where
+  // LevelArena is null and the allocations really are heap-backed.
+  for (int t = 0; t < 1024; t++)
+    Textures[t].reset();
 
   for (int m = 0; m < 256; m++)
   {
@@ -607,23 +583,15 @@ void ReleaseResources()
 
   Weapon.normals.reset();
 
-  // Raw per-level render scratch buffers. _HeapFree() ignores arena-owned
-  // pointers and frees them when LevelArena is null (Phase 5A compatibility).
-  if (rVertex)
-  {
-    (void)_HeapFree(Heap, 0, rVertex);
-    rVertex = nullptr;
-  }
+  // Per-level render scratch buffers. gScrp remains a raw pointer for
+  // renderasm.cpp's x86 inline assembly.
+  rVertex.reset();
   if (gScrp)
   {
     (void)_HeapFree(Heap, 0, gScrp);
     gScrp = nullptr;
   }
-  if (PhongMapping)
-  {
-    (void)_HeapFree(Heap, 0, PhongMapping);
-    PhongMapping = nullptr;
-  }
+  PhongMapping.reset();
 
   // Clear the GL renderer's per-level caches now that all per-level
   // objects have been released. This prevents unbounded VRAM growth
@@ -709,21 +677,11 @@ void ReleaseGlobalResources()
   TFX_SPECULAR.lpImage.reset();
   TFX_ENVMAP.lpImage.reset();
 
-  // The "null" texture (index 255) is the one InitEngine allocates
-  // before any level loads; it's never reset by ReleaseResources()
-  // because ReleaseResources iterates from 0 and breaks on the first
-  // null pointer. Release it here.
-  Textures[255].reset();
-
-  // M-3: Snow particle data was allocated via _HeapAlloc (tagged Global)
+  // M-3: Snow particle data was allocated via make_heap_array (tagged Global)
   // during LoadResourcesScript (InitEngine). Session-lifetime allocation;
   // freed here because ReleaseResources runs on every level transition
   // but Snow is never re-allocated per-level.
-  if (Snow)
-  {
-    (void)_HeapFree(Heap, 0, Snow);
-    Snow = nullptr;
-  }
+  Snow.reset();
   // Gameplay has stopped and character resources/caches have been retired.
   for (auto& character : Characters) character.pinfo = nullptr;
   g_CharacterRoster.Reset();

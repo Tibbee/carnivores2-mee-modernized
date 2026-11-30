@@ -13,7 +13,13 @@ int OptBoundBoxFit = 0;
 int OptBoundBoxFitWin = 20;
 int OptBoundBoxSlope = 0;
 HANDLE Heap = GetProcessHeap();
-BOOL _HeapFree(HANDLE heap, DWORD flags, LPVOID ptr) { return HeapFree(heap, flags, ptr); }
+namespace {
+std::vector<void*> g_freedPointers;
+}
+BOOL _HeapFree(HANDLE heap, DWORD flags, LPVOID ptr) {
+    if (ptr) g_freedPointers.push_back(ptr);
+    return HeapFree(heap, flags, ptr);
+}
 
 namespace {
 constexpr float kRadians = 3.14159265358979323846f / 180.0f;
@@ -410,4 +416,26 @@ TEST(BoundSurfaces, PlaneOrderingAndBottomEnvelopeHelpers) {
     EXPECT_FLOAT_EQ(c2bound::BottomAt(800.0f, 0.25f, -0.2f, 40.0f, 50.0f), 800.0f);
     EXPECT_FALSE(c2bound::FitBottomPlane(nullptr, nullptr, nullptr, 0,
                  c2bound::kSlopeBucket, c2bound::kSlopeMaxResidual, c2bound::kSlopeMaxGrade).ok);
+}
+
+TEST(ModelLifetime, TModelDestructorFreesRawFaceAndLightBuffers) {
+    g_freedPointers.clear();
+    void* rawFace = HeapAlloc(Heap, HEAP_ZERO_MEMORY, sizeof(TFace) * 2);
+    void* rawLight = HeapAlloc(Heap, HEAP_ZERO_MEMORY, sizeof(float) * 16);
+    ASSERT_NE(rawFace, nullptr);
+    ASSERT_NE(rawLight, nullptr);
+
+    {
+        TModel model;
+        model.gFace = static_cast<TFace*>(rawFace);
+        model.VLight[0] = static_cast<float*>(rawLight);
+        model.VLight[1] = model.VLight[0] + 4;
+        model.VLight[2] = model.VLight[0] + 8;
+        model.VLight[3] = model.VLight[0] + 12;
+    }
+
+    EXPECT_NE(std::find(g_freedPointers.begin(), g_freedPointers.end(), rawFace),
+              g_freedPointers.end());
+    EXPECT_NE(std::find(g_freedPointers.begin(), g_freedPointers.end(), rawLight),
+              g_freedPointers.end());
 }

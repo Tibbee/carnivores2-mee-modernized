@@ -134,7 +134,7 @@ GLOBAL   int SkyR, SkyG, SkyB, WaterR, WaterG, WaterB, WaterA,
 
 GLOBAL   int RandomMap[32][32];
 
-GLOBAL   Vector2df *PhongMapping;
+GLOBAL   unique_heap_ptr<Vector2df[]> PhongMapping;
 
 GLOBAL   TPicture TFX_SPECULAR, TFX_ENVMAP;
 
@@ -229,7 +229,7 @@ GLOBAL TWeapon Weapon;
 
 GLOBAL int   OCount, iModelFade, iModelBaseFade, Current;
 
-GLOBAL Vector3d  *rVertex;
+GLOBAL unique_heap_ptr<Vector3d[]> rVertex;
 
 GLOBAL TObj      gObj[1024];
 
@@ -353,7 +353,7 @@ GLOBAL int SurvivalIndexCh;
 
 GLOBAL TWCircle       WCircles[2096]; //increased
 
-GLOBAL TSnowElement*  Snow;
+GLOBAL unique_heap_ptr<TSnowElement[]> Snow;
 
 enum class DeathCameraMode
 {

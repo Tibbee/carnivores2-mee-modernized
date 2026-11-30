@@ -39,8 +39,9 @@ int GetTextW(HDC hdc, LPSTR s)
 }
 
 // Teardown shared by the fault path (DoHalt) and normal session exits
-// (DoQuit), which differ only in what they log.
-[[noreturn]] static void ShutdownSession()
+// (DoQuit), which differ in what they log and whether engine memory/leak
+// teardown runs cleanly before terminating the process.
+[[noreturn]] static void ShutdownSession(bool runEngineShutdown)
 {
 	if (Multiplayer) {
 		if (Host) {
@@ -55,6 +56,9 @@ int GetTextW(HDC hdc, LPSTR s)
   Audio_Shutdown();
 
   ShutDown3DHardware();
+  if (runEngineShutdown) {
+    ShutDownEngine();
+  }
   EnableWindow(hwndMain, false);
 
   CloseLog();
@@ -78,7 +82,7 @@ void DoHalt(LPSTR Mess)
             MessageBox(nullptr, Mess, "Carnivores Termination", IDOK | MB_SYSTEMMODAL | MB_ICONEXCLAMATION);
 	}
 
-	ShutdownSession();
+	ShutdownSession(false);
 }
 
 // Normal end of a session: leaving the trophy room, quitting a hunt with F9,
@@ -95,7 +99,7 @@ void DoQuit(LPSTR Reason)
 		PrintLog(Reason);
 	PrintLog("\n");
 
-	ShutdownSession();
+	ShutdownSession(true);
 }
 
 //For stopping the program before audio/3d hardware startup

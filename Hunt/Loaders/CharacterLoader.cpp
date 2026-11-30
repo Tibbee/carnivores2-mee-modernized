@@ -362,15 +362,11 @@ void ReInitGame()
   ExitTime = 0;
 
   // Per-restart render scratch. ReInitGame does NOT call ReleaseResources,
-  // so the old comment's arena-reclamation claim was wrong: each restart
-  // orphaned three unreclaimable arena blocks (~27 KiB measured). Free the
-  // previous buffers explicitly and keep them on the heap, where the free
-  // is real. ReleaseResources() still releases them on level transitions.
-  if (rVertex) { (void)_HeapFree(Heap, 0, rVertex); rVertex = nullptr; }
+  // so keeping these on the global heap via unique_heap_ptr ensures the
+  // previous buffer is genuinely freed on restart and released on exit.
+  rVertex = make_heap_array<Vector3d>(static_cast<size_t>(MaxObjectVCount), MemoryTag::Global);
   if (gScrp) { (void)_HeapFree(Heap, 0, gScrp); gScrp = nullptr; }
-  if (PhongMapping) { (void)_HeapFree(Heap, 0, PhongMapping); PhongMapping = nullptr; }
-  rVertex = (Vector3d*)_HeapAlloc(Heap, 0, sizeof(Vector3d) * MaxObjectVCount, MemoryTag::Global);
   gScrp = (Vector2di*)_HeapAlloc(Heap, 0, sizeof(Vector2di) * MaxObjectVCount, MemoryTag::Global);
-  PhongMapping = (Vector2df*)_HeapAlloc(Heap, 0, sizeof(Vector2df) * MaxObjectVCount, MemoryTag::Global);
+  PhongMapping = make_heap_array<Vector2df>(static_cast<size_t>(MaxObjectVCount), MemoryTag::Global);
   AllocateRenderTables();
 }

@@ -108,39 +108,51 @@ struct TModel
 
   union
   {
-    TFace    *gFace;
+    TFace    *gFace = nullptr;
     TFacef   *gFacef;
   };
 
   unique_heap_ptr<unsigned short[]> lpTexture, lpTexture2, lpTexture3;
 
-  float*    VLight[4];
+  float*    VLight[4] = {};
 
   TModel() = default;
 
   TModel(const TModel&) = delete;
   TModel& operator=(const TModel&) = delete;
 
-  // Move ops are deleted because the hand-written versions leak gFace and
-  // VLight[0-3] (raw heap pointers that must be freed explicitly before
-  // overwriting). TModel is always managed through unique_obj_ptr, which
-  // never moves the pointee, only the pointer itself moves, so move ops
-  // are never needed. If move semantics become necessary in the future,
-  // the new implementation must free the destination's gFace and VLight
-  // buffers before moving from the source.
+  // Move ops are deleted because gFace and VLight[0-3] are raw pointers
+  // tied to explicit allocation semantics. TModel is managed through
+  // unique_obj_ptr, which moves the owning pointer rather than the object.
   TModel(TModel&& other) noexcept = delete;
   TModel& operator=(TModel&& other) noexcept = delete;
 
-  ~TModel() = default;
+  // Free raw gFace and VLight[0] buffers automatically on destruction so
+  // overwriting or resetting a unique_obj_ptr<TModel> (including on error
+  // paths) cannot leak them. Idempotent with ReleaseModelBuffers(), and
+  // safe for arena-owned models because _HeapFree ignores arena pointers.
+  ~TModel()
+  {
+    if (gFace) {
+      (void)_HeapFree(Heap, 0, gFace);
+      gFace = nullptr;
+    }
+    if (VLight[0]) {
+      (void)_HeapFree(Heap, 0, VLight[0]);
+      for (int i = 0; i < 4; i++) {
+        VLight[i] = nullptr;
+      }
+    }
+  }
 };
 
 // ReleaseModelBuffers() (Hunt/Loaders/ModelLoader.cpp) frees VLight[0] through
 // _HeapFree and then nulls all four slots. That only works while the field is a
-// raw pointer, so migrating it to unique_heap_ptr the way lpTexture and gFace
-// were migrated would turn the manual free into a double-free.
+// raw pointer, so migrating it to unique_heap_ptr would turn the shared base
+// allocation into four independent frees.
 static_assert(std::is_same<decltype(TModel::VLight), float*[4]>::value,
-              "TModel::VLight must stay a raw float*[4]: it is freed by hand "
-              "in ReleaseModelBuffers()");
+              "TModel::VLight must stay a raw float*[4]: VLight[0..3] point into "
+              "one contiguous allocation freed by ~TModel() / ReleaseModelBuffers()");
 
 struct TObject
 {

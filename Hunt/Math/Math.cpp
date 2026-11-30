@@ -843,7 +843,7 @@ void CalcLights(TModel* mptr)
   // A Level tag would strand unreclaimable arena space until the next
   // bulk reset (arena _HeapFree is a no-op); the heap free at the end of
   // the function is real, so tag it Global.
-  Vector3d* norms = (Vector3d*)_HeapAlloc(Heap, 0, sizeof(Vector3d) * FCount, MemoryTag::Global);
+  auto norms = make_heap_array<Vector3d>(static_cast<size_t>(FCount), MemoryTag::Global);
 
   Vector3d a, b, nv, rv;
 
@@ -947,8 +947,6 @@ void CalcLights(TModel* mptr)
     }
 
   }
-
-  (void)_HeapFree(Heap, 0, norms);
 
 }
 

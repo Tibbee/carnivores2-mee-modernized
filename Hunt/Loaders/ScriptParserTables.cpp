@@ -254,14 +254,9 @@ void ReadAreaTable (FILE *stream, int areaNumber)
 						// InitEngine and Snow is never re-allocated on level loads.
 						// Freed in ReleaseGlobalResources.
 						// Free-before-realloc: _RES.TXT holds a snow sector per
-						// area table, so a second sector orphaned the first
-						// block (12,600-byte stock leak on snow maps).
-						if (Snow) {
-						    (void)_HeapFree(Heap, 0, Snow);
-						    Snow = nullptr;
-						}
+						// area table, so a second sector replaces the first block.
 						Snow = totalSnowTemp > 0
-						    ? (TSnowElement*)_HeapAlloc(Heap, 0, totalSnowTemp * sizeof(TSnowElement), MemoryTag::Global)
+						    ? make_heap_array<TSnowElement>(static_cast<size_t>(totalSnowTemp), MemoryTag::Global)
 						    : nullptr;
 					}
 					TotalAreaInfo++;

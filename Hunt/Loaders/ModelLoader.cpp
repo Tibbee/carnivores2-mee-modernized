@@ -230,7 +230,7 @@ void CorrectModel(TModel *mptr, MemoryTag tag)
 	// per-allocation, so borrowing the arena here would inflate the per-level
 	// high-water mark for no reason. `tag` still governs the model's own buffers.
 	(void)tag;
-	TFace *tface = (TFace*)_HeapAlloc(Heap, 0, sizeof(TFace) * mptr->FCount * 2, MemoryTag::Global);
+	auto tface = make_heap_array<TFace>(static_cast<size_t>(mptr->FCount) * 2, MemoryTag::Global);
 
   for (int f=0; f<mptr->FCount; f++)
   {
@@ -292,8 +292,7 @@ void CorrectModel(TModel *mptr, MemoryTag tag)
       fp++;
     }
 
-  memcpy( mptr->gFace, tface, mptr->FCount << 6 );
-  (void)_HeapFree(Heap, 0, tface);
+  memcpy( mptr->gFace, tface.get(), mptr->FCount << 6 );
 }
 
 void AllocateMemoryForModel(TModel* mptr, MemoryTag tag) {

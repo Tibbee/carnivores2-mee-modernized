@@ -132,13 +132,13 @@ using unique_heap_ptr = std::unique_ptr<T, unique_heap_ptr_deleter<T>>;
 template<typename T>
 using unique_obj_ptr = std::unique_ptr<T, HeapDeleter<T>>;
 
-// Allocator-matched factories for persistent objects and trivial arrays.
+// Allocator-matched factories for objects and trivial arrays.
 // These deliberately allocate through _HeapAlloc; constructing either smart
 // pointer from CRT new/new[] would later free it through the private game heap.
 template<typename T, typename... Args>
-unique_obj_ptr<T> make_heap_object(Args&&... args)
+unique_obj_ptr<T> make_heap_object_tagged(MemoryTag tag, Args&&... args)
 {
-    void* storage = _HeapAlloc(Heap, 0, static_cast<DWORD>(sizeof(T)), MemoryTag::Global);
+    void* storage = _HeapAlloc(Heap, 0, static_cast<DWORD>(sizeof(T)), tag);
     try {
         return unique_obj_ptr<T>(new(storage) T(std::forward<Args>(args)...));
     } catch (...) {
@@ -147,15 +147,21 @@ unique_obj_ptr<T> make_heap_object(Args&&... args)
     }
 }
 
+template<typename T, typename... Args>
+unique_obj_ptr<T> make_heap_object(Args&&... args)
+{
+    return make_heap_object_tagged<T>(MemoryTag::Global, std::forward<Args>(args)...);
+}
+
 template<typename T>
-unique_heap_ptr<T[]> make_heap_array(size_t count)
+unique_heap_ptr<T[]> make_heap_array(size_t count, MemoryTag tag = MemoryTag::Global)
 {
     static_assert(std::is_trivially_destructible_v<T>,
                   "make_heap_array requires trivially destructible elements");
     if (count > static_cast<size_t>(MAXDWORD) / sizeof(T))
         DoHalt("Heap array allocation size overflow.");
     return unique_heap_ptr<T[]>(static_cast<T*>(
-        _HeapAlloc(Heap, 0, static_cast<DWORD>(count * sizeof(T)), MemoryTag::Global)));
+        _HeapAlloc(Heap, 0, static_cast<DWORD>(count * sizeof(T)), tag)));
 }
 
 // ----------------------------------------------------------------------------
