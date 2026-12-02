@@ -43,8 +43,7 @@ int ReceiverCell(float coord)
 
 } // namespace
 
-void GLRenderer::BuildCharacterShadowVertices(const TCharacter& character, float alpha,
-                                              std::vector<ModelVertex>& outVerts)
+void GLRenderer::BuildCharacterShadowMesh(const TCharacter& character, float alpha)
 {
     using namespace shadow_projection;
 
@@ -103,6 +102,9 @@ void GLRenderer::BuildCharacterShadowVertices(const TCharacter& character, float
     const float radius = VectorLength({(maxX - minX) * 0.5f, (maxY - minY) * 0.5f, (maxZ - minZ) * 0.5f});
     if (SphereOutsideView(RotateVector(center), radius)) return;
 
+    m_shadowVertexCache.assign(model->VCount, {});
+    auto& outVerts = m_shadowBatchScratch;
+    auto& outIndices = m_shadowIndices;
     const bool needFog = FOGON != 0;
     const Vector3d distFog = GetDistanceFogColor();
     const PackedFogByte clearFog = {
@@ -131,76 +133,117 @@ void GLRenderer::BuildCharacterShadowVertices(const TCharacter& character, float
     // faces, so camera-facing culling would only punch holes in the silhouette.
     for (int f = 0; f < model->FCount; ++f) {
         const TFace& face = model->gFace[f];
-        const Triangle tri = {projected[face.v1], projected[face.v2], projected[face.v3]};
+        const int corners[] = {face.v1, face.v2, face.v3};
+        const Triangle tri = {projected[corners[0]], projected[corners[1]], projected[corners[2]]};
         if (TwiceArea(tri[0], tri[1], tri[2]) == 0.0f) continue;
 
-        const int x0 = ReceiverCell((std::min)({tri[0].x, tri[1].x, tri[2].x}));
-        const int x1 = ReceiverCell((std::max)({tri[0].x, tri[1].x, tri[2].x}));
-        const int z0 = ReceiverCell((std::min)({tri[0].z, tri[1].z, tri[2].z}));
-        const int z1 = ReceiverCell((std::max)({tri[0].z, tri[1].z, tri[2].z}));
+        const Bounds bounds = TriangleBounds(tri);
+        const int x0 = ReceiverCell(bounds.minX);
+        const int x1 = ReceiverCell(bounds.maxX);
+        const int z0 = ReceiverCell(bounds.minZ);
+        const int z1 = ReceiverCell(bounds.maxZ);
         for (int z = z0; z <= z1; ++z) {
             for (int x = x0; x <= x1; ++x) {
                 const Point origin = {x * kCellSize, z * kCellSize};
-                const auto cell = ClipToCell(tri, origin);
+                const unsigned edges = CellEdgesToClip(bounds, origin);
+                const auto cell = ClipToCell(tri, origin, edges);
                 if (cell.count < 3) continue;
 
                 const bool reverse = (FMap[z][x] & fmReverse) != 0;
+                const unsigned halves = ReceiverHalves(cell, reverse);
                 const Heights heights = {
                     static_cast<float>(HMap[z][x]) * ctHScale,
                     static_cast<float>(HMap[z][x + 1]) * ctHScale,
                     static_cast<float>(HMap[z + 1][x]) * ctHScale,
                     static_cast<float>(HMap[z + 1][x + 1]) * ctHScale
                 };
-                for (bool firstHalf : {true, false}) {
-                    const auto polygon = ClipToReceiver(cell, reverse, firstHalf);
+
+                // Most faces fit one receiver triangle. Shared caster corners
+                // on that plane need only one height, fog and view evaluation.
+                if (edges == 0 && halves != kBothHalves) {
+                    const bool firstHalf = halves == kFirstHalf;
+                    const int receiver = (z * ctMapSize + x) * 2 + (firstHalf ? 0 : 1);
+                    for (int i = 0; i < 3; ++i) {
+                        auto& cached = m_shadowVertexCache[corners[i]];
+                        if (cached.receiver != receiver) {
+                            cached = {receiver, static_cast<GLuint>(outVerts.size())};
+                            outVerts.push_back(makeVertex(cell.points[i], origin, heights, reverse, firstHalf));
+                        }
+                        outIndices.push_back(cached.index);
+                    }
+                    continue;
+                }
+
+                for (unsigned half : {kFirstHalf, kSecondHalf}) {
+                    if (!(halves & half)) continue;
+                    const bool firstHalf = half == kFirstHalf;
+                    const auto polygon = halves == kBothHalves ? ClipToReceiver(cell, reverse, firstHalf) : cell;
                     if (polygon.count < 3) continue;
-                    std::array<ModelVertex, 8> vertices;
+                    const GLuint base = static_cast<GLuint>(outVerts.size());
+                    const size_t firstIndex = outIndices.size();
                     for (int i = 0; i < polygon.count; ++i) {
-                        vertices[i] = makeVertex(polygon.points[i], origin, heights, reverse, firstHalf);
+                        outVerts.push_back(makeVertex(polygon.points[i], origin, heights, reverse, firstHalf));
                     }
                     for (int i = 1; i + 1 < polygon.count; ++i) {
                         if (TwiceArea(polygon.points[0], polygon.points[i], polygon.points[i + 1]) == 0.0f)
                             continue;
-                        outVerts.push_back(vertices[0]);
-                        outVerts.push_back(vertices[i]);
-                        outVerts.push_back(vertices[i + 1]);
+                        outIndices.push_back(base);
+                        outIndices.push_back(base + i);
+                        outIndices.push_back(base + i + 1);
                     }
+                    if (outIndices.size() == firstIndex) outVerts.resize(base);
                 }
             }
         }
     }
 }
 
-void GLRenderer::DrawProjectedShadowRanges(const std::vector<GLsizei>& vertexCounts)
+void GLRenderer::DrawProjectedShadowBatch()
 {
-    // Only the first depth-passing fragment from this caster blends. A new
-    // reference lets a different creature's shadow blend at the same pixel.
-    glEnable(GL_STENCIL_TEST);
-    glStencilMask(m_shadowStencilMask);
-    glClearStencil(0);
-    glClear(GL_STENCIL_BUFFER_BIT);
-    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_shadowEBO);
+    const GLsizeiptr indexSize = static_cast<GLsizeiptr>(m_shadowIndices.size() * sizeof(GLuint));
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indexSize, m_shadowIndices.data(), GL_STREAM_DRAW);
 
-    GLint first = 0;
-    GLuint reference = 1;
-    for (const GLsizei count : vertexCounts) {
-        // Never reuse a reference while the stencil buffer can still contain it.
-        if (reference > m_shadowStencilMask) {
-            glClear(GL_STENCIL_BUFFER_BIT);
-            reference = 1;
+    // The receiver and shadow share a plane. Bias depth only, so the shadow
+    // does not slide across the terrain as the camera rotates.
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-0.25f, -4.0f);
+
+    if (m_shadowStencilMask == 0) {
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_shadowIndices.size()), GL_UNSIGNED_INT, nullptr);
+        GL_PERF_DRAW(m_shadowIndices.size() / 3);
+    } else {
+        // Only the first depth-passing fragment from this caster blends. A new
+        // reference lets a different creature's shadow blend at the same pixel.
+        glEnable(GL_STENCIL_TEST);
+        glStencilMask(m_shadowStencilMask);
+        glClearStencil(0);
+        glClear(GL_STENCIL_BUFFER_BIT);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+
+        size_t first = 0;
+        GLuint reference = 1;
+        for (const GLsizei count : m_shadowIndexCounts) {
+            // Never reuse a reference while the stencil buffer can still contain it.
+            if (reference > m_shadowStencilMask) {
+                glClear(GL_STENCIL_BUFFER_BIT);
+                reference = 1;
+            }
+            glStencilFunc(GL_NOTEQUAL, static_cast<GLint>(reference++), m_shadowStencilMask);
+            glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_INT,
+                           reinterpret_cast<const void*>(first * sizeof(GLuint)));
+            GL_PERF_DRAW(count / 3);
+            first += count;
         }
-        glStencilFunc(GL_NOTEQUAL, static_cast<GLint>(reference++), m_shadowStencilMask);
-        glDrawArrays(GL_TRIANGLES, first, count);
-        GL_PERF_DRAW(count / 3);
-        first += count;
-    }
 
-    // Stencil is reserved for projected shadows; leave it disabled and reset
-    // its state for the subsequent water, effect and UI passes.
-    glStencilFunc(GL_ALWAYS, 0, ~0u);
-    glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
-    glStencilMask(~0u);
-    glDisable(GL_STENCIL_TEST);
+        glStencilFunc(GL_ALWAYS, 0, ~0u);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        glStencilMask(~0u);
+        glDisable(GL_STENCIL_TEST);
+    }
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(0.0f, 0.0f);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 }
 
 void GLRenderer::RenderProjectedShadows()
@@ -234,30 +277,32 @@ void GLRenderer::RenderProjectedShadows()
 
     const bool batchShadows = GpuFeatureEnabled(GPUF_SHADOWS_INSTANCING);
     m_shadowBatchScratch.clear();
-    m_shadowVertexCounts.clear();
+    m_shadowIndices.clear();
+    m_shadowIndexCounts.clear();
     if (batchShadows) {
-        m_shadowBatchScratch.reserve(m_shadowSortScratch.size() * static_cast<size_t>(384));
-        m_shadowVertexCounts.reserve(m_shadowSortScratch.size());
+        m_shadowIndices.reserve(m_shadowSortScratch.size() * static_cast<size_t>(384));
+        m_shadowIndexCounts.reserve(m_shadowSortScratch.size());
     }
 
     const auto projection = BuildLegacyProjection();
     const auto drawShadows = [&] {
-        if (m_shadowVertexCounts.empty()) return;
+        if (m_shadowIndices.empty()) return;
 
         // A projected shadow must not be illuminated by the flashlight.
         DrawModelVertices(m_whiteTexture, m_shadowBatchScratch, projection, true, true, false,
                           /*tintByFogColor=*/false, /*worldLit=*/false, NightDrawKind::World,
-                          &m_shadowVertexCounts);
+                          /*projectedShadows=*/true);
         m_shadowBatchScratch.clear();
-        m_shadowVertexCounts.clear();
+        m_shadowIndices.clear();
+        m_shadowIndexCounts.clear();
     };
 
     for (const auto& entry : m_shadowSortScratch) {
-        const size_t first = m_shadowBatchScratch.size();
-        BuildCharacterShadowVertices(*entry.character, entry.alpha, m_shadowBatchScratch);
-        const size_t count = m_shadowBatchScratch.size() - first;
+        const size_t first = m_shadowIndices.size();
+        BuildCharacterShadowMesh(*entry.character, entry.alpha);
+        const size_t count = m_shadowIndices.size() - first;
         if (count == 0) continue;
-        m_shadowVertexCounts.push_back(static_cast<GLsizei>(count));
+        m_shadowIndexCounts.push_back(static_cast<GLsizei>(count));
 
         if (!batchShadows) drawShadows();
     }

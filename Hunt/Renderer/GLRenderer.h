@@ -354,10 +354,9 @@ private:
     // Step 2: Apply model distance fade using CalcTerrainAlpha (smoothstep).
     // Sets m_modelDistanceAlpha and clears GlassL for legacy compatibility.
     void ApplyModelDistanceFade(const Vector3d& rpos);
-    // Appends a character's projected shadow triangles without drawing.
-    void BuildCharacterShadowVertices(const TCharacter& character, float alpha,
-                                      std::vector<ModelVertex>& outVerts);
-    void DrawProjectedShadowRanges(const std::vector<GLsizei>& vertexCounts);
+    // Appends a character's projected shadow mesh to the current batch.
+    void BuildCharacterShadowMesh(const TCharacter& character, float alpha);
+    void DrawProjectedShadowBatch();
     void DrawVertexBatch(const TerrainVertex* vertices, size_t count, const char* drawScopeName);
     GLuint UploadModelTexture(TModel* mptr);
     GLuint UploadBMPModelTexture(TBMPModel* mptr);
@@ -410,7 +409,7 @@ private:
                            bool tintByFogColor = false,
                            bool worldLit = true,
                            NightDrawKind nightKind = NightDrawKind::World,
-                           const std::vector<GLsizei>* shadowVertexCounts = nullptr);
+                            bool projectedShadows = false);
     void EnsureTerrainTextureArray();
     void UploadTerrainLayer(int layer, const TEXTURE& texture);
     void CollectTerrainTile(int x, int y, int r,
@@ -576,6 +575,7 @@ private:
     GLShader m_modelShader;
     unsigned int m_modelVAO = 0;
     unsigned int m_modelVBO = 0;
+    GLuint m_shadowEBO = 0;
 
     // Phase 2.3: instanced model shader for geometry instancing.
     // The instanced shader takes per-vertex position/UV from the static
@@ -753,8 +753,14 @@ private:
     std::vector<ModelVertex> m_elementBatch;
     std::vector<shadow_projection::Point> m_shadowProjectedScratch;
     std::vector<TPoint3d> m_shadowPoseScratch;
+    struct ShadowVertexCacheEntry {
+        int receiver = -1;
+        GLuint index = 0;
+    };
+    std::vector<ShadowVertexCacheEntry> m_shadowVertexCache;
     std::vector<ModelVertex> m_shadowBatchScratch;
-    std::vector<GLsizei> m_shadowVertexCounts;
+    std::vector<GLuint> m_shadowIndices;
+    std::vector<GLsizei> m_shadowIndexCounts;
     struct ShadowCaster {
         float distanceSq, alpha;
         const TCharacter* character;

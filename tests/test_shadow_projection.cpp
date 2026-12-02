@@ -46,6 +46,44 @@ TEST(ShadowProjection, CrossingCellAndDiagonalPreservesFootprintInEitherWinding)
     }
 }
 
+TEST(ShadowProjection, SelectiveCellClippingMatchesAllFourEdges)
+{
+    const Triangle faces[] = {
+        {{{0, 20}, {32, 0}, {256, 30}}},
+        {{{12, 5}, {48, 128}, {100, 280}}},
+        {{{-200, -12}, {-1, 200}, {0, 48}}},
+        {{{100, -300}, {320, 125}, {20, 420}}},
+    };
+    for (const auto& face : faces) {
+        for (float x : {-256.0f, 0.0f, 256.0f}) {
+            Polygon local;
+            local.count = 3;
+            for (int i = 0; i < 3; ++i) {
+                local.points[i] = {(face[i].x - x) / kCellSize, face[i].z / kCellSize};
+            }
+            const auto reference = Clip(Clip(Clip(Clip(local, 1, 0, 0), -1, 0, 1), 0, 1, 0), 0, -1, 1);
+            const auto clipped = ClipToCell(face, {x, 0});
+            ASSERT_EQ(clipped.count, reference.count);
+            for (int i = 0; i < clipped.count; ++i) {
+                EXPECT_FLOAT_EQ(clipped.points[i].x, reference.points[i].x);
+                EXPECT_FLOAT_EQ(clipped.points[i].z, reference.points[i].z);
+            }
+        }
+    }
+}
+
+TEST(ShadowProjection, ReceiverClassificationKeepsDiagonalCornersInTheOccupiedHalf)
+{
+    const auto bottom = ClipToCell({{{0, 0}, {256, 0}, {128, 128}}}, {0, 0});
+    const auto top = ClipToCell({{{256, 256}, {0, 256}, {128, 128}}}, {0, 0});
+    const auto crossing = ClipToCell({{{0, 0}, {256, 0}, {64, 256}}}, {0, 0});
+    for (bool reverse : {false, true}) {
+        EXPECT_EQ(ReceiverHalves(bottom, reverse), kFirstHalf);
+        EXPECT_EQ(ReceiverHalves(top, reverse), kSecondHalf);
+        EXPECT_EQ(ReceiverHalves(crossing, reverse), kBothHalves);
+    }
+}
+
 TEST(ShadowProjection, FollowsBothTerrainPlanesInsteadOfBridgingOverATerrace)
 {
     // A saddle has a raised or lowered diagonal depending on the map flag.

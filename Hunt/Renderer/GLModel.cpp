@@ -1121,7 +1121,7 @@ void GLRenderer::DrawModelVertices(GLuint texture,
                                    bool tintByFogColor,
                                    bool worldLit,
                                    NightDrawKind nightKind,
-                                   const std::vector<GLsizei>* shadowVertexCounts)
+                                    bool projectedShadows)
 {
     if (!m_modelShader.IsValid() || texture == 0 || vertices.empty()) {
         return;
@@ -1213,21 +1213,11 @@ void GLRenderer::DrawModelVertices(GLuint texture,
     }
     {
         GL_PERF_CPU_SCOPE("Legacy_Draw");
-        if (shadowVertexCounts) {
-            // The receiver and shadow share a plane. Bias depth only, so the
-            // shadow does not slide across the terrain as the camera rotates.
-            glEnable(GL_POLYGON_OFFSET_FILL);
-            glPolygonOffset(-0.25f, -4.0f);
-        }
-        if (shadowVertexCounts && m_shadowStencilMask != 0) {
-            DrawProjectedShadowRanges(*shadowVertexCounts);
+        if (projectedShadows) {
+            DrawProjectedShadowBatch();
         } else {
             glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertices.size()));
             GL_PERF_DRAW(vertices.size() / 3);
-        }
-        if (shadowVertexCounts) {
-            glDisable(GL_POLYGON_OFFSET_FILL);
-            glPolygonOffset(0.0f, 0.0f);
         }
     }
     glBindVertexArray(0);
@@ -2430,6 +2420,10 @@ void GLRenderer::ShutdownModelPipeline()
         glDeleteBuffers(1, &m_modelVBO);
         m_modelVBO = 0;
     }
+    if (m_shadowEBO) {
+        glDeleteBuffers(1, &m_shadowEBO);
+        m_shadowEBO = 0;
+    }
     if (m_modelVAO) {
         glDeleteVertexArrays(1, &m_modelVAO);
         m_modelVAO = 0;
@@ -2466,6 +2460,7 @@ bool GLRenderer::InitializeModelPipeline()
 {
     glGenVertexArrays(1, &m_modelVAO);
     glGenBuffers(1, &m_modelVBO);
+    glGenBuffers(1, &m_shadowEBO);
 
     glBindVertexArray(m_modelVAO);
     glBindBuffer(GL_ARRAY_BUFFER, m_modelVBO);

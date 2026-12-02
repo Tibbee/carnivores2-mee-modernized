@@ -232,11 +232,12 @@ void ClipTriangleAgainstWater(const ModelClipVertex& a,
     }
 }
 
-void EnsureNightSceneTex(GLuint& tex, int& texW, int& texH, int winW, int winH)
+void BindNightSceneTex(GLuint& tex, int& texW, int& texH, int winW, int winH)
 {
-    if (!tex || texW != winW || texH != winH) {
-        if (!tex) glGenTextures(1, &tex);
-        glBindTexture(GL_TEXTURE_2D, tex);
+    const bool newTexture = tex == 0;
+    if (newTexture) glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    if (newTexture) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         // Linear sampling: the centre tap is 1:1 either way, but the night-
@@ -244,6 +245,8 @@ void EnsureNightSceneTex(GLuint& tex, int& texW, int& texH, int winW, int winH)
         // nearest filtering.
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
+    if (newTexture || texW != winW || texH != winH) {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, winW, winH, 0,
                      GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         texW = winW;

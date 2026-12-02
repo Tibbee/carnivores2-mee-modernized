@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -12,6 +13,32 @@ struct Point {
 };
 
 using Triangle = std::array<Point, 3>;
+
+struct Bounds {
+    float minX, maxX, minZ, maxZ;
+};
+
+inline Bounds TriangleBounds(const Triangle& tri)
+{
+    return {
+        (std::min)({tri[0].x, tri[1].x, tri[2].x}),
+        (std::max)({tri[0].x, tri[1].x, tri[2].x}),
+        (std::min)({tri[0].z, tri[1].z, tri[2].z}),
+        (std::max)({tri[0].z, tri[1].z, tri[2].z})
+    };
+}
+
+enum CellEdge : unsigned {
+    kMinX = 1, kMaxX = 2, kMinZ = 4, kMaxZ = 8
+};
+
+inline unsigned CellEdgesToClip(const Bounds& bounds, Point origin)
+{
+    return (bounds.minX < origin.x ? kMinX : 0u) |
+           (bounds.maxX > origin.x + kCellSize ? kMaxX : 0u) |
+           (bounds.minZ < origin.z ? kMinZ : 0u) |
+           (bounds.maxZ > origin.z + kCellSize ? kMaxZ : 0u);
+}
 
 struct Polygon {
     // A triangle clipped by the four cell edges and one diagonal.
@@ -48,14 +75,40 @@ inline Polygon Clip(const Polygon& in, float a, float b, float c)
     return out;
 }
 
-inline Polygon ClipToCell(const Triangle& tri, Point origin)
+inline Polygon ClipToCell(const Triangle& tri, Point origin, unsigned edges)
 {
     Polygon p;
     p.count = 3;
     for (int i = 0; i < 3; ++i) {
         p.points[i] = {(tri[i].x - origin.x) / kCellSize, (tri[i].z - origin.z) / kCellSize};
     }
-    return Clip(Clip(Clip(Clip(p, 1, 0, 0), -1, 0, 1), 0, 1, 0), 0, -1, 1);
+    if (edges & kMinX) p = Clip(p, 1, 0, 0);
+    if (edges & kMaxX) p = Clip(p, -1, 0, 1);
+    if (edges & kMinZ) p = Clip(p, 0, 1, 0);
+    if (edges & kMaxZ) p = Clip(p, 0, -1, 1);
+    return p;
+}
+
+inline Polygon ClipToCell(const Triangle& tri, Point origin)
+{
+    return ClipToCell(tri, origin, CellEdgesToClip(TriangleBounds(tri), origin));
+}
+
+enum ReceiverHalf : unsigned {
+    kFirstHalf = 1, kSecondHalf = 2, kBothHalves = kFirstHalf | kSecondHalf
+};
+
+inline unsigned ReceiverHalves(const Polygon& cell, bool reverse)
+{
+    unsigned halves = 0;
+    for (int i = 0; i < cell.count && halves != kBothHalves; ++i) {
+        const Point p = cell.points[i];
+        const float side = reverse ? -p.x - p.z + 1.0f : p.x - p.z;
+        if (side > 0.0f) halves |= kFirstHalf;
+        if (side < 0.0f) halves |= kSecondHalf;
+    }
+    // Keep the original clip/area checks for a polygon on the diagonal.
+    return halves == 0 ? kBothHalves : halves;
 }
 
 inline Polygon ClipToReceiver(const Polygon& cell, bool reverse, bool firstHalf)

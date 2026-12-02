@@ -78,15 +78,14 @@ bool GLRenderer::RenderNightVision()
 
     // One full-frame copy per displayed frame while the accessory is on. It is
     // a GPU blit, not a CPU readback, and only happens with night vision on.
-    EnsureNightSceneTex(m_nightSceneTex, m_nightTexWidth, m_nightTexHeight, WinW, WinH);
-    glBindTexture(GL_TEXTURE_2D, m_nightSceneTex);
+    glActiveTexture(GL_TEXTURE0);
+    BindNightSceneTex(m_nightSceneTex, m_nightTexWidth, m_nightTexHeight, WinW, WinH);
 #ifdef GL_PERF_HOOKS
     GL_PERF_TEXTURE_BIND(m_nightSceneTex);
 #endif
     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, WinW, WinH);
 
-    GLint blendSaved = 0;
-    glGetIntegerv(GL_BLEND, &blendSaved);
+    const GLboolean blendSaved = glIsEnabled(GL_BLEND);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
@@ -94,11 +93,6 @@ bool GLRenderer::RenderNightVision()
     m_nightVisionProgram.Use();
     const auto& locations = m_nightVisionLocations;
     const NightVisionSettings& settings = NightVisionOptions();
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, m_nightSceneTex);
-#ifdef GL_PERF_HOOKS
-    GL_PERF_TEXTURE_BIND(m_nightSceneTex);
-#endif
     // One draw per frame: every value is uploaded, no cache needed. The
     // per-draw caches elsewhere exist for hundreds of draws per frame.
     glUniform2f(locations.texelSize, 1.0f / static_cast<float>(WinW),

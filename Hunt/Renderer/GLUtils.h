@@ -108,7 +108,7 @@ void ClipTriangleAgainstWater(const ModelClipVertex& a,
 
 // Ensure the scene-copy texture exists and matches window size
 #ifdef _gl
-void EnsureNightSceneTex(GLuint& tex, int& texW, int& texH, int winW, int winH);
+void BindNightSceneTex(GLuint& tex, int& texW, int& texH, int winW, int winH);
 #endif
 WORD Conv565to555(WORD c);
 
