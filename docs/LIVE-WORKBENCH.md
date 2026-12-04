@@ -1,17 +1,24 @@
-# Live modder workbench: local preview
+# Live modder workbench: tagged beta and later main additions
 
-OpenGL only. Overlay began at `af2aee3` (2026-10-06); atmosphere controls at
-`2b53b5d` and combined collision preview at `38efa89` (2026-10-08). The feature
-is merged to `main` (fast-forward via `feat/modder-workbench` and the
-consolidation pass, `5deb8b0` on 2026-10-16; MSVC-analysis fixes on top,
-`6c51c70`). It is a tested local Shipping preview, not a published release.
-Software keeps the original F10 text panel. The separate MEE 1.2 migration is
-not required.
+OpenGL only. The v1.1.9.2 Beta release notes include the F10 workbench, Water
+controls and recognized-key `config.cfg` save review; the Beta Hotfix notes
+carry the beta features forward. The tagged source includes the workbench
+integration, collision preview and save-path commits (`38efa89`, `4968573`,
+`c80702d`, `b75a3a1`). The beta remains a pre-release, not evidence that every
+panel or scenario has full owner acceptance.
 
-The playtest installation at `E:/Games/CarnivoresLegacy` includes the workbench.
-The October 9 combined build
-(`598924f` collision checkpoint, Audio `75db99a`, Collision inspection `e931f13`,
-lifecycle isolation `201ffd8`) preserved all 639 protected files, and its
+This guide also describes later local `main` behavior that is outside the
+hotfix tag: movement controls and shader-value saves (`45b9fcc`), followed by
+the tunable night-vision pass (`49f91e2`). The recorded October Shipping
+preview/deployment below remains local evidence for that build, not verification
+of current `main` or of package contents. Software keeps the original F10 text
+panel. The separate MEE 1.2 migration is not required.
+
+The October 9 delivery record documents deployment of the combined build to
+`E:/Games/CarnivoresLegacy`; the installed bytes have not been rechecked for this
+guide. The build (`598924f` collision checkpoint, Audio `75db99a`, Collision
+inspection `e931f13`, lifecycle isolation `201ffd8`) preserved all 639 protected
+files. Its
 [delivery record](../../CarnivoresDoc/working/sessions/c2-workbench-audio-collision-2026-10-09.md)
 remains the integration/deployment evidence. New listening/real-map visual
 acceptance remains separate from the merged state. Source and builds live in

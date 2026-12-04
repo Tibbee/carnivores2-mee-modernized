@@ -8,10 +8,11 @@ Upstream Modder's Engine v1.11 is the base, not the modernization release
 number. ModDB V1 through V6 correspond to GitHub v1.1.4-modernized
 through v1.1.9-modernized.
 Windows executable resources use major.minor.patch.build (v1.1.9.2 beta:
-1.1.9.2). v1.1.9.2 is a beta pre-release built from local `main`; v1.1.9.1
-(`81fe90b`) remains the last tagged patch. The beta is not a finished release
-and has not been published to ModDB.
-Copy-paste release summaries are in `release-notes/`.
+1.1.9.2). The v1.1.9.1 source tag (`81fe90b`) was followed by the
+`v1.1.9.2-modernized-beta` and `v1.1.9.2-modernized-beta-hotfix` tags. Both
+v1.1.9.2 tags are beta pre-releases, not ModDB releases; the hotfix carries the
+beta features forward. Current local `main` may include work beyond the hotfix
+tag. Copy-paste release summaries are in `release-notes/`.
 
 ## [v1.1.9.2-modernized-beta-hotfix] - 2026-11-14
 
@@ -259,15 +260,17 @@ the awareness resolver and timer ownership, the main pack and flee fixes, the
 fish wander radius, trophy-room view distance, bullet-inert trophy exhibits and
 weapon fog. It also added per-species `agressMulti` and the optional
 `ai_logging` trace. Those changes remain in this build. See the v1.1.9.1
-package notes and `CarnivoresDoc/architecture/creature-awareness.md` for the
-detailed behavior.
+package notes and the workspace sibling
+`../CarnivoresDoc/architecture/creature-awareness.md` for the detailed behavior.
 
 ## [v1.1.9-modernized] - 2026-09-20
 
 ModDB label: V6. Changes since the published v1.1.8-modernized release
 (`362eecd`). The published tag is `8ff8b70`; the refreshed v1.1.9 archive
 also contains the post-tag fixes through `9db51ec`. Those fixes are **not**
-part of the tag. See `release-notes/v1.1.9-modernized.md` for short-form notes.
+part of the tag. No separate `release-notes/v1.1.9-modernized.md` is tracked
+at that tag or in this checkout; this section is the available in-repository
+summary.
 
 ### Summary
 - Fix menu-launched hunts, improve mod compatibility and data validation,

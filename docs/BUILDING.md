@@ -72,6 +72,25 @@ cmake --build build/ogl-release-shipping
 ctest --test-dir build/ogl-release-shipping --output-on-failure
 ```
 
+`menu-release` is menu-only and defaults to `C2_BUILD_TESTS=OFF`, so a default
+build registers no CTest entries. To run its tests, configure and build a
+separate test-enabled Release tree without changing the default cache:
+
+```powershell
+cmake -S . -B build/menu-release-tests -G Ninja `
+  -DCMAKE_BUILD_TYPE=Release -DRENDERER:STRING= `
+  -DC2_BUILD_TESTS=ON -DENABLE_DEPLOYED_SMOKE_TEST=OFF
+cmake --build build/menu-release-tests
+ctest --test-dir build/menu-release-tests --output-on-failure
+```
+
+At the recorded 2026-12-02 x86 checkpoint for C2 `3f471f9`, the default
+tests-off Menu Release build passed with no tests registered; the warning gate
+observed 21 unique sites against a 23-site baseline. The separate test-enabled
+build compiled, but 15/16 CTest entries passed: three `WaterWaveCache`
+comparisons failed under Release `/fp:fast`. Do not treat the default build as a
+test pass. See the [dated status record](../../CarnivoresDoc/reference/status.md#c2-menu-release-verification--2026-12-02).
+
 Debug test executables link with `/INCREMENTAL:NO`, so they retain debugger
 symbols without test-specific ILK databases. Game and menu executables keep
 incremental linking for faster iteration. Reconfiguring an existing tree does
@@ -258,10 +277,13 @@ higher unique-line count for an existing pair, fails the build. Fixing
 warnings is always allowed; intentionally accepting new ones requires
 regenerating the baseline with `-UpdateBaseline` and reviewing the diff.
 
-The gate is a measured baseline, not a zero-warning target. After the
-2026-10-19 parser cleanup the `ogl-debug` baseline is 529 unique sites (mostly
-C4459 and C4244), `ogl-release-shipping` 508 (tests enabled), `ogl-release` 507,
-`soft-release` 489, and `menu-release` 22 (tests disabled).
+Project targets build with `/W4`. The gate lists `C4459` (global-name
+shadowing) after other regressions for triage and still enforces its baseline.
+
+The checked-in baselines are `ogl-debug` 529 unique sites (mostly C4459 and
+C4244), `ogl-release-shipping` 508 (tests enabled), `ogl-release` 507,
+`soft-release` 489, and `menu-release` 23 (tests disabled). These are baseline
+totals; the current build may emit fewer warnings.
 `-DC2_WARNINGS_AS_ERRORS=ON` remains available for focused local work but is not
 enabled globally.
 

@@ -152,8 +152,10 @@ replacement modded map and is identified by its artifact hash. The slot-six
 `f2c1700` (2026-09-10), but this deployment never shipped `hunter1_a6.car`, so a
 full slot-six load still halts on the missing asset and the map remains an Area 1
 clone — not a meaningful performance fixture.
-Water-edge and character-heavy fog scenarios remain deferred until their camera
-composition is reviewed and frozen.
+The manifest also marks `waterline` ready as a fixed-camera shoreline capture.
+It does not pin the water-animation phase or establish visual acceptance;
+character-heavy fog remains deferred until its camera composition is reviewed
+and frozen.
 
 Ready resolutions are:
 

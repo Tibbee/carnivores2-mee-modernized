@@ -259,21 +259,31 @@ the sky modes.
 
 ## Tests
 
-Ten default CTest suites (eight native executables and two PowerShell
-validator suites) run without an MEE data set present:
+With `C2_BUILD_TESTS=ON`, the current x86 MSVC configuration registers 16 CTest
+entries for menu-only or Software builds and 17 for OpenGL (which adds the
+hidden-GPU probe). The Release presets, including `menu-release`, default tests
+off; see [BUILDING.md](BUILDING.md) to enable them. The default entries use
+synthetic or source-tree fixtures and do not require an MEE data set.
 
 | Test | Covers |
 |---|---|
-| `Carnivores2Tests` | The maths and parsing layer: vectors, spawn maths, billboards, projectile maths, score mods, AI behaviour constants, the memory arena, game modes, trophy modes, key bindings, config parse and text, load validation and diagnostics, map scaling, flashlight, sky modes, sky/fog projection, terrain fog and mip policy, water colour, water visibility, wave fade, menu slider and launch args, and the legacy scalar differential |
-| `Carnivores2Tests.FogSampling` | Fog sampling |
-| `Carnivores2Tests.UIText` | HUD text layout |
-| `Carnivores2Tests.LoaderContracts` | Links the real `SoundLoader.cpp` and checks its entry point |
-| `Carnivores2Tests.PictureLoaderContracts` | Links the real `PictureLoader.cpp` so dimension and truncation checks run on production code |
-| `Carnivores2Tests.CommandLineContracts` | `ProcessCommandLine()` against real global state, including `prj=` / `server=` bounds |
-| `Carnivores2Tests.MenuResourceContracts` | The menu's `_MENU.TXT` reader with the `_RES.TXT` fallback, both grammars through the real `ReadCharacters()` / `ReadWeapons()` |
-| `Carnivores2Tests.ScriptParserContracts` | The real `_RES.TXT` line readers, checking that text fields can't select the numeric dispatch or a block opener |
-| `Carnivores2Tests.HuntdatValidator` | Runs `tools/check_huntdat.ps1` against fixtures |
-| `Carnivores2Tests.ShopAssetValidator` | Runs the shop checker against placement, alias, price, comment and asset fixtures |
+| `Carnivores2Tests` | Core math, parsing and validation, AI, game/trophy state, config, memory, rendering policy and other unit contracts |
+| `Carnivores2Tests.FogSampling` | Production fog sampling |
+| `Carnivores2Tests.UIText` | Production HUD text layout |
+| `Carnivores2Tests.LoaderContracts` | Real `SoundLoader.cpp` entry point |
+| `Carnivores2Tests.PictureLoaderContracts` | Real `PictureLoader.cpp` dimension and truncation checks |
+| `Carnivores2Tests.CommandLineContracts` | `ProcessCommandLine()` with real global state, including `prj=` / `server=` bounds |
+| `Carnivores2Tests.MenuResourceContracts` | Menu `_MENU.TXT` reader and `_RES.TXT` fallback through real `ReadCharacters()` / `ReadWeapons()` |
+| `Carnivores2Tests.WorkbenchRuntime` | Workbench runtime, session, collision and config behavior |
+| `Carnivores2Tests.WorkbenchGPU` | Hidden-context workbench and shader probes (OpenGL only) |
+| `Carnivores2Tests.AudioBackend` | Production game audio backend contracts |
+| `Carnivores2Tests.MenuAudioBackend` | Production menu audio backend contracts |
+| `Carnivores2Tests.ScriptParserContracts` | Real `_RES.TXT` readers, including text-field and block-dispatch boundaries |
+| `Carnivores2Tests.HunterHearing` | Hunter hearing behavior |
+| `Carnivores2Tests.ConfigDefaults` | Config-default source/template and preservation checks |
+| `Carnivores2Tests.PerfTools` | Offline performance-tool validation |
+| `Carnivores2Tests.HuntdatValidator` | `tools/check_huntdat.ps1` against fixtures |
+| `Carnivores2Tests.ShopAssetValidator` | Shop checker against placement, alias, price, comment and asset fixtures |
 
 The `*Contracts` tests deliberately link the production source file rather than
 reimplementing it. If one of those breaks, it's because the real entry point

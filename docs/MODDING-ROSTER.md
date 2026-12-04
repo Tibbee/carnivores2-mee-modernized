@@ -1,7 +1,8 @@
 # Character definitions and the dynamic roster
 
-> Included in the v1.1.9.2 Beta. The published v1.1.9/v1.1.9.1 builds still have
-> the 128-definition limit; this guide describes the beta source/package.
+> First present in the v1.1.9.2 Beta tag; the Beta Hotfix tag doubles the
+> Release/Shipping metadata budget from 64 to 128 MiB. This guide distinguishes
+> the two tagged-source limits; ZIP contents were not independently inspected.
 
 The engine now sizes its character-definition storage to the entries read from
 `HUNTDAT/_RES.TXT`, rather than using a fixed 128-element array. This is not a

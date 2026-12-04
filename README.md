@@ -5,9 +5,10 @@ old rendering and audio backends replaced and a lot of the engine's behaviour
 cleaned up. It still reads the same `HUNTDAT` scripts an MEE install uses, and
 drops into the same directory layout.
 
-Release history lives in [CHANGELOG.md](CHANGELOG.md). The current source tree
-is the `1.1.9.2 Beta Hotfix`, packaged as a GitHub pre-release; it is
-not a finished or fully hand-validated release. See
+Release history lives in [CHANGELOG.md](CHANGELOG.md). The latest published
+v1.1.9.2 release is the `Beta Hotfix`, a beta pre-release that is not a finished
+or fully hand-validated release. The current source tree may contain changes
+beyond that tagged release; do not assume they are in its package. See
 [release-notes/v1.1.9.2-modernized-beta-hotfix.md](release-notes/v1.1.9.2-modernized-beta-hotfix.md)
 for the user-facing changes and known beta limitations.
 
@@ -39,7 +40,7 @@ The rendering and audio stack is the biggest change:
   are gone, along with the need to install either. Software rendering is also
   still there and was reworked rather than replaced. It is a real fallback, not
   a stub.
-- **Shaders live on disk** in `shaders/`, twelve shader programs plus one
+- **Shaders live on disk** in `shaders/`, thirteen shader stages plus one
   shared include. You can edit fog, water
   or sky behaviour without recompiling.
 - **OpenAL audio** loaded by name at runtime, so swapping the DLL is enough.
@@ -175,8 +176,10 @@ do not add new rows or gameplay abilities.
 - [docs/BUILDING.md](docs/BUILDING.md): presets, packaging, PGO, deployment
 - [docs/DEBUGGING.md](docs/DEBUGGING.md): keys, logs, config, data validation
 - [docs/MODDING-SHOP.md](docs/MODDING-SHOP.md): equipment prices, art, text and validation
-- [docs/MODDING-ROSTER.md](docs/MODDING-ROSTER.md): dynamic character definitions, remaining limits and large-roster testing (local unreleased preview)
-- [docs/NIGHT-LIGHTING.md](docs/NIGHT-LIGHTING.md): Moonlit night, flashlight color restoration and Classic fallback (unmerged feature)
+- [docs/MODDING-ROSTER.md](docs/MODDING-ROSTER.md): dynamic character
+  definitions, remaining limits and large-roster testing (v1.1.9.2 Beta Hotfix)
+- [docs/NIGHT-LIGHTING.md](docs/NIGHT-LIGHTING.md): Moonlit night and flashlight
+  behavior (tagged in the Beta Hotfix; guide also covers later night-vision work)
 - [NOTICE.md](NOTICE.md): upstream credits, base commit, third-party licences
 
 ## Credits and licence

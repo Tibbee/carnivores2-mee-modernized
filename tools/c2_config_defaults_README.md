@@ -55,10 +55,13 @@ its own smaller set; running the deployment/completion tool fills missing keys.
 
 ```powershell
 python tests/test_config_defaults.py -v
+cmake --preset ogl-release-shipping -DC2_BUILD_TESTS=ON
+cmake --build build/ogl-release-shipping
 ctest --test-dir build/ogl-release-shipping --output-on-failure
 ```
 
-`Carnivores2Tests.ConfigDefaults` is registered with CTest. Tests cover
+`Carnivores2Tests.ConfigDefaults` is registered with CTest only when configured
+with `C2_BUILD_TESTS=ON`; Release presets default that option to `OFF`. Tests cover
 production reader/audio parity, source-key negative control, custom
 values, duplicate keys, byte preservation, conditional examples, idempotence,
 unsupported encodings, first-run creation and backup safety. The build/test

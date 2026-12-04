@@ -14,6 +14,9 @@ translation units counts once per warning line. The baseline stores unique-line
 counts per file + code, which tolerates line-number shifts and changes in the
 number of translation units that include a header.
 
+C4459 (global-name shadowing) still counts toward the gate, but is listed
+after other regressions so reviewers can triage those first.
+
 .PARAMETER Log
 MSVC build log captured from `cmake --build`.
 
@@ -214,21 +217,17 @@ foreach ($key in $current.Keys) {
 }
 $removedKeys = @($baseline.Keys | Where-Object { -not $current.ContainsKey($_) })
 
-$newKeys = @($newKeys | Sort-Object)
-$grownKeys = @($grownKeys | Sort-Object)
-$shrunkKeys = @($shrunkKeys | Sort-Object)
-$removedKeys = @($removedKeys | Sort-Object)
-
 Write-Host "MSVC warning baseline: preset=$Preset unique_sites=$currentSiteCount baseline_sites=$baselineSiteCount file_code_pairs=$($current.Count)"
 Write-Host "new=$($newKeys.Count) increased=$($grownKeys.Count) reduced_or_removed=$($shrunkKeys.Count + $removedKeys.Count)"
 
-foreach ($key in $newKeys) {
+foreach ($key in ($newKeys + $grownKeys | Sort-Object { $_ -like '*|C4459' }, { $baseline.ContainsKey($_) }, { $_ })) {
     $parts = $key -split '\|'
-    Write-Host ("  NEW  {0} {1} x{2}  {3}" -f $parts[0], $parts[1], $current[$key], $messages[$key])
-}
-foreach ($key in $grownKeys) {
-    $parts = $key -split '\|'
-    Write-Host ("  GREW {0} {1} {2} -> {3}  {4}" -f $parts[0], $parts[1], $baseline[$key], $current[$key], $messages[$key])
+    if ($baseline.ContainsKey($key)) {
+        Write-Host ("  GREW {0} {1} {2} -> {3}  {4}" -f $parts[0], $parts[1], $baseline[$key], $current[$key], $messages[$key])
+    }
+    else {
+        Write-Host ("  NEW  {0} {1} x{2}  {3}" -f $parts[0], $parts[1], $current[$key], $messages[$key])
+    }
 }
 
 if ($newKeys.Count -gt 0 -or $grownKeys.Count -gt 0) {

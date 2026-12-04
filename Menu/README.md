@@ -19,9 +19,12 @@ Standalone launcher / menu executable for **Carnivores 2 Modder's Engine**, repl
 2. Make sure the chosen renderer `.ren` is either on PATH or in the same folder.
 3. Run `Carnivores2Menu.exe`.
 
-## Current feature state
+## Feature checklist
 
-The menu now matches or exceeds the `carnivores_menu_mee` reference in every tracked feature.
+This checklist records a comparison against `carnivores_menu_mee`; that
+reference and its full inventory are not tracked here. It is not a current
+parity or completeness claim. The `Since` entries identify implementation
+history, not verification of current behavior.
 
 | Feature | Status | Since |
 |---------|--------|-------|
@@ -35,7 +38,7 @@ The menu now matches or exceeds the `carnivores_menu_mee` reference in every tra
 | TrophyLoad/TrophySave bool overflow fix | ✅ | `b958205` |
 | Resolution index remapping (StartLegacy compat) | ✅ | `b958205` |
 | Renderer persistence across launches | ✅ | `f2953ff` |
-| TGA slider art | ❌ | (only remaining gap) |
+| TGA slider art | ❌ | (gap in that comparison record) |
 
 ## Known compatibility notes
 

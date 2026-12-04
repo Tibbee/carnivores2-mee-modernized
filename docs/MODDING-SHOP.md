@@ -1,9 +1,10 @@
 # Customizing the equipment shop
 
 These hooks customize the **seven existing equipment rows**. They do not add
-rows, rename them, or invent engine abilities. They are present on the
-`feature/shop-externalization` source branch and are not part of an earlier
-published release. Use a menu binary built from this branch.
+rows, rename them, or invent engine abilities. The named accessory price and
+icon/description hooks are present in the tagged v1.1.9.2 Beta and Beta Hotfix
+sources; the hotfix carries the earlier beta features forward and is the latest
+published release. Use a matching menu binary with these hooks.
 
 Back up `HUNTDAT/_MENU.TXT` before editing. Do not put these blocks in
 `_RES.TXT`: the engine reads that file too, and a menu-only block can cut its

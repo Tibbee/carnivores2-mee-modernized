@@ -1,9 +1,12 @@
 # Moonlit night lighting (OpenGL)
 
-This feature is on local `main` after the owner-approved fast-forward. It is not a
-published release. The owner tested and visually accepted both the initial
-night preview and the deployed UI/weapon follow-up. This is preview acceptance,
-not a claim that every manual regression scenario was exercised.
+The tagged v1.1.9.2 Beta source includes Moonlit night lighting and flashlight
+restoration; the Beta Hotfix release note carries the beta features forward, and
+the hotfix is the latest published release. This guide also covers later `main`
+work, including tunable night vision, beyond the tagged source. The owner
+visually accepted both the initial Moonlit preview and the deployed UI/weapon
+follow-up. This records that preview scope, not package verification or every
+manual regression scenario.
 
 The goal is a dark moonlit wilderness: silhouettes and broad terrain remain
 readable, but the flashlight or night vision is useful for identifying animals,
@@ -40,8 +43,12 @@ profile layouts, equipment prices and dinosaur perception are unchanged.
 There is one OpenGL night look: Moonlit. Tune the settings above rather
 than choosing between rendering styles. The obsolete `night_lighting` key is
 ignored (with a log message), whether it says 0 or 1. Existing configs need not
-be rewritten. The selector removal is built/tested and deployed as an
-owner-authorized Shipping preview; manual acceptance remains pending.
+be rewritten. The tagged `v1.1.9.2-modernized-beta-hotfix` source also ignores
+the key in `Hunt/Game/ConfigFile.cpp` and logs it as obsolete. The selector
+removal was built/tested and deployed as an owner-authorized Shipping preview.
+The recorded owner acceptance covers the initial Moonlit and UI/weapon previews,
+but no separate owner acceptance for selector removal is recorded; manual
+acceptance for that change remains pending.
 
 ## Night vision
 
