@@ -257,6 +257,62 @@ in a software run is treated as a failure. `tools/c2_capture_README.md` has the
 full comparison. There are dedicated capture scripts for the flashlight and for
 the sky modes.
 
+## Checking above-water pocket fog
+
+In Fern Basin (AREA1), look north from Survey Ravine at (492.5, 661.5) and
+Glassfern Sink at (783.5, 770.5). Coordinates are in terrain tiles. Both
+OpenGL terrain paths sample each water corner at its still-water height,
+and use that height when fogging the submerged bed. Wave displacement,
+surface transparency, and fog seen from below use the existing paths.
+Clear bit 7 of the copied `gpufeatures` setting to exercise CPU terrain.
+The CPU terrain and water draws cache their shared camera fog uniforms
+when the terrain shader is created, including after an in-process restart.
+
+The 2026-12-04 hidden before/after captures checked both ponds in both
+paths. A Glassfern Sink shader diagnostic measured median local opacity of
+59/255 on the surface and 60/255 on the bed in both paths, from 0/255 on
+both in the baseline. The clear-air framebuffers were byte-identical at the
+captured pose, and the camera haze uniform matched the baseline in both ponds.
+
+## Checking the sky and horizon fog fade
+
+In Fern Basin (AREA1), cross the clear-to-wisp boundary near (182, 760.5)
+and the Fog[11] to Fog[10] boundary near (196, 721.5), then reverse direction.
+The OpenGL sky blends toward the new pocket colour and opacity with a
+200 ms time constant. Thin wisps get a subtler skyline, and settled dense
+pockets with `FLimit >= 56` keep their previous sky strength. The existing
+camera envelope still drives the terrain, weapon and 3D instruments.
+
+At the wisp, the water-only build sent `0.676` to `uPocketFog` on the first
+frame inside. The fade sent `0.008` on entry, reached `0.096` before exit,
+and then decayed toward clear. The same trace verified both directions of
+the Fog[11]/Fog[10] crossing with GPU terrain and the CPU terrain fallback.
+
+The OpenGL Release A/B used the water-only build as the control on the
+installed Fern Basin data in an isolated hidden session at 1280x720. Four
+alternating 120-frame runs per build and pose covered clear air, Glassfern
+Sink on both terrain paths, and the ring boundary. Across the four poses,
+the largest median paired increase was 0.07 ms of CPU rendering time and
+0.01 ms from resolved GPU timers. Sky-pass CPU medians matched at all poses.
+
+## Checking static scenery face culling
+
+In Fern Basin (AREA1), look north from Glassfern Sink at (783.5, 770.5).
+Inspect the lower right edge of the large rock across the pond. A hidden
+OpenGL capture at 1920x1080 with a horizontal camera and FOV 62 exposes the
+same unwanted back face with GPU terrain and the CPU terrain fallback.
+The legacy `sfDarkBack` and `sfNeedVC` face rules now reach the instanced
+shader through the existing per-face attribute. Exact CPU shading still
+supplies its own visibility mask, and alpha-test cutouts use a separate bit.
+
+At this pose the water-and-sky build and the culling fix were compared in
+four alternating OpenGL Release pairs per terrain path, each with a
+120-frame sample. With ambient creatures removed from the timed scene,
+the largest median paired increase was 0.08 ms CPU and 0.03 ms GPU. A
+separate CPU terrain replay pinned the exact camera and suppressed
+particles. Its median paired frame interval moved by -0.04 ms, while
+the CPU 95th-percentile difference varied from -0.65 to +1.00 ms.
+
 ## Tests
 
 With `C2_BUILD_TESTS=ON`, the current x86 MSVC configuration registers 16 CTest

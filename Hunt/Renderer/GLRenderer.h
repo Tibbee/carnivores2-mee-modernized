@@ -219,7 +219,7 @@ private:
     //   attribute 1: vec3 aNormal          (12 bytes), face normal, baked at upload
     //   attribute 2: vec2 aTexCoord        ( 8 bytes), pre-baked UV
     //   attribute 3: vec4 aVertexLight     (16 bytes), signed 0..3 VLight offsets in legacy 0..255 units
-    //   attribute 15: float aCutout         ( 4 bytes), per-face sfOpacity classification
+    //   attribute 15: float aFaceFlags      ( 4 bytes), per-face cutout and culling bits
     // Total: 52 bytes per vertex. The normal is the face
     // normal (flat-shaded); per-vertex smooth shading requires sharing
     // vertices between faces, which is a later optimization.
@@ -228,7 +228,7 @@ private:
         float nx, ny, nz;   // 12
         float u, v;         //  8
         float light[4];     // 16
-        float cutout;       //  4: 1.0 for sfOpacity faces, otherwise 0.0
+        float faceFlags;    //  4: bit 0 = alpha test, bit 1 = cull by facing
     };
     static_assert(sizeof(StaticMeshVertex) == 52, "StaticMeshVertex must stay 52 bytes");
 
@@ -502,6 +502,8 @@ private:
     bool m_Initialized = false;
 
     GLShader m_terrainShader;
+    GLint m_locTerrainCamFogColor = -1;
+    GLint m_locTerrainCamFogAmount = -1;
     GLShader m_gpuTerrainShader;
     GLuint m_gpuTerrainVAO = 0;
     GLuint m_gpuTerrainTemplateVBO = 0;
@@ -898,6 +900,10 @@ private:
     void InitializeSkyPipeline();
     void ShutdownSkyPipeline();
     void UploadSkyTexture();
+
+    float m_skyPocketFogAmount = 0.0f;
+    Vector3d m_skyPocketFogPremultiplied = {0.0f, 0.0f, 0.0f};
+    float m_skyHorizonFogBase = 0.0f;
 
     // Sun rendering
     float m_sunLight = 0.0f;

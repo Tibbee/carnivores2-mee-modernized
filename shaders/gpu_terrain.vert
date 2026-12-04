@@ -129,7 +129,6 @@ float EvalTerrainFogAmount(int cx, int cy, vec3 worldRel, int mapFogIdx, bool is
    }
 
    if (!fogOn) return 0.0;
-   if ((texelFetch(uFMap, ivec2(cx, cy), 0).r & 128u) != 0u) return 0.0;
 
    bool camInFog = uGpuFogState.x > 0.5;
    int camFogI = int(uGpuFogState.y + 0.5);
@@ -188,6 +187,33 @@ vec3 ResolveFogColorByIdx(int fogIdx, bool isUnderwater, bool fogOn) {
       return vec3(uvec3(rgb & 255u, (rgb >> 8u) & 255u, (rgb >> 16u) & 255u)) / 255.0;
    }
    return uDistanceFogColor;
+}
+
+// Corners are ordered (0,0), (1,0), (0,1), (1,1) for both passes.
+ivec4 ReadTileFogIndices(int x, int y) {
+   int fx0 = (x & 1023) >> 1;
+   int fx1 = ((x + 1) & 1023) >> 1;
+   int fy0 = (y & 1023) >> 1;
+   int fy1 = ((y + 1) & 1023) >> 1;
+   int fg00 = int(texelFetch(uFogsMap, ivec2(fx0, fy0), 0).r);
+   int fg10 = (fx1 == fx0) ? fg00 : int(texelFetch(uFogsMap, ivec2(fx1, fy0), 0).r);
+   int fg01 = (fy1 == fy0) ? fg00 : int(texelFetch(uFogsMap, ivec2(fx0, fy1), 0).r);
+   int fg11 = (fy1 == fy0) ? fg10 : ((fx1 == fx0) ? fg01 : int(texelFetch(uFogsMap, ivec2(fx1, fy1), 0).r));
+   return ivec4(fg00, fg10, fg01, fg11);
+}
+
+vec3 ResolveTileFogColor(ivec4 fogIndices, int corner, bool isUnderwater, bool fogOn) {
+   if (isUnderwater || !fogOn) return uDistanceFogColor;
+   if (all(equal(fogIndices, fogIndices.xxxx))) {
+      return ResolveFogColorByIdx(fogIndices.x, false, fogOn);
+   }
+   vec3 c00 = ResolveFogColorByIdx(fogIndices.x, false, fogOn);
+   vec3 c10 = ResolveFogColorByIdx(fogIndices.y, false, fogOn);
+   vec3 c01 = ResolveFogColorByIdx(fogIndices.z, false, fogOn);
+   vec3 c11 = ResolveFogColorByIdx(fogIndices.w, false, fogOn);
+   vec3 avg = 0.25 * (c00 + c10 + c01 + c11);
+   vec3 myColor = corner == 0 ? c00 : (corner == 1 ? c10 : (corner == 2 ? c01 : c11));
+   return mix(myColor, avg, 0.5);
 }
 
 float ComputeWaterCornerAlpha(int wx, int wy, vec3 viewRel, vec3 worldCornerRel,
@@ -348,13 +374,29 @@ void main() {
                     : cornerIdx == 2 ? wv11.w
                                      : wv01.w;
 
-      int wFogIdx = int(texelFetch(uFogsMap, ivec2((tileX & 1023) >> 1, (tileY & 1023) >> 1), 0).r);
+      float waterFog = isUnderwater ? uWaterUwParams.z : 0.0;
+      vec3 waterFogColor = uDistanceFogColor;
+      if (fogOn && !isUnderwater) {
+         int ox = (cornerIdx == 1 || cornerIdx == 2) ? 1 : 0;
+         int oy = (cornerIdx >= 2) ? 1 : 0;
+         int corner = ox + 2 * oy;
+         int cx = tileX + ox;
+         int cy = tileY + oy;
+         int wi = ivec4(wi00, wi10, wi01, wi11)[corner];
+         // Sample at the still-water plane so waves do not modulate the fog.
+         vec3 waterRel = vec3(float(cx * 256) - camPos.x,
+                              uWaterList[wi].x * hScale - camPos.y,
+                              float(cy * 256) - camPos.z);
+         ivec4 fogIndices = ReadTileFogIndices(tileX, tileY);
+         waterFog = EvalTerrainFogAmount(cx, cy, waterRel, fogIndices[corner], false, true);
+         waterFogColor = ResolveTileFogColor(fogIndices, corner, false, true);
+      }
       gl_Position = uProjection * vec4(myPos, 1.0);
       vTexCoord = GetTerrainQuadUV(false, 0, cornerIdx);
       vLayer = texLayer;
       vLight = floor(clamp(168.0 - trunc(myWaveL * 24.0), 0.0, 255.0) + 0.5) / 255.0;
-      vFog = isUnderwater ? uWaterUwParams.z : 0.0;
-      vFogColor = ResolveFogColorByIdx(wFogIdx, isUnderwater, fogOn);
+      vFog = waterFog;
+      vFogColor = waterFogColor;
       vAlpha = myAlpha;
       vViewZ = max(-myPos.z, 0.0);
       vRadialDist = length(myPos);
@@ -424,22 +466,18 @@ void main() {
    int cx = tileX + ox;
    int cy = tileY + oy;
 
-   // Read FogsMap for all 4 tile corners to match SmoothedTileFogColors().
-   int fx0 = (tileX & 1023) >> 1;
-   int fx1 = ((tileX + 1) & 1023) >> 1;
-   int fy0 = (tileY & 1023) >> 1;
-   int fy1 = ((tileY + 1) & 1023) >> 1;
-   int fg00 = int(texelFetch(uFogsMap, ivec2(fx0, fy0), 0).r);
-   int fg10 = (fx1 == fx0) ? fg00 : int(texelFetch(uFogsMap, ivec2(fx1, fy0), 0).r);
-   int fg01 = (fy1 == fy0) ? fg00 : int(texelFetch(uFogsMap, ivec2(fx0, fy1), 0).r);
-   int fg11 = (fy1 == fy0) ? fg10 : ((fx1 == fx0) ? fg01 : int(texelFetch(uFogsMap, ivec2(fx1, fy1), 0).r));
-
-   int myFogIdx = (ox == 0 && oy == 0) ? fg00
-                : (ox == 1 && oy == 0) ? fg10
-                : (ox == 0 && oy == 1) ? fg01
-                                       : fg11;
-
-   float cornerFog = EvalTerrainFogAmount(cx, cy, myRel, myFogIdx, isUnderwater, fogOn);
+   ivec4 fogIndices = fogOn && !isUnderwater ? ReadTileFogIndices(tileX, tileY) : ivec4(0);
+   int corner = ox + 2 * oy;
+   vec3 fogRel = myRel;
+   if (fogOn && !isUnderwater) {
+      uint cornerFlags = corner == 0 ? tileFlags : texelFetch(uFMap, ivec2(cx, cy), 0).r;
+      if ((cornerFlags & 128u) != 0u) {
+         int wi = int(texelFetch(uWMap, ivec2(cx, cy), 0).r);
+         // Match the water surface's air column without moving the bed.
+         fogRel.y = max(fogRel.y, uWaterList[wi].x * hScale - camPos.y);
+      }
+   }
+   float cornerFog = EvalTerrainFogAmount(cx, cy, fogRel, fogIndices[corner], isUnderwater, fogOn);
    float myAlpha = CalcTerrainAlphaGPU(dot(myPos, myPos), isUnderwater);
    if (!isUnderwater && cornerFog > 0.0) {
       float fogf = (cornerFog * 255.0) / 200.0;
@@ -453,30 +491,12 @@ void main() {
       float a01 = CalcTerrainAlphaGPU(dot(p01, p01), false);
       float a11 = CalcTerrainAlphaGPU(dot(p11, p11), false);
       if (a00 < 0.02 && a10 < 0.02 && a01 < 0.02 && a11 < 0.02) {
-         bool anyCornerFogged = fogOn && ((fg00 | fg10 | fg01 | fg11) != 0 || uGpuFogState.x > 0.5);
+         bool anyCornerFogged = fogOn && (any(notEqual(fogIndices, ivec4(0))) || uGpuFogState.x > 0.5);
          if (!anyCornerFogged) {
             EmitDegenerate();
             return;
          }
       }
-   }
-
-   vec3 finalFogColor;
-   if (isUnderwater) {
-      finalFogColor = uDistanceFogColor;
-   } else if (fg00 == fg10 && fg00 == fg01 && fg00 == fg11) {
-      finalFogColor = ResolveFogColorByIdx(fg00, false, fogOn);
-   } else {
-      vec3 c00 = ResolveFogColorByIdx(fg00, false, fogOn);
-      vec3 c10 = ResolveFogColorByIdx(fg10, false, fogOn);
-      vec3 c01 = ResolveFogColorByIdx(fg01, false, fogOn);
-      vec3 c11 = ResolveFogColorByIdx(fg11, false, fogOn);
-      vec3 avg = 0.25 * (c00 + c10 + c01 + c11);
-      vec3 myCol = (ox == 0 && oy == 0) ? c00
-                 : (ox == 1 && oy == 0) ? c10
-                 : (ox == 0 && oy == 1) ? c01
-                                        : c11;
-      finalFogColor = mix(myCol, avg, 0.5);
    }
 
    uint lmapVal = texelFetch(uLMap, ivec2(cx, cy), 0).r;
@@ -488,7 +508,7 @@ void main() {
    vLayer = int(texLayerU);
    vLight = clamp(lightVal, 0.0, 255.0) / 255.0;
    vFog = cornerFog;
-   vFogColor = finalFogColor;
+   vFogColor = ResolveTileFogColor(fogIndices, corner, isUnderwater, fogOn);
    vAlpha = myAlpha;
    vViewZ = max(-myPos.z, 0.0);
    vRadialDist = length(myPos);

@@ -4,7 +4,7 @@ layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec3 aNormal;
 layout (location = 2) in vec2 aTexCoord;
 layout (location = 3) in vec4 aVertexLight; // legacy VLight[0..3], in 0..255 light units
-layout (location = 15) in float aCutout;    // per-face sfOpacity classification
+layout (location = 15) in float aFaceFlags; // bit 0 = alpha test, bit 1 = cull by facing
 // Per-instance from instance VBO (binding 1, divisor=1)
 layout (location = 4) in vec4 aWorldCol0;
 layout (location = 5) in vec4 aWorldCol1;
@@ -77,7 +77,8 @@ void main() {
    vTexCoord = aTexCoord;
 
    int orientation = clamp(int(aInstanceFlags.x), 0, 3);
-   vCutout = aCutout;
+   int faceFlags = int(aFaceFlags);
+   vCutout = float(faceFlags & 1);
 
    if (aGroundParams.x > 0.5 && (aGroundParams.x < 1.5 || aGroundParams.x > 2.5)) {
       // Exact GPU equivalent of CalcModelGroundLight/GetLandLt2:
@@ -155,6 +156,13 @@ void main() {
    vVolumetricFog = clamp(perVertexFog, 0.0, 1.0);
    vVolumetricFogColor = aInstanceLight.yzw;
    vFaceVisible = 1.0;
+   bool exactShade = aGroundParams.x > 1.5 && aGroundParams.x < 2.5;
+   // Match ShouldCullModelFace for the GPU-shaded instances. Exact shade
+   // receives its visibility from the CPU with the rest of the face data.
+   if ((faceFlags & 2) != 0 && !exactShade) {
+      vec3 viewNormal = mat3(uView) * vWorldNormal;
+      vFaceVisible = dot(viewNormal, viewPos.xyz) < 0.0 ? 0.0 : 1.0;
+   }
    if (aGroundParams.x > 3.5) {
       vec2 rotXZ;
       if (orientation == 0) {
@@ -225,7 +233,7 @@ void main() {
          vVolumetricFog = 0.0;
          vVolumetricFogColor = uDistanceFogColor;
       }
-   } else if (aGroundParams.x > 1.5 && aGroundParams.x < 2.5) {
+   } else if (exactShade) {
       int index = 2 * (int(aGroundParams.y) + gl_VertexID - uExactBaseVertex);
       vec4 first = texelFetch(uExactShade, index);
       vec4 second = texelFetch(uExactShade, index + 1);

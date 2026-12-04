@@ -3,6 +3,7 @@
 // ==========================================================================
 
 #include "Hunt.h"
+#include "Core/TerrainFogSmoothing.h"
 #include "Core/TerrainSweep.h"
 #include "Core/WaterWaveCache.h"
 #include "GLRenderer.h"
@@ -203,6 +204,11 @@ void GLRenderer::RenderWaterSurface()
                       256.0f * static_cast<float>(ctViewR - 4),
                       3.0f);
     m_terrainShader.Use();
+
+    if (m_locTerrainCamFogColor >= 0 && m_locTerrainCamFogAmount >= 0) {
+        glUniform3f(m_locTerrainCamFogColor, m_camEnvelopeColor.x, m_camEnvelopeColor.y, m_camEnvelopeColor.z);
+        glUniform1f(m_locTerrainCamFogAmount, m_camEnvelopeAmount);
+    }
 
     // Water uses the terrain shader, so apply the same world-only night
     // lighting explicitly rather than relying on the previous terrain pass.
@@ -428,55 +434,57 @@ void GLRenderer::CollectWaterTileFast(int x, int y, int r,
         a11 = Clamp01(a11 + (1.0f - a11) * fresnel);
     }
 
-    // Single FogsMap lookup for the tile center (water is flat; per-corner
-    // fog precision is invisible, saves 3 FogsMap lookups per tile). The
-    // resolved colour is shared with terrain collection for this frame.
-    const int waterFogIdx = FogsMap[(y & (ctMapSize - 1)) >> 1][(x & (ctMapSize - 1)) >> 1];
-    const PackedFogRGB fogRgb = GetCachedTerrainFogColorBytes(waterFogIdx);
+    const PackedFogRGB clearFog = GetCachedTerrainFogColorBytes(0);
+    std::array<PackedFogRGB, 4> fogRgb{clearFog, clearFog, clearFog, clearFog};
+    if (FOGON && !m_isUnderwater) {
+        const auto* fogRow0 = FogsMap[y >> 1];
+        const auto* fogRow1 = FogsMap[(y + 1) >> 1];
+        const int fx0 = x >> 1;
+        const int fx1 = (x + 1) >> 1;
+        const auto colors = SmoothedTileFogColors(
+            GetCachedTerrainFogColor(fogRow0[fx0]), GetCachedTerrainFogColor(fogRow0[fx1]),
+            GetCachedTerrainFogColor(fogRow1[fx0]), GetCachedTerrainFogColor(fogRow1[fx1]));
+        for (size_t corner = 0; corner < fogRgb.size(); ++corner) {
+            const Vector3d& color = colors[corner];
+            fogRgb[corner] = {Float01ToByte(color.x), Float01ToByte(color.y), Float01ToByte(color.z)};
+        }
+    }
 
-    const uint8_t l00 = Light255ToByte(v00.Light);
-    const uint8_t l10 = Light255ToByte(v10.Light);
-    const uint8_t l01 = Light255ToByte(v01.Light);
-    const uint8_t l11 = Light255ToByte(v11.Light);
-    const uint8_t f00 = Light255ToByte(v00.Fog);
-    const uint8_t f10 = Light255ToByte(v10.Fog);
-    const uint8_t f01 = Light255ToByte(v01.Fog);
-    const uint8_t f11 = Light255ToByte(v11.Fog);
-    const uint8_t ab00 = Float01ToByte(a00);
-    const uint8_t ab10 = Float01ToByte(a10);
-    const uint8_t ab01 = Float01ToByte(a01);
-    const uint8_t ab11 = Float01ToByte(a11);
+    const EPoint* points[] = {&v00, &v10, &v01, &v11};
+    const float alphas[] = {a00, a10, a01, a11};
+    const bool fogActive = m_isUnderwater || FOGON;
     const float layer = static_cast<float>(textureLayer);
+    TerrainVertex corners[4];
+    for (size_t corner = 0; corner < 4; ++corner) {
+        const EPoint& point = *points[corner];
+        const PackedFogRGB color = fogRgb[corner];
+        const uint8_t fog = fogActive ? Light255ToByte(static_cast<int>(point.Fog)) : uint8_t{0};
+        corners[corner] = {point.v.x, point.v.y, point.v.z, 0.0f, 0.0f, layer,
+                           Light255ToByte(point.Light), fog, Float01ToByte(alphas[corner]),
+                           fadeByte, color.r, color.g, color.b, 0};
+    }
 
-    auto emitTri = [&](const EPoint& p0, uint8_t lp0, uint8_t fp0, uint8_t ap0,
-                       const EPoint& p1, uint8_t lp1, uint8_t fp1, uint8_t ap1,
-                       const EPoint& p2, uint8_t lp2, uint8_t fp2, uint8_t ap2,
-                       bool second) {
+    auto emitTri = [&](const std::array<int, 3>& indices, bool second) {
         const auto& uv = TerrainUV::Get(false, second, 0);
         TerrainVertex* dst = m_waterVertices.get() + m_waterVertexCount;
-        dst[0] = {p0.v.x, p0.v.y, p0.v.z, uv[0].x, uv[0].y, layer,
-                  lp0, fp0, ap0, fadeByte, fogRgb.r, fogRgb.g, fogRgb.b, 0};
-        dst[1] = {p1.v.x, p1.v.y, p1.v.z, uv[1].x, uv[1].y, layer,
-                  lp1, fp1, ap1, fadeByte, fogRgb.r, fogRgb.g, fogRgb.b, 0};
-        dst[2] = {p2.v.x, p2.v.y, p2.v.z, uv[2].x, uv[2].y, layer,
-                  lp2, fp2, ap2, fadeByte, fogRgb.r, fogRgb.g, fogRgb.b, 0};
+        for (size_t i = 0; i < indices.size(); ++i) {
+            dst[i] = corners[indices[i]];
+            dst[i].u = uv[i].x;
+            dst[i].v = uv[i].y;
+        }
         m_waterVertexCount += 3;
         m_waterUsedLayers[textureLayer] = true;
     };
 
     if (a00 > 0.0f || a10 > 0.0f || a11 > 0.0f) {
         if (IsWaterTriangleValid(v00, v10, v11, BackViewR)) {
-            emitTri(v00, l00, f00, ab00,
-                    v10, l10, f10, ab10,
-                    v11, l11, f11, ab11, false);
+            emitTri({0, 1, 3}, false);
         }
     }
 
     if (a00 > 0.0f || a11 > 0.0f || a01 > 0.0f) {
         if (IsWaterTriangleValid(v00, v11, v01, BackViewR)) {
-            emitTri(v00, l00, f00, ab00,
-                    v11, l11, f11, ab11,
-                    v01, l01, f01, ab01, true);
+            emitTri({0, 3, 2}, true);
         }
     }
 }

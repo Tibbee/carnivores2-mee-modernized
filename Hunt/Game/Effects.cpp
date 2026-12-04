@@ -232,15 +232,23 @@ void PreCashGroundModel()
 
       const float terrainVx = xCa[gridX] + rowZSa;
       const float terrainVz = rowZCa - xSa[gridX];
+      const int fogIndex = fogRow[xx >> 1];
+      const unsigned short flags = fmapRow[xx];
+      const bool waterCorner = (flags & fmWaterA) != 0;
+      const int wi = wmapRow[xx];
+      const float waterY = waterCorner ? WaterList[wi].wlevel * ctHScale - CameraY : v[0].y;
+#if defined(_gl)
+      const bool sampleAirFog = !underwater && FOGON && (fogIndex != 0 || CAMERAINFOG);
+      const float surfaceFog = waterCorner && inAttributeSquare && sampleAirFog
+          ? CalcFogLevel({v[0].x, waterY, v[0].z}, fogIndex)
+          : 0.0f;
+#endif
 
 //========= water section ===========//
 
       //if (RunMode)
-      if ((fmapRow[xx] & fmWaterA)>0)
+      if (waterCorner)
       {
-        const int wi = wmapRow[xx];
-        const float waterY = WaterList[wi].wlevel * ctHScale - CameraY;
-
         // Reuse the phase cache built above: per-cell constants refresh
         // when RandomMap changes, and time-dependent pairs refresh each
         // frame. No per-vertex trigonometry is needed here.
@@ -319,7 +327,11 @@ void PreCashGroundModel()
 
           // Water surface fog: apply depth-based fog when underwater
           // so the surface fades out at depth (matching terrain fog behavior).
+#if defined(_gl)
+          vmap2Row[gridX].Fog = underwater ? underwaterWaterFog : surfaceFog;
+#else
           vmap2Row[gridX].Fog = underwaterWaterFog;
+#endif
 
 #if !defined(_gl)
           if (rv.z>-256.0) vmap2Row[gridX].DFlags=128;
@@ -368,8 +380,19 @@ void PreCashGroundModel()
         continue;
       }
 
-      const int fogIndex = fogRow[xx >> 1];
       if (HARD3D) {
+#if defined(_gl)
+        if (underwater) {
+          vmapRow[gridX].Fog = CalcFogLevel(v[0], -1);
+        } else if (sampleAirFog) {
+          // Only the air column above the waterline contributes pocket fog
+          // to the bed when it is seen through the translucent surface.
+          const bool belowWaterline = (flags & fmWater) != 0 && v[0].y < waterY;
+          vmapRow[gridX].Fog = belowWaterline ? surfaceFog : CalcFogLevel(v[0], fogIndex);
+        } else {
+          vmapRow[gridX].Fog = 0.0f;
+        }
+#else
         if (((fmapRow[xx] & fmWater) == 0) || underwater) {
           if (underwater) {
             vmapRow[gridX].Fog = CalcFogLevel(v[0], -1);
@@ -383,6 +406,7 @@ void PreCashGroundModel()
         } else {
           vmapRow[gridX].Fog = 0.0f;
         }
+#endif
       }
 
 #if !defined(_gl)

@@ -258,6 +258,9 @@ bool GLRenderer::Initialize()
     if (!m_terrainShader.LoadFromFile("shaders/terrain.vert", "shaders/terrain.frag")) {
         return false;
     }
+    const GLuint terrainProgram = m_terrainShader.GetProgramID();
+    m_locTerrainCamFogColor = glGetUniformLocation(terrainProgram, "uCamFogColor");
+    m_locTerrainCamFogAmount = glGetUniformLocation(terrainProgram, "uCamFogAmount");
 
     if (!m_modelShader.LoadFromFile("shaders/model.vert", "shaders/model.frag")) {
         return false;

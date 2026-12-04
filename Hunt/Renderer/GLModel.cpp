@@ -1678,7 +1678,7 @@ void GLRenderer::BuildStaticMeshVertices(std::vector<StaticMeshVertex>& vertices
     const int texHeight = (mptr->TextureHeight > 1) ? mptr->TextureHeight : 1;
 
     auto appendVertex = [&](int vertexIndex, const Vector2df& uv,
-                            float nx, float ny, float nz, float cutout) {
+                            float nx, float ny, float nz, float faceFlags) {
         const TPoint3d& p = mptr->gVertex[vertexIndex];
         StaticMeshVertex vertex{};
         vertex.x = p.x;
@@ -1694,7 +1694,7 @@ void GLRenderer::BuildStaticMeshVertices(std::vector<StaticMeshVertex>& vertices
                 ? mptr->VLight[orientation][vertexIndex]
                 : 0.0f;
         }
-        vertex.cutout = cutout;
+        vertex.faceFlags = faceFlags;
         vertices.push_back(vertex);
     };
 
@@ -1714,10 +1714,12 @@ void GLRenderer::BuildStaticMeshVertices(std::vector<StaticMeshVertex>& vertices
         const float ny = e1z * e2x - e1x * e2z;
         const float nz = e1x * e2y - e1y * e2x;
 
-        const float cutout = (face.Flags & sfOpacity) != 0 ? 1.0f : 0.0f;
-        appendVertex(face.v1, DecodeLegacyFaceUV(face.tax, face.tay, texHeight), nx, ny, nz, cutout);
-        appendVertex(face.v2, DecodeLegacyFaceUV(face.tbx, face.tby, texHeight), nx, ny, nz, cutout);
-        appendVertex(face.v3, DecodeLegacyFaceUV(face.tcx, face.tcy, texHeight), nx, ny, nz, cutout);
+        const int alphaTest = (face.Flags & sfOpacity) != 0 ? 1 : 0;
+        const int cullByFacing = (face.Flags & (sfDarkBack | sfNeedVC)) != 0 ? 2 : 0;
+        const float faceFlags = static_cast<float>(alphaTest | cullByFacing);
+        appendVertex(face.v1, DecodeLegacyFaceUV(face.tax, face.tay, texHeight), nx, ny, nz, faceFlags);
+        appendVertex(face.v2, DecodeLegacyFaceUV(face.tbx, face.tby, texHeight), nx, ny, nz, faceFlags);
+        appendVertex(face.v3, DecodeLegacyFaceUV(face.tcx, face.tcy, texHeight), nx, ny, nz, faceFlags);
     }
 }
 
@@ -2330,7 +2332,7 @@ bool GLRenderer::InitializeInstancingPipeline()
     //   attribute 1: vec3 aNormal    (offset 12, 12 bytes)
     //   attribute 2: vec2 aTexCoord  (offset 24,  8 bytes)
     //   attribute 3: vec4 aVertexLight (offset 32, 16 bytes)
-    //   attribute 15: float aCutout      (offset 48,  4 bytes)
+    //   attribute 15: float aFaceFlags   (offset 48,  4 bytes)
     //
     // Per-instance attributes (from instance VBO, divisor=1):
     //   attribute 4: vec4 aWorldRow0      (offset  0)
@@ -2367,9 +2369,9 @@ bool GLRenderer::InitializeInstancingPipeline()
     glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(StaticMeshVertex),
                           reinterpret_cast<void*>(offsetof(StaticMeshVertex, light)));
 
-    glEnableVertexAttribArray(15); // aCutout (per expanded face vertex)
+    glEnableVertexAttribArray(15); // aFaceFlags (per expanded face vertex)
     glVertexAttribPointer(15, 1, GL_FLOAT, GL_FALSE, sizeof(StaticMeshVertex),
-                          reinterpret_cast<void*>(offsetof(StaticMeshVertex, cutout)));
+                          reinterpret_cast<void*>(offsetof(StaticMeshVertex, faceFlags)));
 
     // Per-instance attributes from instance VBO.
     // Bind the instance VBO and set up per-instance attributes with divisor=1.

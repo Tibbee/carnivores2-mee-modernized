@@ -21,6 +21,9 @@
 void GLRenderer::ResetCelestialState(int timeOfDay)
 {
     m_celestialTimeOfDay = timeOfDay;
+    m_skyPocketFogAmount = 0.0f;
+    m_skyPocketFogPremultiplied = {0.0f, 0.0f, 0.0f};
+    m_skyHorizonFogBase = 0.0f;
     m_skyTraceK = CelestialInitialVisibility(timeOfDay);
     m_sunLight = 0.0f;
     m_sunScrX = m_sunScrY = -1;
@@ -289,23 +292,51 @@ void GLRenderer::RenderSkyPlane()
         glUniform3f(m_locSkyCamForward, basis.forward.x,        basis.forward.y,        basis.forward.z);
     }
 
-    // Per-pixel pocket fog on the sky.  Sample CalcFogLevel at the
-    // camera (origin in view space) and, when a pocket fog volume is active,
-    // pass its density/colour to the shader so the horizon blends into it.
-    // Gated so it only activates with a real pocket fog (CameraFogI in
-    // 1..126) and never underwater.  Reuses GetFogColor() (engine-canonical
-    // decoder) so the sky fog colour matches the rest of the scene.
-    float pocketFogAmount = 0.0f;
-    Vector3d pocketFogColor = {0.0f, 0.0f, 0.0f};
-    if (FOGON && !IsUnderwater() && CAMERAINFOG && CameraFogI > 0 && CameraFogI < 127) {
-        const Vector3d cameraFogProbe = {0.0f, 0.0f, 0.0f};
-        const float cameraFog = CalcFogLevel(cameraFogProbe);
-        pocketFogColor = GetFogColor();
-        pocketFogAmount = (std::max)(0.0f, (std::min)(1.0f,
-            cameraFog / (std::max)(1.0f, FogsList[CameraFogI].FLimit)));
+    const bool underwater = IsUnderwater();
+    float targetPocketAmount = 0.0f;
+    Vector3d targetPocketPremultiplied = {0.0f, 0.0f, 0.0f};
+    if (FOGON && !underwater && CAMERAINFOG && CameraFogI > 0 && CameraFogI < 127) {
+        const float cameraFog = CalcFogLevel({0.0f, 0.0f, 0.0f});
+        if (cameraFog > 0.0f) {
+            // Preserve the established sky strength of dense pockets. Thin
+            // wisps need a floor on the divisor to keep the horizon subtle.
+            constexpr float kDensePocketLimit = 56.0f;
+            targetPocketAmount = std::clamp(
+                cameraFog / std::max(kDensePocketLimit, FogsList[CameraFogI].FLimit), 0.0f, 1.0f);
+            const Vector3d color = GetFogColor();
+            targetPocketPremultiplied = {color.x * targetPocketAmount,
+                                         color.y * targetPocketAmount,
+                                         color.z * targetPocketAmount};
+        }
     }
-    glUniform1f(m_locSkyPocketFog, pocketFogAmount);
-    glUniform3f(m_locSkyPocketFogColor, pocketFogColor.x, pocketFogColor.y, pocketFogColor.z);
+
+    // Keep the horizon probe in the camera's cell, even at a ring boundary.
+    const float fogBase = CalcFogLevel({0.0f, 4.0f * 512.0f * 16.0f, 0.0f});
+    const float targetHorizonBase = std::max(0.0f, fogBase);
+    constexpr float kClearPocket = 1.0f / 4096.0f;
+    constexpr float kClearHorizon = 255.0f * kClearPocket;
+    if (underwater || !FOGENABLE ||
+        (targetPocketAmount == 0.0f && m_skyPocketFogAmount < kClearPocket &&
+         targetHorizonBase < kClearHorizon && m_skyHorizonFogBase < kClearHorizon)) {
+        m_skyPocketFogAmount = 0.0f;
+        m_skyPocketFogPremultiplied = {0.0f, 0.0f, 0.0f};
+        m_skyHorizonFogBase = 0.0f;
+    } else {
+        // A 200 ms time constant gives the same fade at different frame rates.
+        // Blend premultiplied colour so fading to clear preserves the fog hue.
+        constexpr float kFadeTimeMs = 200.0f;
+        const float blend = 1.0f - std::exp(-static_cast<float>(TimeDt) / kFadeTimeMs);
+        m_skyPocketFogAmount += (targetPocketAmount - m_skyPocketFogAmount) * blend;
+        m_skyPocketFogPremultiplied.x += (targetPocketPremultiplied.x - m_skyPocketFogPremultiplied.x) * blend;
+        m_skyPocketFogPremultiplied.y += (targetPocketPremultiplied.y - m_skyPocketFogPremultiplied.y) * blend;
+        m_skyPocketFogPremultiplied.z += (targetPocketPremultiplied.z - m_skyPocketFogPremultiplied.z) * blend;
+        m_skyHorizonFogBase += (targetHorizonBase - m_skyHorizonFogBase) * blend;
+    }
+    const float invAmount = m_skyPocketFogAmount > 0.0f ? 1.0f / m_skyPocketFogAmount : 0.0f;
+    glUniform1f(m_locSkyPocketFog, m_skyPocketFogAmount);
+    glUniform3f(m_locSkyPocketFogColor, m_skyPocketFogPremultiplied.x * invAmount,
+                m_skyPocketFogPremultiplied.y * invAmount, m_skyPocketFogPremultiplied.z * invAmount);
+    glUniform1f(m_locSkyFogBase, underwater ? fogBase : m_skyHorizonFogBase);
 
     // camera-in-fog global envelope also fogs the sky (see sky.frag).
     {
@@ -317,17 +348,6 @@ void GLRenderer::RenderSkyPlane()
             glUniform1f(uCamFogAmt, g_GLRenderer->GetCamEnvelopeAmount());
         }
     }
-
-    // Sample CalcFogLevel directly above the camera (X=0, Z=0 in
-    // camera-relative space) at sky height to get the base fog amount
-    // for the per-pixel sky gradient. Using (0, ...) instead of
-    // (512, ...) keeps the probe in the same map cell as the camera,
-    // so the resulting fog amount matches the volume the camera is in
-    // (when CAMERAINFOG) and doesn't jump as the camera crosses cell
-    // boundaries along the X axis.
-    const Vector3d fogProbe = {0.0f, 4.0f * 512.0f * 16.0f, 0.0f};
-    const float fogBase = CalcFogLevel(fogProbe);
-    glUniform1f(m_locSkyFogBase, fogBase);
 
     // uUnderwaterDepth: 0 above water, ramps to 1 at ~1024 world units
     // below the surface.  CameraWaterDepthFactor is computed once per

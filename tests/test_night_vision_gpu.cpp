@@ -271,6 +271,114 @@ TEST_F(NightVisionGPU, TerrainAndInstancedModelLinkWithTheFullFogTable)
     }
 }
 
+TEST_F(NightVisionGPU, InstancedSceneryHonorsPerFaceCullInFogAndClearAir)
+{
+    const std::string path = std::string(C2_SOURCE_ROOT) + "/shaders/instanced_model.vert";
+    const auto source = shaderinclude::ExpandFile(path.c_str());
+    ASSERT_TRUE(source.ok) << source.error;
+    std::string log;
+    const GLuint vertex = Compile(GL_VERTEX_SHADER, source.text, log);
+    ASSERT_NE(vertex, 0u) << log;
+    glDeleteProgram(program);
+    program = glCreateProgram();
+    glAttachShader(program, vertex);
+    const char* outputs[] = {"vFaceVisible", "vCutout", "vVolumetricFog"};
+    glTransformFeedbackVaryings(program, 3, outputs, GL_INTERLEAVED_ATTRIBS);
+    glLinkProgram(program);
+    glDeleteShader(vertex);
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    ASSERT_EQ(linked, GL_TRUE);
+    glUseProgram(program);
+
+    std::array<float, 44> frame{};
+    for (int i = 0; i < 4; ++i) {
+        frame[i * 5] = 1.0f;      // Projection matrix.
+        frame[28 + i * 5] = 1.0f; // View matrix.
+    }
+    std::array<float, 8 + 256 * 8> fog{};
+    fog[3] = 64.0f;
+    fog[16] = 96.0f; // Slot 1 fog ceiling, transparency and opacity cap.
+    fog[17] = 512.0f;
+    fog[18] = 60.0f;
+
+    GLuint buffers[4]{};
+    glGenBuffers(4, buffers);
+    glBindBuffer(GL_UNIFORM_BUFFER, buffers[0]);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(frame), frame.data(), GL_STATIC_DRAW);
+    glUniformBlockBinding(program, glGetUniformBlockIndex(program, "PerFrame"), 0);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0, buffers[0]);
+    glBindBuffer(GL_UNIFORM_BUFFER, buffers[1]);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(fog), fog.data(), GL_DYNAMIC_DRAW);
+    glUniformBlockBinding(program, glGetUniformBlockIndex(program, "GpuPocketFog"), 1);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 1, buffers[1]);
+
+    GLuint maps[2]{};
+    glGenTextures(2, maps);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, maps[0]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    std::array<unsigned char, 16> cells{};
+    cells.fill(1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, 4, 4, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, cells.data());
+    for (const char* sampler : {"uHMap", "uFogsMap", "uLMap", "uCloudDelta"}) {
+        glUniform1i(glGetUniformLocation(program, sampler), 1);
+    }
+    glUniform1i(glGetUniformLocation(program, "uUseGpuGroundLight"), 1);
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_BUFFER, maps[1]);
+    glBindBuffer(GL_TEXTURE_BUFFER, buffers[3]);
+    // The exact-shade record sets visibility to zero even for an unflagged face.
+    const std::array<float, 8> exact = {1.0f, 0.125f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    glBufferData(GL_TEXTURE_BUFFER, sizeof(exact), exact.data(), GL_STATIC_DRAW);
+    glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, buffers[3]);
+    glUniform1i(glGetUniformLocation(program, "uExactShade"), 0);
+
+    glBindVertexArray(vao);
+    glDisableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+    glVertexAttrib3f(0, 0.0f, 0.0f, 0.0f);
+    glVertexAttrib3f(1, 0.0f, 0.0f, 1.0f);
+    glVertexAttrib4f(5, 0.0f, 1.0f, 0.0f, 0.0f);
+    glVertexAttrib4f(7, 0.0f, 0.0f, -0.5f, 1.0f);
+    glVertexAttrib4f(10, 128.0f, 0.0f, 128.0f, 0.0f);
+    glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, buffers[2]);
+    std::array<float, 3> values{};
+    glBufferData(GL_TRANSFORM_FEEDBACK_BUFFER, sizeof(values), nullptr, GL_STREAM_READ);
+    glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffers[2]);
+    glEnable(GL_RASTERIZER_DISCARD);
+    for (float fogOn : {0.0f, 1.0f}) {
+        glBufferSubData(GL_UNIFORM_BUFFER, 6 * sizeof(float), sizeof(float), &fogOn);
+        glVertexAttrib4f(9, 0.0f, 0.0f, 0.25f * fogOn, 1.0f);
+        for (int mode : {0, 1, 2, 3, 4}) {
+            glVertexAttrib4f(14, static_cast<float>(mode), 0.0f, 0.0f, 0.0f);
+            for (float axis : {1.0f, -1.0f}) {
+                glVertexAttrib4f(4, axis, 0.0f, 0.0f, 0.0f);
+                glVertexAttrib4f(6, 0.0f, 0.0f, axis, 0.0f);
+                for (int faceFlags : {0, 1, 2, 3}) {
+                    SCOPED_TRACE(testing::Message() << fogOn << " " << mode << " " << axis << " " << faceFlags);
+                    glVertexAttrib1f(15, static_cast<float>(faceFlags));
+                    glBeginTransformFeedback(GL_POINTS);
+                    glDrawArrays(GL_POINTS, 0, 1);
+                    glEndTransformFeedback();
+                    glGetBufferSubData(GL_TRANSFORM_FEEDBACK_BUFFER, 0, sizeof(values), values.data());
+                    EXPECT_EQ(glGetError(), GL_NO_ERROR);
+                    const bool hidden = mode == 2 || (axis > 0.0f && (faceFlags & 2) != 0);
+                    EXPECT_FLOAT_EQ(values[0], hidden ? 0.0f : 1.0f);
+                    EXPECT_FLOAT_EQ(values[1], static_cast<float>(faceFlags & 1));
+                    if (mode == 2 || fogOn > 0.0f) EXPECT_GT(values[2], 0.0f);
+                    else EXPECT_FLOAT_EQ(values[2], 0.0f);
+                }
+            }
+        }
+    }
+    glDisable(GL_RASTERIZER_DISCARD);
+    glDeleteBuffers(4, buffers);
+    glDeleteTextures(2, maps);
+}
+
 TEST_F(NightVisionGPU, ProductionShaderKeepsBlackBlackAtEveryExtreme)
 {
     NightVisionSettings settings;
