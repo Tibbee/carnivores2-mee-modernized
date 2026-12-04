@@ -3,6 +3,12 @@
 #include "Constants.h"
 #include <cmath>
 
+#if defined(_MSC_VER)
+// Release enables /fp:fast; keep these uptime-sensitive phase expressions
+// in their source evaluation order without changing flags for other code.
+#pragma float_control(precise, on, push)
+#endif
+
 namespace water_wave {
 
 struct Parameters { float amp1, amp2, amp3, speed; };
@@ -68,3 +74,7 @@ private:
 };
 
 } // namespace water_wave
+
+#if defined(_MSC_VER)
+#pragma float_control(pop)
+#endif

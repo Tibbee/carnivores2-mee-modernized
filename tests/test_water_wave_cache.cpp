@@ -25,6 +25,11 @@ void FillRandom(int (&random)[32][32]) {
 
 // Independent oracle: preserve HEAD's direct expressions and float addition
 // ordering. The production cache is included above, not copied into tests.
+#if defined(_MSC_VER)
+// Keep the independent oracle's direct-expression order under /fp:fast.
+#pragma float_control(precise, on, push)
+#endif
+
 Surface Direct(int time, const int (&random)[32][32], Parameters p, int x, int y) {
     const float t = static_cast<float>(time) / 200.f * p.speed;
     const float px = static_cast<float>(x) * 0.5f, py = static_cast<float>(y) * 0.5f;
@@ -44,6 +49,10 @@ Surface Direct(int time, const int (&random)[32][32], Parameters p, int x, int y
 float DirectLighting(int time, int random) {
     return std::sin(-pi / 2 + random / 128 + static_cast<float>(time) / 200.f);
 }
+
+#if defined(_MSC_VER)
+#pragma float_control(pop)
+#endif
 
 void ExpectDirect(const Cache& cache, int time, const int (&random)[32][32], Parameters p) {
     for (int y = 0; y < 32; ++y)
