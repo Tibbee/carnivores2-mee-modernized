@@ -28,10 +28,13 @@ redistributed here.
 ## Modernization license
 
 The modernization source code is © 2026 Tibor Harsányi (StriderTibe) and is
-licensed under the MIT License - see [`LICENSE`](LICENSE).
+licensed under the Mozilla Public License 2.0 (MPL-2.0) — see
+[`LICENSE`](LICENSE). Earlier releases through `v1.1.9.2-modernized-beta-hotfix`
+(`3aa9fc8`) were published under the MIT License; modernization work after that
+release is licensed under MPL-2.0.
 
-The MIT license in that file applies **only** to the modernization work in this
-repository, and to no other part of the project. It does not apply to the
+The MPL-2.0 license in that file applies **only** to the modernization work in
+this repository, and to no other part of the project. It does not apply to the
 original Carnivores 2 game (© Action Forms), to the upstream Modder's Engine
 code (see "Upstream MEE heritage" above), or to any third-party component
 listed below. Original game assets are never included in this repository or in

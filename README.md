@@ -198,7 +198,8 @@ That branch is still evolving on its own; this fork is not tracking it and
 shouldn't be assumed to contain anything new from it.
 
 The modernization work in this repository is © 2026 Tibor Harsányi
-(StriderTibe) and is MIT licensed, see [LICENSE](LICENSE). That licence covers
-the modernization only. It does not extend to the original game, to the
-upstream engine code, or to the third-party components listed in
+(StriderTibe) and is licensed under the Mozilla Public License 2.0 (MPL-2.0),
+see [LICENSE](LICENSE) (earlier releases through `v1.1.9.2` were MIT licensed).
+That licence covers the modernization only. It does not extend to the original
+game, to the upstream engine code, or to the third-party components listed in
 [NOTICE.md](NOTICE.md).

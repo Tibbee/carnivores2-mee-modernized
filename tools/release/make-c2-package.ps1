@@ -5,7 +5,7 @@
 .DESCRIPTION
   Assembles the package folder (pkg/Carnivores2_MEE_v<Version>_Modernized)
   from the shipping build outputs, the runtime OpenAL Soft files, a
-  generated clean default config.cfg, the MIT/LGPL license texts, the
+  generated clean default config.cfg, the MPL-2.0/LGPL license texts, the
   end-user README.txt, CHANGELOG and caller-supplied release notes,
   and produces the versioned zip.
 
@@ -227,7 +227,7 @@ LEGAL
   libraries. It does NOT include any original game assets. You
   MUST own the original game to use this mod. Assets are
   copyrighted by their owners and are NOT redistributed.
-  See LICENSE (MIT) and NOTICE.md. OpenAL Soft is distributed
+  See LICENSE (MPL-2.0) and NOTICE.md. OpenAL Soft is distributed
   under the LGPL - see THIRD-PARTY-LICENSES/ and
   https://openal-soft.org/
 
