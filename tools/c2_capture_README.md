@@ -33,7 +33,7 @@ deliberately omits the GL-only machinery rather than emitting zeros for it:
 |---|---|---|
 | Preset / executable | `ogl-release` / `Carnivores1_GL.exe` | `soft-release` / `Carnivores1_SOFT.exe` |
 | `GL_PERF_HOOKS=ON` required | yes | no |
-| Automatic capture, 120-frame CSV, `glperf.log` | yes (F11 only with `-Foreground`) | no — and a stray GLPerf file is a run failure |
+| Automatic capture, 120-frame CSV, `glperf.log` | yes (F11 only with `-Foreground`) | no, and a stray GLPerf file is a run failure |
 | ReShade/`opengl32.dll` removal + module check | yes | no |
 | Deployed/build shader parity | yes | no (no shader stage) |
 | `summary.json` | CPU distribution + counters | frame geometry and renderer label only |
@@ -151,7 +151,7 @@ replacement modded map and is identified by its artifact hash. The slot-six
 `external` path stays excluded (`ready: false`): its launch crash was fixed at
 `f2c1700` (2026-09-10), but this deployment never shipped `hunter1_a6.car`, so a
 full slot-six load still halts on the missing asset and the map remains an Area 1
-clone — not a meaningful performance fixture.
+clone, not a meaningful performance fixture.
 The manifest also marks `waterline` ready as a fixed-camera shoreline capture.
 It does not pin the water-animation phase or establish visual acceptance;
 character-heavy fog remains deferred until its camera composition is reviewed

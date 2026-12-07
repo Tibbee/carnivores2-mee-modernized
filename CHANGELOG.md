@@ -514,18 +514,18 @@ ModDB label: V5. Changes since the published v1.1.7-modernized release.
   range introduced in v1.1.7 left the weapon body in a near slice but
   drew the specular and env-map passes at full range, so their window
   depth was ~20× the stored value and `GL_LEQUAL` discarded every
-  fragment — the reflections disappeared silently.
+  fragment, so the reflections disappeared silently.
 - Scale HUD box text with resolution and unmirror the radar question
   mark. Box artwork scaled with the resolution but the text inside it
   did not, jamming into the panel corner at 1440p; the GL radar
   question-mark was also mirrored.
 - Stop culling map objects with buried origin cells. The origin-cell
   burial test removed whole roof sections in Manya's Paradise cave,
-  exposing the sky from inside — the original D3D/3DFX renderers
+  exposing the sky from inside; the original D3D/3DFX renderers
   deliberately left this test disabled.
 - Hide the ammo counter for the whole weapon put-away animation (state 3).
   The counter gate (`Weapon.state`) kept the bullet icons up until the
-  holster animation finished and the state reached 0 — after the gun had
+  holster animation finished and the state reached 0, after the gun had
   already left the screen and, on scoped weapons, after the FOV had already
   snapped back. Stock holster animations run 323-700 ms, so the leftover
   window was clearly visible on every weapon; the counter now hides as

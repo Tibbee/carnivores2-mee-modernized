@@ -28,7 +28,7 @@ redistributed here.
 ## Modernization license
 
 The modernization source code is © 2026 Tibor Harsányi (StriderTibe) and is
-licensed under the Mozilla Public License 2.0 (MPL-2.0) — see
+licensed under the Mozilla Public License 2.0 (MPL-2.0); see
 [`LICENSE`](LICENSE). Earlier releases through `v1.1.9.2-modernized-beta-hotfix`
 (`3aa9fc8`) were published under the MIT License; modernization work after that
 release is licensed under MPL-2.0.
@@ -48,7 +48,7 @@ any release package.
 | khrplatform.h (Khronos, `deps/KHR/`) | GL loader platform header | MIT |
 | OpenAL Soft (`OpenAL32.dll`) | Runtime audio library | LGPL |
 | googletest (build-time only) | Unit tests | BSD-3-Clause |
-| Dear ImGui (`deps/imgui/`, pinned docking revision) | OpenGL live workbench | MIT — `deps/imgui/LICENSE.txt` |
+| Dear ImGui (`deps/imgui/`, pinned docking revision) | OpenGL live workbench | MIT (`deps/imgui/LICENSE.txt`) |
 
 OpenAL Soft is loaded dynamically by name at runtime and can be replaced with
 any other `OpenAL32.dll`. When OpenAL Soft is redistributed with a release

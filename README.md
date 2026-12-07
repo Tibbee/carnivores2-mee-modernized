@@ -6,7 +6,7 @@ cleaned up. It still reads the same `HUNTDAT` scripts an MEE install uses, and
 drops into the same directory layout.
 
 Release history lives in [CHANGELOG.md](CHANGELOG.md). The latest beta
-release is `v1.1.9.3-modernized-beta` — a pre-release build that has passed
+release is `v1.1.9.3-modernized-beta`, a pre-release build that has passed
 automated checks but is still awaiting broader playtesting. See
 [release-notes/v1.1.9.3-modernized-beta.md](release-notes/v1.1.9.3-modernized-beta.md)
 for what changed and known beta limitations.
@@ -39,7 +39,7 @@ The rendering and audio stack is the biggest change:
   are gone, along with the need to install either. Terrain and water rendering
   now run on the GPU, sun occlusion is sampled asynchronously, and shadows
   project onto terrain relief. Software rendering is also still there and was
-  reworked rather than replaced—it is a real fallback, not a stub.
+  reworked rather than replaced. It is a real fallback, not a stub.
 - **Shaders live on disk** in `shaders/`, thirteen shader stages plus one
   shared include. You can edit fog, water, night vision, or sky behaviour
   without recompiling.
@@ -205,6 +205,6 @@ shouldn't be assumed to contain anything new from it.
 The modernization work in this repository is © 2026 Tibor Harsányi
 (StriderTibe) and is licensed under the Mozilla Public License 2.0 (MPL-2.0);
 see [LICENSE](LICENSE). Earlier releases through `v1.1.9.2` were MIT licensed.
-This license covers only the modernization work—not the original game,
+This license covers only the modernization work, not the original game,
 upstream MEE code, or the third-party components listed in
 [NOTICE.md](NOTICE.md).
