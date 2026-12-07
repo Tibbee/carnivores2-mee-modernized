@@ -1,29 +1,8 @@
-# Live modder workbench: tagged beta and later main additions
+# Live modder workbench (OpenGL)
 
-OpenGL only. The v1.1.9.2 Beta release notes include the F10 workbench, Water
-controls and recognized-key `config.cfg` save review; the Beta Hotfix notes
-carry the beta features forward. The tagged source includes the workbench
-integration, collision preview and save-path commits (`38efa89`, `4968573`,
-`c80702d`, `b75a3a1`). The beta remains a pre-release, not evidence that every
-panel or scenario has full owner acceptance.
-
-This guide also describes later local `main` behavior that is outside the
-hotfix tag: movement controls and shader-value saves (`45b9fcc`), followed by
-the tunable night-vision pass (`49f91e2`). The recorded October Shipping
-preview/deployment below remains local evidence for that build, not verification
-of current `main` or of package contents. Software keeps the original F10 text
-panel. The separate MEE 1.2 migration is not required.
-
-The October 9 delivery record documents deployment of the combined build to
-`E:/Games/CarnivoresLegacy`; the installed bytes have not been rechecked for this
-guide. The build (`598924f` collision checkpoint, Audio `75db99a`, Collision
-inspection `e931f13`, lifecycle isolation `201ffd8`) preserved all 639 protected
-files. Its
-[delivery record](../../CarnivoresDoc/working/sessions/c2-workbench-audio-collision-2026-10-09.md)
-remains the integration/deployment evidence. New listening/real-map visual
-acceptance remains separate from the merged state. Source and builds live in
-`Carnivores2MEE1.11/` on `main`; the temporary sibling worktree was removed at
-owner request and its evidence is archived.
+OpenGL only (`F10`). Includes live tuning tabs for Fog, Waves, Water, Sun,
+Night/Night Vision, Beam, Audio, Collision, and Gameplay, plus safe `config.cfg`
+saving. Software builds keep the legacy three-tab F10 text panel.
 
 ## Quick start
 
@@ -82,26 +61,23 @@ Expand Scene context for read-only project/time/renderer, underwater/pocket-fog,
 requested audio environment and equipment state. Environment is the control-state
 request, not confirmation from the audio backend. Booleans/time are not editable.
 
-## Audio / Environment (2026-10-09 source checkpoint)
+## Audio / Environment
 
-Audio has a prominent read-only live scene/backend status card, separate from the
+Audio shows a read-only live scene/backend status card separate from the
 **PRESET EDITOR / manual selection** section. The preset selector never follows
-scene changes; **Edit scene-requested preset** is the explicit shortcut to that bank.
-It changes the editor only, not the gameplay environment.
-Audio shows backend request/application/capability separately from Scene context.
-Select a bank to edit decay, HF decay ratio, diffusion and integer late-reverb mB;
-this does not force the gameplay environment. Bank 7 is dry/read-only and inactive/
-unsupported backends disable tuning. Reset bank/group, history and comparison use
-loaded config values. Active-bank edits refresh checked EFX without restarting loops.
-Expand Voices/ambient for <=10 Hz observations: playback validity, configured gain,
-relative/world position, listener distance and fade. Gain is not final audible volume.
-Legacy/inactive states stay explicitly unknown. No automatic audition; a file
-write happens only through the panel's explicit save review below.
+scene changes automatically; use **Edit scene-requested preset** to jump to the
+active bank. That changes only the editor target, not the gameplay environment.
+Backend request, application, and capability states are shown separately from
+Scene context.
 
-Four build/test presets pass; new listening/owner acceptance remains pending.
-Collision inspection is implemented in the following independent source checkpoint.
-New panels require their own listening/visual acceptance; October 8 acceptance remains
-for the previous visual controls/input and combined collision engine.
+Select a bank to edit decay, HF decay ratio, diffusion, and integer late-reverb
+mB. Bank 7 is dry and read-only, and inactive or unsupported audio backends
+disable tuning. Reset, undo/redo history, and comparison use the loaded config
+values, and edits to the active bank refresh EFX without restarting looping
+sounds. Expand **Voices / ambient** for live playback validity, configured gain,
+relative/world position, listener distance, and fade (gain here is not final
+audible volume). Config changes write only when confirmed through the save
+review panel below.
 
 ## Collision inspection
 
@@ -140,22 +116,7 @@ live during editing.
 
 **Gameplay** exposes sprint speed and acceleration, stamina rates and
 thresholds, crawl speed, prone eye height, and the two prone transition times.
-Use **F8** to try a change. **D** dumps the current `playertable` values to
-the log. Copy the lines you want into the hunt's existing `playertable`
-block in `HUNTDAT/_RES.TXT`.
-Sprint and Prone previews take effect in hunts using `movement_mode modern`.
-
-## Owner acceptance and performance
-
-On 2026-10-08 the owner confirmed all the discussed gameplay acceptance checks
-were completed, including editing/focus/lifecycle and Night/Beam/collision checks.
-This is owner-reported acceptance, not assistant-observed testing. The
-[performance tools](../tools/perf/README.md) were subsequently exercised in an
-owner-authorized hidden/silent series on 2026-10-09 against collision/audio main
-without the workbench. Captures/modes validate, but several-ms closed drift exceeds
-the estimated +0.311 ms UI cost; stable overhead/foreground timing remain unresolved.
-Precache stays ~1.9 ms. That series did not replace the installed preview. Hidden GPU/widget tests
-and hidden captures are not foreground gameplay FPS/input-latency evidence.
-
-[Canonical behavior](../../CarnivoresDoc/architecture/live-modder-workbench.md)
-· [combined verification/deployment](../../CarnivoresDoc/working/sessions/c2-workbench-integration-2026-10-08.md)
+Use **F8** to try a change and **D** to dump the current `playertable` values
+to the log, then copy the lines you want into the hunt's `playertable` block in
+`HUNTDAT/_RES.TXT`. Sprint and prone previews apply in hunts using
+`movement_mode modern`.

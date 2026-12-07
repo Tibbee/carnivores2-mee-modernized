@@ -16,58 +16,58 @@ Copy-paste release summaries are in `release-notes/`.
 
 ## [v1.1.9.3-modernized-beta] - 2026-12-07
 
-**Beta pre-release.** Changes since `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`).
-Includes the classic GDI `Carnivores2Menu.exe` from `main` (does not include
-the experimental OpenGL menu or unreleased MEE 1.2 changes). See
+Beta pre-release building on `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`).
+Ships the classic GDI `Carnivores2Menu.exe` from `main` (without the
+experimental OpenGL menu shell or unreleased MEE 1.2 changes). See
 [`release-notes/v1.1.9.3-modernized-beta.md`](release-notes/v1.1.9.3-modernized-beta.md).
 
 ### Renderer and shaders
 
-- Move OpenGL terrain and water rendering onto GPU vertex/geometry passes
-  (`b182ced`).
-- Sample sun depth occlusion asynchronously to remove synchronous GPU stalls
+- Terrain and water now render through GPU vertex and geometry passes
+  (`b182ced`), with water-wave phase precision preserved under Release
+  optimization (`0f5bae2`).
+- Sun occlusion queries sample asynchronously instead of stalling the frame
   (`2055f54`).
-- Project creature/object silhouette shadows onto terrain relief (`f8209f3`,
+- Creature and object silhouette shadows project onto terrain relief (`f8209f3`,
   `3f471f9`).
-- Add a tunable night-vision phosphor pass (`49f91e2`).
-- Fix pocket fog on water surfaces and submerged terrain, smooth sky/horizon
-  fade, and restore legacy instanced scenery face visibility (`9ce88f4`).
-- Cap viewmodel camera-fog envelope below nearby world geometry and clear
-  overlay fog/tint uniforms (`80d97ab`).
-- Preserve water-wave phase evaluation precision under Release optimization
-  (`0f5bae2`).
+- Night vision now runs a tunable phosphor pass (`49f91e2`).
+- Pocket fog applies to water surfaces and submerged terrain, sky/horizon fade
+  is smoothed, and legacy instanced scenery face visibility is restored
+  (`9ce88f4`).
+- Viewmodel camera fog stays bounded below nearby world geometry, and 2D/NDC
+  overlays clear stale fog and tint uniforms (`80d97ab`).
 
 ### Memory and stability
 
-- Plug GPU, menu, and Win32 handle leaks across sessions (`dab967e`).
-- Harden `MEM_DEBUG` diagnostics and model RAII lifetimes (`3a20d4a`).
-- Commit the memory arena on demand with Large Address Aware (LAA) enabled
-  (`960ce04`) and fall back to heap allocation on arena overflow (`cccf338`).
+- Memory arena pages commit on demand with Large Address Aware (LAA) enabled
+  (`960ce04`) and fall back to heap allocation on overflow (`cccf338`).
+- Model RAII lifetimes and `MEM_DEBUG` diagnostics were hardened (`3a20d4a`),
+  and GPU, menu, and Win32 handle leaks across sessions were plugged (`dab967e`).
 
 ### Movement, AI senses, and workbench
 
-- Expose optional hunter settings to mod scripts (`f9bb317`) and add Classic
-  and Modern hunter movement modes (`3d6a9bf`).
-- Tune movement parameters and save shader values from the F10 workbench
-  (`45b9fcc`).
-- Add experimental optional dinosaur sight (`08ee253`), directional rear blind
-  spots (`e1796ad`), and hunter-movement hearing (`d0f75e5`).
+- Added Classic and Modern hunter movement modes (`3d6a9bf`) and exposed
+  optional hunter settings to mod scripts (`f9bb317`).
+- The F10 workbench can tune movement parameters live and save shader values
+  to `config.cfg` (`45b9fcc`).
+- Added optional experimental dinosaur sight (`08ee253`), directional rear
+  blind spots (`e1796ad`), and hunter-movement hearing (`d0f75e5`).
 
 ### Gameplay and session fixes
 
-- Classify session identity (`6ff1aa1`) and use a stable Survival session
-  predicate (`c7c708f`).
-- Keep retry statistics while excluding the trophy room (`00c92ed`), name the
-  area in Survival spawn halts (`e93757b`), and keep observer sessions
-  weapon-free (`968eb30`).
-- Validate saved weapon indices on trophy load (`dcd05db`) and keep ship spawn
-  points inside the map bounds (`bb4953f`).
+- Cleaned up session classification (`6ff1aa1`) and Survival detection
+  (`c7c708f`).
+- Retry statistics now persist across retries while excluding the trophy room
+  (`00c92ed`), Survival spawn halts name the failing area (`e93757b`), and
+  observer sessions stay weapon-free (`968eb30`).
+- Saved weapon indices are validated on trophy load (`dcd05db`) and ship
+  spawn points stay inside map bounds (`bb4953f`).
 
 ### Licensing
 
-- Switch modernization source code from MIT to **MPL-2.0** (`1a82127`). Earlier
-  published releases through `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`)
-  remain MIT; Action Forms and upstream MEE exclusions are unchanged.
+- Modernization source code switched from MIT to **MPL-2.0** (`1a82127`).
+  Earlier releases through `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`) remain
+  MIT; Action Forms and upstream MEE exclusions are unchanged.
 
 ## [v1.1.9.2-modernized-beta-hotfix] - 2026-11-14
 

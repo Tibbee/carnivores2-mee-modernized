@@ -5,12 +5,11 @@ old rendering and audio backends replaced and a lot of the engine's behaviour
 cleaned up. It still reads the same `HUNTDAT` scripts an MEE install uses, and
 drops into the same directory layout.
 
-Release history lives in [CHANGELOG.md](CHANGELOG.md). The latest published
-v1.1.9.3 release is the `Beta`, a beta pre-release that is not a finished
-or fully hand-validated release. The current source tree may contain changes
-beyond that tagged release; do not assume they are in its package. See
+Release history lives in [CHANGELOG.md](CHANGELOG.md). The latest beta
+release is `v1.1.9.3-modernized-beta` — a pre-release build that has passed
+automated checks but is still awaiting broader playtesting. See
 [release-notes/v1.1.9.3-modernized-beta.md](release-notes/v1.1.9.3-modernized-beta.md)
-for the user-facing changes and known beta limitations.
+for what changed and known beta limitations.
 
 ## What you need to run it
 
@@ -37,32 +36,35 @@ executable per backend. The menu launches them under their classic names,
 The rendering and audio stack is the biggest change:
 
 - **Native OpenGL 3.3 renderer.** The base engine's Glide and Direct3D backends
-  are gone, along with the need to install either. Software rendering is also
-  still there and was reworked rather than replaced. It is a real fallback, not
-  a stub.
+  are gone, along with the need to install either. Terrain and water rendering
+  now run on the GPU, sun occlusion is sampled asynchronously, and shadows
+  project onto terrain relief. Software rendering is also still there and was
+  reworked rather than replaced—it is a real fallback, not a stub.
 - **Shaders live on disk** in `shaders/`, thirteen shader stages plus one
-  shared include. You can edit fog, water
-  or sky behaviour without recompiling.
+  shared include. You can edit fog, water, night vision, or sky behaviour
+  without recompiling.
 - **OpenAL audio** loaded by name at runtime, so swapping the DLL is enough.
   Reverb presets are tunable per environment from `config.cfg`.
-- **Memory arena** with leak attribution that tells you which subsystem
-  allocated the block that leaked.
+- **Memory arena** committed on demand with Large Address Aware (LAA) support,
+  heap fallback on overflow, and leak attribution that tells you which
+  subsystem allocated a leaked block.
 
 Then the parts that were about making the game look and behave better:
 
 - Pocket fog with per-tile colour blending, a floor that follows terrain relief,
-  sun forward-scatter through it, and a camera-inside-the-volume envelope so
-  standing in fog doesn't look like a flat wall of grey.
+  sun forward-scatter through it, and a camera-inside-the-volume envelope (with
+  separate viewmodel bounds so weapons stay clearer than trees behind them).
 - Underwater rendering as its own system: per-water-body colour, depth-dependent
   density, vertical gradients, and a full-screen overlay while submerged.
 - Three sky modes, cloud placement that doesn't swim when you move, and a
-  night sky that keeps its fog colours.
+  moonlit night grade with restored flashlight visibility.
 - Water with three summed wave components, wavelength attenuation underwater,
   Fresnel from below, and a fade so displacement reaches zero without a seam at
   the shore.
-- A flashlight you can buy in the shop, and night vision gear. Both are
-  accessories you select at hunt setup.
-- Breath-hold scope zoom and a proper crouch stance.
+- A flashlight you can buy in the shop, and a tunable phosphor-style night
+  vision pass. Both are accessories you select at hunt setup.
+- Classic and Modern hunter movement modes (sprint, stamina, crouch, and prone),
+  mod-exposed hunter settings, and breath-hold scope zoom.
 - Terrain mip policy in one place, with a config key for people who want the
   old aggressive filtering back.
 
@@ -72,6 +74,8 @@ The AI work is mostly about making the behaviour legible and finite:
   navigator instead of a dozen handlers each with their own idea of what a
   creature knows. A creature reacts to where it *heard* something, not to where
   the hunter currently is, and tracking locks expire on a timer.
+- Optional dinosaur sight, directional rear blind spots, and movement-based
+  hearing that can be enabled via `config.cfg`.
 - A per-species aggression multiplier you can set in `_RES.TXT`, so a mod can
   retune a species without inventing a clone.
 - An awareness trace you can turn on without a debugger (see below).
@@ -143,7 +147,7 @@ that matters: the menu looks for exactly those two and nothing else.
 
 | Key | |
 |---|---|
-| `F10` | Tuning inspector. OpenGL builds open the native workbench (Fog/Waves/Sun/Night/Beam/Audio/Collision tabs); software builds keep the legacy three-tab text menu. `D` dumps the current values to the log. |
+| `F10` | Tuning inspector. OpenGL builds open the native workbench (Fog, Waves, Water, Sun, Night/Night Vision, Beam, Audio, Collision, and Gameplay tabs, with safe `config.cfg` saving); software builds keep the legacy three-tab text menu. `D` dumps the current values to the log. |
 | `F11` | One second of per-frame performance data to a CSV. OpenGL builds only. |
 | `F12` | Screenshot. |
 | `F9` | Quit cleanly, which is the polite way to end a session. |
@@ -174,12 +178,13 @@ do not add new rows or gameplay abilities.
 
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release
 - [docs/BUILDING.md](docs/BUILDING.md): presets, packaging, PGO, deployment
-- [docs/DEBUGGING.md](docs/DEBUGGING.md): keys, logs, config, data validation
+- [docs/DEBUGGING.md](docs/DEBUGGING.md): keys, logs, config, movement/AI options, data validation
+- [docs/LIVE-WORKBENCH.md](docs/LIVE-WORKBENCH.md): OpenGL F10 workbench tabs, controls, and `config.cfg` saving
 - [docs/MODDING-SHOP.md](docs/MODDING-SHOP.md): equipment prices, art, text and validation
 - [docs/MODDING-ROSTER.md](docs/MODDING-ROSTER.md): dynamic character
-  definitions, remaining limits and large-roster testing (v1.1.9.2 Beta Hotfix)
-- [docs/NIGHT-LIGHTING.md](docs/NIGHT-LIGHTING.md): Moonlit night and flashlight
-  behavior (tagged in the Beta Hotfix; guide also covers later night-vision work)
+  definitions, remaining limits and large-roster testing
+- [docs/NIGHT-LIGHTING.md](docs/NIGHT-LIGHTING.md): Moonlit night lighting,
+  flashlight restoration, and tunable night vision
 - [NOTICE.md](NOTICE.md): upstream credits, base commit, third-party licences
 
 ## Credits and licence
@@ -198,8 +203,8 @@ That branch is still evolving on its own; this fork is not tracking it and
 shouldn't be assumed to contain anything new from it.
 
 The modernization work in this repository is © 2026 Tibor Harsányi
-(StriderTibe) and is licensed under the Mozilla Public License 2.0 (MPL-2.0),
-see [LICENSE](LICENSE) (earlier releases through `v1.1.9.2` were MIT licensed).
-That licence covers the modernization only. It does not extend to the original
-game, to the upstream engine code, or to the third-party components listed in
+(StriderTibe) and is licensed under the Mozilla Public License 2.0 (MPL-2.0);
+see [LICENSE](LICENSE). Earlier releases through `v1.1.9.2` were MIT licensed.
+This license covers only the modernization work—not the original game,
+upstream MEE code, or the third-party components listed in
 [NOTICE.md](NOTICE.md).

@@ -1,12 +1,7 @@
 # Moonlit night lighting (OpenGL)
 
-The tagged v1.1.9.2 Beta source includes Moonlit night lighting and flashlight
-restoration; the Beta Hotfix release note carries the beta features forward, and
-the hotfix is the latest published release. This guide also covers later `main`
-work, including tunable night vision, beyond the tagged source. The owner
-visually accepted both the initial Moonlit preview and the deployed UI/weapon
-follow-up. This records that preview scope, not package verification or every
-manual regression scenario.
+Applies to OpenGL builds (`v1.1.9.2+` for Moonlit night lighting and flashlight
+restoration; `v1.1.9.3+` for the tunable night-vision phosphor pass).
 
 The goal is a dark moonlit wilderness: silhouettes and broad terrain remain
 readable, but the flashlight or night vision is useful for identifying animals,
@@ -40,15 +35,10 @@ defaults; installing a new binary does not rewrite an existing config.
 Only OpenGL consumes these rendering settings. Software rendering, dawn/day,
 profile layouts, equipment prices and dinosaur perception are unchanged.
 
-There is one OpenGL night look: Moonlit. Tune the settings above rather
-than choosing between rendering styles. The obsolete `night_lighting` key is
-ignored (with a log message), whether it says 0 or 1. Existing configs need not
-be rewritten. The tagged `v1.1.9.2-modernized-beta-hotfix` source also ignores
-the key in `Hunt/Game/ConfigFile.cpp` and logs it as obsolete. The selector
-removal was built/tested and deployed as an owner-authorized Shipping preview.
-The recorded owner acceptance covers the initial Moonlit and UI/weapon previews,
-but no separate owner acceptance for selector removal is recorded; manual
-acceptance for that change remains pending.
+There is one OpenGL night look: Moonlit. Tune the settings above rather than
+choosing between rendering styles. The obsolete `night_lighting` key is
+ignored (with a log message) whether it is `0` or `1`, so existing configs do
+not need to be rewritten.
 
 ## Night vision
 
@@ -167,10 +157,8 @@ Bounds reset each frame; no second fullscreen pass, mask texture or CPU
 modification of the HUD image is needed. Transparent pixels are tested BEFORE
 grading, so dim opaque borders do not disappear.
 
-Day/dawn have no new equipment-dependent UI rules. No new config
-keys are needed. This follow-up was deployed with owner approval and separately
-visually accepted after testing. Detailed regression cases below remain a
-checklist, not a claimed completed manual matrix.
+Day and dawn have no new equipment-dependent UI rules and require no new config
+keys.
 
 ## Sky, moon and night vision
 
@@ -189,104 +177,56 @@ change. See [Night vision](#night-vision).
 
 The sun/moon halo uses the current camera/optic projection before the sky draw;
 missing or behind-camera bodies emit no halo. Night visibility starts at the
-existing clear-moon value 0.32 rather than the sun's 1.0, preventing the false
-bright startup drop on first look. Async cloud/fog fading still applies; day/dawn
-retain their 1.0 clear-sky seed. These state fixes are tested/deployed, with
-owner startup/turn/zoom acceptance still pending.
+existing clear-moon value `0.32` rather than the sun's `1.0`, preventing a
+bright startup flash on first look. Async cloud/fog fading still applies; day
+and dawn retain their `1.0` clear-sky seed.
 
 The moon disc does not inherit world or sky brightness/desaturation.
 `night_moon_brightness` scales its RGB contribution, not opacity. The default
-128 is approximately the earlier 200 -> 255 alpha boost; 100 uses the original
-disc brightness, 200 doubles its contribution and 1000 requests ten times.
-Restart the hunt after changing config. Missing keys use the compiled default;
-VS Code deployment appends missing defaults without replacing authored values.
+`128` roughly matches the earlier `200 -> 255` alpha boost; `100` uses the
+original disc brightness, `200` doubles its contribution, and `1000` requests
+ten times. Restart the hunt after changing `config.cfg`; missing keys use the
+compiled default.
 
-The temporary alpha/halo boost has been reverted: base opacity is again 200
-and the separate cooler halo strength is 0.10 (day/dawn remain 200/0.18).
-Cloud visibility, global fog, underwater depth and the shared **Sun / moon
-disc** F10 tuning attenuate disc alpha. The workbench saves that multiplier
-as `sun_disc_opacity`. The desired RGB gain is 1 for all other draws sharing the model
-shader, including world objects, held models, HUD and the daytime sun.
-A per-program value cache uploads only on first use or a gain transition:
-the first non-moon draw resets a moon gain, and subsequent neutral draws skip
-the redundant driver call. Renderer initialization clears the cache. The shader
-multiplication is unchanged. The disc control does not change halo brightness.
+Base moon disc opacity is `200` with a cooler halo strength of `0.10`
+(day/dawn remain `200` and `0.18`). Cloud visibility, global fog, underwater
+depth, and the **Sun / moon disc** F10 control (`sun_disc_opacity`) attenuate
+disc alpha without altering halo brightness. Uniform caches skip redundant GL
+uploads when moon gain, night settings, HUD/viewmodel state, or flashlight
+parameters haven't changed since the previous draw.
 
-The same per-program first-use/change-only policy now covers night strength,
-night settings, HUD/viewmodel presentation, flashlight beam parameters and
-flashlight tint. `UniformValueCache` compares exact float bytes without an
-approximation or epsilon. Desired values are still computed on every draw,
-including NV/daytime/off/death and non-world transitions; camera UBO inputs
-are still rebuilt every call. A separate full-packet cache now skips only
-identical 240-byte UBO uploads, with invalidation for partial water writes. Both program maps clear on renderer initialization.
-The redundant direct sun/moon `uNightStrength` write was removed so the shared
-helper owns it. All three builds pass 11/11 CTest and 58 focused renderer-policy cases pass.
-An isolated actual-model-shader test matches 640 cached/uncached RGBA pixel
-comparisons (1e-7 tolerance); synthetic repeated requests require 323 rather
-than 323200 uploads. Controls that always upload or never upload are rejected.
-These counts are not a whole-frame benchmark or visual gameplay acceptance.
+`night_moon_glow_strength` independently scales the cooler sky halo (`0..1000`
+percent): `100` keeps the `0.10` base strength, `200` doubles it, and `0`
+disables only the halo. Cloud/fog fading and halo radius/colour remain
+unchanged, and the daytime sun keeps `0.18` regardless of this setting. Restart
+the hunt after editing it in `config.cfg`.
 
-`night_moon_glow_strength` independently scales the cooler sky halo: 100 retains
-its existing 0.10 base strength, 200 doubles it, and 0 disables only the halo.
-The accepted range is 0..1000 percent. Cloud/fog fading and halo radius/colour
-remain unchanged; the daytime sun still uses 0.18 regardless of this setting.
-The control and default config entry are tested and Shipping-deployed for
-owner testing. Restart the hunt to apply a config change.
-
-An isolated hidden GPU probe compiled the actual `model.frag` and verified
-100/128/200/1000-percent gains with both full and quarter visibility, additive
-blending, RGBA32F and RGBA8 targets. Above-100-percent gain brightens the
-synthetic moon texel; float output tracks the expected contribution, while
-normalized output eventually saturates. Reset-to-1 non-moon draws pass.
-A subsequent cached-versus-unconditional GPU probe matched the same synthetic
-pixel outputs (tolerance 1e-7), including the non-moon reset, while reducing
-uniform uploads from 2020 to 17 across repeated requests. A native 120-frame
-sequence with 1000 ordinary draws per frame requires 240 rather than 120120
-uploads at non-neutral moon gain; at gain 1, repeated requests need no uploads
-after first use. These are call-count checks, not measured frame-time gains.
-This is not visual gameplay acceptance or an exact real-moon texture comparison.
-Local evidence: C2 `build/moon-rgb-gpu-probe.cpp`,
-`build/moon-rgb-gpu-probe-results.log` and `build/moon-rgb-focused.log`.
-The earlier native alpha-cap probe established why opacity was not a useful
-unbounded brightness control. The RGB implementation is built/tested and
-Shipping-deployed for owner testing; visual acceptance remains pending.
-
-The cloud-visibility heuristic still samples the rendered sky; its response to
-the new palette needs in-game checking, especially around cloud edges and NV
-toggles. Do not interpret unit tests as proof of identical cloud/moon dynamics.
+Because the cloud-visibility heuristic samples the rendered sky, check cloud
+edges and night-vision toggles in-game when tuning night presets.
 
 ## Testing and deployment
 
-Tests cover settings/ranges, obsolete-selector handling, dawn/day/NV bypass, full/partial
-beam restoration, cone/range endpoints, sky/fog grading, shader-copy parity and
-draw-path uniform contracts, equipment-state priority, readability bounds,
-night-vision gain/lift/shoulder/tint ranges and UI transparency. A hidden-GPU
-probe compiles the shipped `night_vision.vert`/`.frag` pair and matches rendered
-pixels against the reference maths across gain, lift and grey levels, including
-black-at-maximum-gain. None of it establishes a good-looking final image.
+Deploy the matching OpenGL executable and all `shaders/` together; mixing newer
+executables with older shader files is not supported.
 
-Deploy the matching OpenGL executable and all shaders together. Shader defaults
-now match Moonlit; mixing them with older executables is not supported.
+When checking Moonlit night or night-vision edits in-game, test in a
+disposable installation and verify:
+- Clear ground, dense vegetation, animal silhouettes, and water.
+- Flashlight off/on; center, edge, and range falloff; zero intensity.
+- Night vision off/on, including night vision plus flashlight.
+- Night vision gain/lift extremes: dark ground stays dark rather than lifting
+  to flat green, while bright sky, moon, and muzzle flash roll off instead of
+  clipping. Check bloom (`0` and `100`), grain, scanlines, vignette corners, and
+  that the F10 workbench stays ungraded.
+- Dying with the flashlight on: the beam and flashlight-driven UI restoration
+  stop immediately, pressing the flashlight key during the kill animation does
+  not relight it, and the next hunt starts with the flashlight off.
+- Fog entry/exit, cloud edges, moon visibility, and underwater views.
+- `night_moon_glow_strength` at `0`, `100`, and `200` (halo changes while disc
+  and daytime sun glow stay unchanged) and `night_moon_brightness` at `100`,
+  `128`, and `200` (no leakage when switching to day).
+- Map/exit/pause cards, compass/wind indicator, weapon body/highlights, and
+  aiming-mark visibility, including toggling equipment while an overlay is open.
+- Dawn/day appearance, HUD readability, and zero-intensity behaviour.
 
-Manual acceptance should check the single Moonlit look at repeatable locations:
-- Clear ground, dense vegetation, animal silhouettes and water.
-- Flashlight off/on; center, edge and range falloff; zero intensity.
-- NV off/on, including NV plus flashlight.
-- NV gain/lift at their limits: dark ground must not lift to a flat green, and
-  bright sky, moon and muzzle flash must roll off rather than clip. Bloom at 0
-  and 100; grain and scanlines visible but not distracting; vignette corners.
-  Check the workbench overlay stays ungraded and the HUD remains readable.
-- Die with the flashlight on: the beam and flashlight-driven UI restoration
-  stop at death; pressing the flashlight key during the kill animation does
-  not relight it. Check a new hunt still starts with the flashlight off.
-- Fog entry/exit, cloud edges, moon visibility and underwater views.
-- Moon glow at 0/100/200: compare the halo and confirm disc brightness is
-  unchanged. Check clouds/fog still fade it and daytime sun glow is unchanged.
-- Moon brightness at 100/128/200 and a high value; compare disc detail and
-  clipping. Check switching to day does not retain the moon gain.
-- Map/exit/pause, compass/wind, weapon body/highlights and aiming-mark visibility.
-- Toggle equipment with an overlay open; dismiss it and check for stale patches.
-- Dawn/day appearance, HUD readability and zero-intensity behavior.
-
-Use a disposable installation unless the owner separately authorizes live
-deployment/testing. See [building/deployment](BUILDING.md).
+See [building and deployment](BUILDING.md) for build presets and deploy steps.

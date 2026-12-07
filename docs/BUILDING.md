@@ -84,12 +84,11 @@ cmake --build build/menu-release-tests
 ctest --test-dir build/menu-release-tests --output-on-failure
 ```
 
-At the recorded 2026-12-02 x86 checkpoint for C2 `3f471f9`, the default
-tests-off Menu Release build passed with no tests registered; the warning gate
-observed 21 unique sites against a 23-site baseline. The separate test-enabled
-build compiled, but 15/16 CTest entries passed: three `WaterWaveCache`
-comparisons failed under Release `/fp:fast`. Do not treat the default build as a
-test pass. See the [dated status record](../../CarnivoresDoc/reference/status.md#c2-menu-release-verification--2026-12-02).
+Earlier Release builds hit three `WaterWaveCache` numerical failures under MSVC
+`/fp:fast`; scoped precise evaluation (`0f5bae2`) resolved that, and
+test-enabled Release builds pass CTest (`16/16` menu/software, `17/17` OpenGL
+Shipping in `v1.1.9.3`). Default Release presets still keep `C2_BUILD_TESTS=OFF`,
+so a default Release build is not a test run.
 
 Debug test executables link with `/INCREMENTAL:NO`, so they retain debugger
 symbols without test-specific ILK databases. Game and menu executables keep
