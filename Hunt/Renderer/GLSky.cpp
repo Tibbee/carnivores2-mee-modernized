@@ -525,6 +525,10 @@ void GLRenderer::RenderFSRect(uint32_t color, bool additive)
     ApplyNightLightingUniforms(m_modelShader.GetProgramID(), NightDrawKind::Unaffected);
     // A fullscreen NDC quad is also outside the geometric beam.
     ApplyFlashlightUniforms(m_modelShader.GetProgramID(), false);
+    glUniform1f(m_locModelTint, 0.0f);
+    if (m_locModelCamFogAmount >= 0) {
+        glUniform1f(m_locModelCamFogAmount, 0.0f);
+    }
 #ifdef GL_PERF_HOOKS
     GL_PERF_STATE_CHANGE();
 #endif

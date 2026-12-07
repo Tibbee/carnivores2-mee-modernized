@@ -109,10 +109,8 @@ void GLRenderer::Render_Cross(int x, int y)
     // Restore readability by policy, never by the geometric beam.
     ApplyNightLightingUniforms(m_modelShader.GetProgramID(), NightDrawKind::EssentialHud);
     ApplyFlashlightUniforms(m_modelShader.GetProgramID(), false);
-    if (moonlit) {
-        glUniform1f(m_locModelTint, 0.0f);
-        if (m_locModelCamFogAmount >= 0) glUniform1f(m_locModelCamFogAmount, 0.0f);
-    }
+    glUniform1f(m_locModelTint, 0.0f);
+    if (m_locModelCamFogAmount >= 0) glUniform1f(m_locModelCamFogAmount, 0.0f);
 
     glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);

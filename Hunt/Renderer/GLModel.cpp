@@ -1146,7 +1146,7 @@ void GLRenderer::DrawModelVertices(GLuint texture,
     if (m_locModelCamFogColor >= 0 && m_locModelCamFogAmount >= 0 && g_GLRenderer) {
         const Vector3d c = g_GLRenderer->GetCamEnvelopeColor();
         glUniform3f(m_locModelCamFogColor, c.x, c.y, c.z);
-        glUniform1f(m_locModelCamFogAmount, g_GLRenderer->GetCamEnvelopeAmount());
+        glUniform1f(m_locModelCamFogAmount, g_GLRenderer->GetCamEnvelopeAmountForKind(nightKind));
     }
 
     if (depthTest) {

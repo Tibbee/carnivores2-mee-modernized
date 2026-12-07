@@ -61,7 +61,7 @@ void main() {
        // far objects still reach the full envelope amount.
        const float kNearFog = 0.25f;
        float camEnvDist = kNearFog + (1.0f - kNearFog) * (1.0f - exp(-2.5f * vViewZ / max(uFogRange.y, 1.0f)));
-       float camFog = uCamFogAmount * camEnvDist;
+       float camFog = clamp(uCamFogAmount * camEnvDist, 0.0f, 1.0f);
        // Weapon phong/env-map overlays are additive passes drawn over a body
        // that already carries the envelope's fog-colour blend.  Adding the
        // fog colour a second time tinted the highlights twice as strongly as

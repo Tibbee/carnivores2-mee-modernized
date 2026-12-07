@@ -894,6 +894,7 @@ private:
     // not just geometry that sits inside the volume.  Computed once per frame
     // in UpdateCameraFogEnvelope() and consumed by the terrain/model shaders.
     float    m_camEnvelopeAmount = 0.0f;
+    float    m_camViewmodelFogAmount = 0.0f;
     Vector3d m_camEnvelopeColor  = {0.0f, 0.0f, 0.0f};
     float    m_camEnvFlbSmooth   = 0.0f;   // low-passed flb (kills head-bob flicker)
 
@@ -981,6 +982,13 @@ public:
 
     // camera-in-fog global envelope accessors (see members above).
     float    GetCamEnvelopeAmount() const { return m_camEnvelopeAmount; }
+    float    GetCamViewmodelFogAmount() const { return m_camViewmodelFogAmount; }
+    float    GetCamEnvelopeAmountForKind(NightDrawKind kind) const
+    {
+        return (kind == NightDrawKind::Viewmodel)
+            ? (m_camViewmodelFogAmount / 0.25f)
+            : m_camEnvelopeAmount;
+    }
     Vector3d GetCamEnvelopeColor()  const { return m_camEnvelopeColor; }
     void     UpdateCameraFogEnvelope();
     void RenderFSRect(uint32_t color, bool additive = true);

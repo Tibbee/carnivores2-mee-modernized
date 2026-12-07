@@ -1271,6 +1271,10 @@ void GLRenderer::DrawElementBatch(const std::vector<ModelVertex>& batch)
     ApplyNightLightingUniforms(m_modelShader.GetProgramID());
     // No geometric beam for these NDC vertices (see RenderCircle).
     ApplyFlashlightUniforms(m_modelShader.GetProgramID(), false);
+    glUniform1f(m_locModelTint, 0.0f);
+    if (m_locModelCamFogAmount >= 0) {
+        glUniform1f(m_locModelCamFogAmount, 0.0f);
+    }
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_FALSE);
@@ -1395,6 +1399,10 @@ void GLRenderer::RenderCircle(float cx, float cy, float z, float R, uint32_t RGB
     ApplyNightLightingUniforms(m_modelShader.GetProgramID());
     // NDC coordinates cannot drive the geometric beam.
     ApplyFlashlightUniforms(m_modelShader.GetProgramID(), false);
+    glUniform1f(m_locModelTint, 0.0f);
+    if (m_locModelCamFogAmount >= 0) {
+        glUniform1f(m_locModelCamFogAmount, 0.0f);
+    }
 #ifdef GL_PERF_HOOKS
     GL_PERF_STATE_CHANGE();
 #endif
@@ -1727,6 +1735,7 @@ void GLRenderer::UpdateCameraFogEnvelope()
     // (m_camEnvFlbSmooth) so head-bob, which oscillates CameraY and thus flb
     // does not flip the check on/off every bob.
     float targetAmount = 0.0f;
+    float targetViewmodelAmount = 0.0f;
     Vector3d targetColor = {0.0f, 0.0f, 0.0f};
 
     if (FOGON && !IsUnderwater() && CAMERAINFOG && CameraFogI > 0 && CameraFogI < 127) {
@@ -1768,6 +1777,31 @@ void GLRenderer::UpdateCameraFogEnvelope()
             // anything above 1.0 extrapolates past the fog colour (inverted
             // skies) and clips to white (blowout) instead of fogging fully.
             targetAmount = std::min((fog.FLimit / 255.0f) * transpFactor, 1.0f);
+            // Tie viewmodel/3D-HUD fog to local optical density and submersion
+            // depth, staying strictly below the fog on nearby world geometry
+            // (3 tiles away) so the weapon never reads foggier than trees right
+            // behind the barrel.
+            constexpr float kViewmodelProbeDist = 2048.0f;
+            constexpr float kNearTreeDist = 768.0f;
+            const float effectiveTransp = (std::max)(fog.Transp, 1.0f);
+            const float depthFactor = std::clamp(m_camEnvFlbSmooth / 2.5f, 0.0f, 1.0f);
+            const float localFog = (std::max)(
+                0.0f,
+                (std::min)(2.0f * m_camEnvFlbSmooth * (kViewmodelProbeDist / effectiveTransp),
+                           fog.FLimit));
+            const float localFogFrac = localFog / 255.0f;
+            const float nearTreeVertexFog = (std::max)(
+                0.0f,
+                (std::min)(2.0f * m_camEnvFlbSmooth * ((kNearTreeDist + 0.5f * effectiveTransp) / effectiveTransp),
+                           fog.FLimit)) / 255.0f;
+            const float nearTreeEnv = targetAmount * 0.25f;
+            const float nearTreeTotal = (std::min)(
+                1.0f - (1.0f - nearTreeVertexFog) * (1.0f - nearTreeEnv),
+                1.0f);
+            const float candidate = (std::max)(localFogFrac, nearTreeEnv * 1.35f * depthFactor);
+            targetViewmodelAmount = (std::min)(
+                (std::min)(candidate, nearTreeTotal * 0.95f),
+                0.45f);
             targetColor  = GetFogColorForMapPoint(CameraFogI);
         }
     }
@@ -1775,10 +1809,15 @@ void GLRenderer::UpdateCameraFogEnvelope()
     // Temporal smoothing (per-frame lerp).  Gentle fade in/out.
     // Tunable: higher = snappier, lower = slower.
     constexpr float kSmooth = 0.05f;
+    if (m_camEnvelopeAmount < 0.001f && m_camViewmodelFogAmount < 0.001f && targetAmount > 0.0f) {
+        m_camEnvelopeColor = targetColor;
+    } else if (targetAmount > 0.0f) {
+        m_camEnvelopeColor.x += (targetColor.x - m_camEnvelopeColor.x) * kSmooth;
+        m_camEnvelopeColor.y += (targetColor.y - m_camEnvelopeColor.y) * kSmooth;
+        m_camEnvelopeColor.z += (targetColor.z - m_camEnvelopeColor.z) * kSmooth;
+    }
     m_camEnvelopeAmount += (targetAmount - m_camEnvelopeAmount) * kSmooth;
-    m_camEnvelopeColor.x += (targetColor.x - m_camEnvelopeColor.x) * kSmooth;
-    m_camEnvelopeColor.y += (targetColor.y - m_camEnvelopeColor.y) * kSmooth;
-    m_camEnvelopeColor.z += (targetColor.z - m_camEnvelopeColor.z) * kSmooth;
+    m_camViewmodelFogAmount += (targetViewmodelAmount - m_camViewmodelFogAmount) * kSmooth;
 }
 
 float GLRenderer::Clamp01(float value)
