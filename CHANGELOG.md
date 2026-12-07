@@ -7,12 +7,67 @@ Based on [Keep a Changelog](https://keepachangelog.com/).
 Upstream Modder's Engine v1.11 is the base, not the modernization release
 number. ModDB V1 through V6 correspond to GitHub v1.1.4-modernized
 through v1.1.9-modernized.
-Windows executable resources use major.minor.patch.build (v1.1.9.2 beta:
-1.1.9.2). The v1.1.9.1 source tag (`81fe90b`) was followed by the
-`v1.1.9.2-modernized-beta` and `v1.1.9.2-modernized-beta-hotfix` tags. Both
-v1.1.9.2 tags are beta pre-releases, not ModDB releases; the hotfix carries the
-beta features forward. Current local `main` may include work beyond the hotfix
-tag. Copy-paste release summaries are in `release-notes/`.
+Windows executable resources use major.minor.patch.build (v1.1.9.3 beta:
+1.1.9.3). The v1.1.9.1 source tag (`81fe90b`) was followed by the
+`v1.1.9.2-modernized-beta`, `v1.1.9.2-modernized-beta-hotfix`, and
+`v1.1.9.3-modernized-beta` tags. These beta tags are beta pre-releases, not
+ModDB releases. Current local `main` may include work beyond the latest tag.
+Copy-paste release summaries are in `release-notes/`.
+
+## [v1.1.9.3-modernized-beta] - 2026-12-07
+
+**Beta pre-release.** Changes since `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`).
+Includes the classic GDI `Carnivores2Menu.exe` from `main` (does not include
+the experimental OpenGL menu or unreleased MEE 1.2 changes). See
+[`release-notes/v1.1.9.3-modernized-beta.md`](release-notes/v1.1.9.3-modernized-beta.md).
+
+### Renderer and shaders
+
+- Move OpenGL terrain and water rendering onto GPU vertex/geometry passes
+  (`b182ced`).
+- Sample sun depth occlusion asynchronously to remove synchronous GPU stalls
+  (`2055f54`).
+- Project creature/object silhouette shadows onto terrain relief (`f8209f3`,
+  `3f471f9`).
+- Add a tunable night-vision phosphor pass (`49f91e2`).
+- Fix pocket fog on water surfaces and submerged terrain, smooth sky/horizon
+  fade, and restore legacy instanced scenery face visibility (`9ce88f4`).
+- Cap viewmodel camera-fog envelope below nearby world geometry and clear
+  overlay fog/tint uniforms (`80d97ab`).
+- Preserve water-wave phase evaluation precision under Release optimization
+  (`0f5bae2`).
+
+### Memory and stability
+
+- Plug GPU, menu, and Win32 handle leaks across sessions (`dab967e`).
+- Harden `MEM_DEBUG` diagnostics and model RAII lifetimes (`3a20d4a`).
+- Commit the memory arena on demand with Large Address Aware (LAA) enabled
+  (`960ce04`) and fall back to heap allocation on arena overflow (`cccf338`).
+
+### Movement, AI senses, and workbench
+
+- Expose optional hunter settings to mod scripts (`f9bb317`) and add Classic
+  and Modern hunter movement modes (`3d6a9bf`).
+- Tune movement parameters and save shader values from the F10 workbench
+  (`45b9fcc`).
+- Add experimental optional dinosaur sight (`08ee253`), directional rear blind
+  spots (`e1796ad`), and hunter-movement hearing (`d0f75e5`).
+
+### Gameplay and session fixes
+
+- Classify session identity (`6ff1aa1`) and use a stable Survival session
+  predicate (`c7c708f`).
+- Keep retry statistics while excluding the trophy room (`00c92ed`), name the
+  area in Survival spawn halts (`e93757b`), and keep observer sessions
+  weapon-free (`968eb30`).
+- Validate saved weapon indices on trophy load (`dcd05db`) and keep ship spawn
+  points inside the map bounds (`bb4953f`).
+
+### Licensing
+
+- Switch modernization source code from MIT to **MPL-2.0** (`1a82127`). Earlier
+  published releases through `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`)
+  remain MIT; Action Forms and upstream MEE exclusions are unchanged.
 
 ## [v1.1.9.2-modernized-beta-hotfix] - 2026-11-14
 

@@ -6,10 +6,10 @@ cleaned up. It still reads the same `HUNTDAT` scripts an MEE install uses, and
 drops into the same directory layout.
 
 Release history lives in [CHANGELOG.md](CHANGELOG.md). The latest published
-v1.1.9.2 release is the `Beta Hotfix`, a beta pre-release that is not a finished
+v1.1.9.3 release is the `Beta`, a beta pre-release that is not a finished
 or fully hand-validated release. The current source tree may contain changes
 beyond that tagged release; do not assume they are in its package. See
-[release-notes/v1.1.9.2-modernized-beta-hotfix.md](release-notes/v1.1.9.2-modernized-beta-hotfix.md)
+[release-notes/v1.1.9.3-modernized-beta.md](release-notes/v1.1.9.3-modernized-beta.md)
 for the user-facing changes and known beta limitations.
 
 ## What you need to run it

@@ -238,19 +238,17 @@ UPSTREAM CREDITS
   https://github.com/carnivores-cpe/Carnivores-CPE/tree/Map-Amb-Demo-2
   See NOTICE.md for this fork's exact base snapshot and menu credits.
 
-MODERNIZED v$Version HIGHLIGHTS (since v1.1.9.1)
-  - Native F10 modder workbench: Fog/Waves/Sun, Night/Beam, Water,
-    Audio reverb, collision inspector, review and optional config save.
-  - Dynamic character roster: no fixed 128-definition limit; scripts
-    are sized from _RES.TXT and saved trophy layouts stay compatible.
-  - Fixed water footsteps on dry decks/terrain above water and
-    dry-land water splashes after long Windows uptime; level reloads
-    no longer reuse stale cached audio.
-  - Shop externalization, moonlit nights and the flashlight.
-  - Creature awareness/pack/flee fixes and trophy-room fixes from the
-    1.1.9.1 line remain included.
-  See RELEASE-NOTES.md for details, known beta limitations and the
-  RoundUp compatibility note.
+MODERNIZED v$Version HIGHLIGHTS (since v1.1.9.2 Beta Hotfix)
+  - GPU terrain and water passes, async sun occlusion, terrain-projected
+    silhouette shadows, and tunable night-vision phosphor pass.
+  - Pocket-fog, viewmodel-fog, scenery-culling, and wave-phase fixes.
+  - On-demand LAA memory arena with heap fallback, RAII hardening, and
+    GPU/menu/handle leak fixes.
+  - Classic/Modern hunter movement, mod-exposed hunter settings, and
+    experimental dinosaur sight/hearing/blind-spot options.
+  - Workbench movement tuning, shader saving, and session/trophy fixes.
+  - Modernization source code switched from MIT to MPL-2.0.
+  See RELEASE-NOTES.md for details, known beta limitations, and licensing.
 
 REPORTING ISSUES
   https://github.com/Tibbee/carnivores2-mee-modernized/issues
