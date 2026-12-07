@@ -8,19 +8,21 @@ to know whether the problem is their data or the engine.
 
 | Key | |
 |---|---|
-| `F10` | Tuning menu. OpenGL builds open the native workbench (Fog/Waves/Sun/Night/Beam/Audio/Collision tabs; sliders or exact entry, `D` dumps to the log). Software builds keep the legacy text panel (arrow keys pick a value, `+`/`-` changes it, `PgUp`/`PgDn` changes tab, `D` prints, `F10` closes). |
+| `F10` | Tuning menu. OpenGL builds open the native workbench (Fog, Waves, Water, Sun, Night/Night Vision, Beam, Audio, Collision, and Gameplay tabs; sliders or exact entry, `D` dumps to the log, and Fog/Waves/Water/Sun/Night/Beam/Audio changes can save to `config.cfg`). Software builds keep the legacy 3-tab text panel (`+`/`-` adjusts, `PgUp`/`PgDn` switches tab, `D` prints, `F10` closes). |
 | `F11` | Capture one second of per-frame CPU/GPU counters to a CSV. OpenGL builds compiled with `GL_PERF_HOOKS` only. |
 | `F12` | Screenshot. |
 | `F9` | Quit the hunt cleanly. |
 | `Enter` | Toggle fullscreen. Disabled in survival mode. |
 
-The `F10` menu is live: the values it changes take effect on the next frame, so
-you can stand in the water and walk the fog density down until you can see.
-Software builds keep the legacy text panel described below; OpenGL builds use
-the native workbench (see [LIVE-WORKBENCH.md](LIVE-WORKBENCH.md)) for the same
-Fog/Waves/Sun controls plus Night, Beam, Audio and Collision tabs. Nothing
-persists, so `D` prints what you found and you can write it into `config.cfg` or
-a shader by hand.
+The `F10` menu is live: changes take effect on the next frame, so you can stand
+in the water and lower fog density until you can see. Software builds keep the
+legacy text panel described below and do not save to disk (`D` prints values to
+the log so you can copy them manually). OpenGL builds open the native workbench
+(see [LIVE-WORKBENCH.md](LIVE-WORKBENCH.md)) for those controls plus Water,
+Night/Night Vision, Beam, Audio, Collision, and Gameplay tabs, and let you save
+Fog, Waves, Water, Sun, Night, Beam, and Audio settings directly to `config.cfg`
+through the review panel. `D` prints the current values and `playertable` lines
+to the log.
 
 The legacy panel's three tabs:
 
@@ -177,63 +179,73 @@ about survive. Values are validated on load.
 | `resolution` | unset | e.g. `1920x1080`. Omit to use the profile's own resolution. |
 | `verbose_logging` | `0` | Verbose runtime logging. |
 | `ai_logging` | `0` | AI awareness trace. See above. |
+| `sight_overhaul` | `0` | Experimental movement-based dinosaur sight and rear blind spots (`1` enables in standard hunts). |
+| `hearing_overhaul` | `0` | Experimental movement and action dinosaur hearing (`1` enables in standard hunts). |
 | `load_mode` | `lenient` | `strict` halts on the first recoverable data error. |
-| `nightvision_key` | `78` | VK code; 78 is `N`. |
-| `night_moon_brightness` | `128` | OpenGL moon-disc RGB brightness, 0..1000 percent; 100 = original. Independent of the world/sky and halo; high values eventually clip. |
-| `night_moon_glow_strength` | `100` | OpenGL moon-halo strength, 0..1000 percent; 0 off, 100 existing, 200 double. Independent of the disc and daytime sun. |
-| `night_lighting` | obsolete | Ignored compatibility key; OpenGL now has one tunable Moonlit look. Selector removal is deployed for owner testing; see [night lighting](NIGHT-LIGHTING.md). |
-| `night_world_brightness` | `22` | Moonlit world gain, 5-100 percent. |
-| `night_desaturation` | `85` | Moonlit desaturation, 0-100 percent. |
-| `night_sky_brightness` | `60` | Moonlit authored sky texture gain, 5-100 percent. |
-| `night_vision_gain` | `100` | OpenGL night-vision luminance gain, 100-800 percent; 100 leaves the scene unchanged. |
-| `night_vision_lift` | `60` | Night-vision shadow lift, 0-100; the gamma exponent is `1 - lift/200`. |
-| `night_vision_bloom` | `30` | Night-vision halation around above-shoulder pixels, 0-100. |
-| `night_vision_grain` | `10` | Night-vision sensor noise, 0-100; multiplicative so black stays black. |
-| `night_vision_vignette` | `45` | Night-vision edge darkening, 0-100. |
-| `night_vision_scanlines` | `0` | Night-vision raster-row darkening, 0-100. |
-| `night_vision_red` | `0.20` | Night-vision phosphor red channel, linear 0..1. The tube floor follows the same colour at 9 percent. |
-| `night_vision_green` | `1.00` | Night-vision phosphor green channel, linear 0..1. |
-| `night_vision_blue` | `0.36` | Night-vision phosphor blue channel, linear 0..1. |
-| `flashlight_key` | `70` | VK code; 70 is `F`. Only works on hunts started with the flashlight accessory. |
+| `movement_mode` | `modern` | `modern` (hold sprint, walk toggle, prone) or `classic` (run toggle, no stamina/prone). |
+| `walk_key` | `81` | VK code for Modern walk toggle; `81` is `Q`, `0` = unbound. |
+| `prone_key` | `90` | VK code for Modern prone toggle; `90` is `Z`, `0` = unbound. |
+| `nightvision_key` | `78` | VK code; `78` is `N`. |
+| `night_moon_brightness` | `128` | OpenGL moon-disc RGB brightness, `0..1000` percent; `100` = original. Independent of world/sky and halo. |
+| `night_moon_glow_strength` | `100` | OpenGL moon-halo strength, `0..1000` percent; `0` off, `100` existing, `200` double. Independent of disc and daytime sun. |
+| `night_lighting` | obsolete | Ignored compatibility key; OpenGL uses one tunable Moonlit look (see [night lighting](NIGHT-LIGHTING.md)). |
+| `night_world_brightness` | `22` | Moonlit world gain, `5..100` percent. |
+| `night_desaturation` | `85` | Moonlit desaturation, `0..100` percent. |
+| `night_sky_brightness` | `60` | Moonlit authored sky texture gain, `5..100` percent. |
+| `night_vision_gain` | `100` | OpenGL night-vision luminance gain, `100..800` percent; `100` leaves the scene unchanged. |
+| `night_vision_lift` | `60` | Night-vision shadow lift, `0..100`; the gamma exponent is `1 - lift/200`. |
+| `night_vision_bloom` | `30` | Night-vision halation around above-shoulder pixels, `0..100`. |
+| `night_vision_grain` | `10` | Night-vision sensor noise, `0..100`; multiplicative so black stays black. |
+| `night_vision_vignette` | `45` | Night-vision edge darkening, `0..100`. |
+| `night_vision_scanlines` | `0` | Night-vision raster-row darkening, `0..100`. |
+| `night_vision_red` | `0.20` | Night-vision phosphor red channel, linear `0..1`. Tube floor follows at 9 percent. |
+| `night_vision_green` | `1.00` | Night-vision phosphor green channel, linear `0..1`. |
+| `night_vision_blue` | `0.36` | Night-vision phosphor blue channel, linear `0..1`. |
+| `flashlight_key` | `70` | VK code; `70` is `F`. Works only on hunts started with the flashlight accessory. |
 | `flashlight_inner_angle` | `14` | Half-angle in degrees, full strength inside it. |
 | `flashlight_outer_angle` | `26` | Half-angle where the beam fades out completely. |
-| `flashlight_range` | `6000` | World units; 256 is one terrain cell. |
-| `flashlight_intensity` | `500` | Percent. 500 multiplies lit surfaces by up to 6.0 before roll-off. |
-| `sky_mode` | `1` | 0 legacy camera-coupled, 1 world-level plane, 2 direction-based dome. |
-| `sky_mode_soft` | `0` | Same values for the software renderer, separate key because it bands on 1. |
-| `sky_horizon_drop` | `12` | Degrees. Lowers mode 1's compression singularity below the horizon. `0` is a plain level plane. |
+| `flashlight_range` | `6000` | World units; `256` is one terrain cell. |
+| `flashlight_intensity` | `500` | Percent. `500` multiplies lit surfaces by up to `6.0` before roll-off. |
+| `sky_mode` | `1` | `0` legacy camera-coupled, `1` world-level plane, `2` direction-based dome. |
+| `sky_mode_soft` | `0` | Same values for the software renderer, separate key because mode `1` bands in software. |
+| `sky_horizon_drop` | `12` | Degrees. Lowers mode `1`'s compression singularity below the horizon. `0` is a plain level plane. |
 | `sky_dome_scale` | `384` | Texels per radian for the dome. Larger = smaller clouds. |
-| `terrain_mip_level` | `3` | 0-3 over the 128/64/32/16 chain. `3` uses the whole chain; `1` reproduces the old D3D/3DFX behaviour; `0` disables filtering. |
+| `terrain_mip_level` | `3` | `0..3` over the 128/64/32/16 chain. `3` uses the whole chain; `1` matches old D3D/3DFX; `0` disables filtering. |
 | `water_mipmap` | `1` | Software renderer only. Distanced water vs. legacy full resolution. |
 | `water_wave_fade_rings` | `8` | Rings over which wave displacement fades to zero before the legacy cutoff. `0` is the hard cutoff. |
-| `gpufeatures` | `255` (all on) | Bitmask. `0` disables every GPU optimisation. Bit 7 (`128`) selects GPU terrain and water; an existing mask of `127` keeps them on the CPU. |
+| `boundbox_fit` | `0` | Experimental `ofBOUND` oriented footprint fit (`0` stock axis-aligned boxes, `1` fit oriented rectangles). |
+| `boundbox_fit_win` | `20` | Minimum padded-area win percentage (`0..100`) before a fitted collision box replaces the axis-aligned one. |
+| `boundbox_slope` | `0` | Experimental `ofBOUND` sloped surfaces (`0` flat tops/bottoms, `1` walkable ramps and tilted underside slabs). |
+| `gpufeatures` | `255` (all on) | Bitmask. `0` disables every GPU optimisation. Bit 7 (`128`) selects GPU terrain and water; `127` keeps them on the CPU. |
 | `glperf_logging` | `0` | Requires a `GL_PERF_HOOKS` build. Writes `glperf-*.log`. |
 
-The VS Code deployment task now appends missing supported defaults without
-replacing existing values, comments or unknown keys. It creates a backup and
-keeps conditional profile/menu selections commented when absent. The 32
-reverb fields for effective environments also have explicit compiled defaults;
-environment 7 remains an intentional no-op. See
-[config completion](../tools/c2_config_defaults_README.md) for the dry-run,
-source/package coverage check and preservation rules. This does not add new
-controls by itself. The subsequently implemented `night_moon_glow_strength`
-is now included in defaults. The F10 **Sun / moon disc** control saves as
-`sun_disc_opacity`, and **Sun glare** saves as `sun_glare`.
+Shader-tuning defaults (also saved by the F10 workbench): `uw_fog_base_density` (`0.23`),
+`uw_fog_camera_depth` (`0.10`), `uw_fog_vertical_range` (`1488.6`),
+`uw_fog_vertical_strength` (`85`), `uw_fog_curve` (`1.94`), `uw_fog_cap` (`85`),
+`uw_fog_camera_cap` (`100`), `water_wave_primary` (`14.58`), `water_wave_cross`
+(`8.10`), `water_wave_detail` (`5`), `water_wave_speed` (`0.50`), `sun_glare`
+(`1`, `0` disables fullscreen daytime wash), `sun_disc_opacity` (`1`), and
+`flashlight_tint_r`/`g`/`b` (`1`, `0.902`, `0.784`).
 
-Audio reverb is tuned with commented-out `env0_*` overrides (`decay`, `decayhf`,
-`diffusion`, `reverb`). The `envN` preset selects the environment: 0 Generic,
-1 Plate, 2 Forest, 3 Mountain, 4 Canyon, 5 Cave, 6 Special-1, 7 no-op,
-8 Underwater. Needs OpenAL EFX and a restart. Uncomment one to override the
-compiled default.
+The menu also writes the last launched hunt setup (`hunt_area`, `hunt_dinos`,
+`hunt_weapons`, `hunt_utils`, `hunt_time`) to `config.cfg`; delete those lines
+if you want the menu to return to entry defaults.
 
-The engine creates `config.cfg` only when the file doesn't exist, so a config
-that predates a new feature keeps silently running that key on its default. The
-menu and the OpenGL F10 workbench can also rewrite it on request; the menu when
-you change a setting it owns, the workbench through its explicit save review and
-only for the keys it recognizes. To check effective settings, read the startup `Config effective:` entries in
-`render.log`, then compare omitted keys with the documented defaults and
-`CreateDefaultConfig()` in `Hunt/Game/EngineInit.cpp`. A local development-only
-config comparison script is not part of this repository's distributed tools.
+The config completion helper appends missing supported defaults without
+replacing existing values, comments, or unknown keys, and writes a backup first.
+See [config completion](../tools/c2_config_defaults_README.md) for the rules.
+
+Audio reverb uses `envN_decay`, `envN_decayhf`, `envN_diffusion`, and
+`envN_reverb` (`N` selects the environment: `0` Generic, `1` Plate, `2` Forest,
+`3` Mountain, `4` Canyon, `5` Cave, `6` Special-1, `7` intentional no-op,
+`8` Underwater). Generated `config.cfg` files list all 32 keys for the eight
+active environments with their compiled defaults; edit any value and restart (or
+tune and save from the OpenGL F10 Audio tab, OpenAL EFX required).
+
+`config.cfg` is generated only when missing, so older configs keep using
+compiled defaults for newer keys until added. To inspect effective settings,
+check the startup `Config effective:` lines in `render.log` against the defaults
+here and `CreateDefaultConfig()` in `Hunt/Game/EngineInit.cpp`.
 
 ## Performance
 
@@ -257,61 +269,14 @@ in a software run is treated as a failure. `tools/c2_capture_README.md` has the
 full comparison. There are dedicated capture scripts for the flashlight and for
 the sky modes.
 
-## Checking above-water pocket fog
+## Spot-checking OpenGL pocket fog and scenery culling
 
-In Fern Basin (AREA1), look north from Survey Ravine at (492.5, 661.5) and
-Glassfern Sink at (783.5, 770.5). Coordinates are in terrain tiles. Both
-OpenGL terrain paths sample each water corner at its still-water height,
-and use that height when fogging the submerged bed. Wave displacement,
-surface transparency, and fog seen from below use the existing paths.
-Clear bit 7 of the copied `gpufeatures` setting to exercise CPU terrain.
-The CPU terrain and water draws cache their shared camera fog uniforms
-when the terrain shader is created, including after an in-process restart.
-
-The 2026-12-04 hidden before/after captures checked both ponds in both
-paths. A Glassfern Sink shader diagnostic measured median local opacity of
-59/255 on the surface and 60/255 on the bed in both paths, from 0/255 on
-both in the baseline. The clear-air framebuffers were byte-identical at the
-captured pose, and the camera haze uniform matched the baseline in both ponds.
-
-## Checking the sky and horizon fog fade
-
-In Fern Basin (AREA1), cross the clear-to-wisp boundary near (182, 760.5)
-and the Fog[11] to Fog[10] boundary near (196, 721.5), then reverse direction.
-The OpenGL sky blends toward the new pocket colour and opacity with a
-200 ms time constant. Thin wisps get a subtler skyline, and settled dense
-pockets with `FLimit >= 56` keep their previous sky strength. The existing
-camera envelope still drives the terrain, weapon and 3D instruments.
-
-At the wisp, the water-only build sent `0.676` to `uPocketFog` on the first
-frame inside. The fade sent `0.008` on entry, reached `0.096` before exit,
-and then decayed toward clear. The same trace verified both directions of
-the Fog[11]/Fog[10] crossing with GPU terrain and the CPU terrain fallback.
-
-The OpenGL Release A/B used the water-only build as the control on the
-installed Fern Basin data in an isolated hidden session at 1280x720. Four
-alternating 120-frame runs per build and pose covered clear air, Glassfern
-Sink on both terrain paths, and the ring boundary. Across the four poses,
-the largest median paired increase was 0.07 ms of CPU rendering time and
-0.01 ms from resolved GPU timers. Sky-pass CPU medians matched at all poses.
-
-## Checking static scenery face culling
-
-In Fern Basin (AREA1), look north from Glassfern Sink at (783.5, 770.5).
-Inspect the lower right edge of the large rock across the pond. A hidden
-OpenGL capture at 1920x1080 with a horizontal camera and FOV 62 exposes the
-same unwanted back face with GPU terrain and the CPU terrain fallback.
-The legacy `sfDarkBack` and `sfNeedVC` face rules now reach the instanced
-shader through the existing per-face attribute. Exact CPU shading still
-supplies its own visibility mask, and alpha-test cutouts use a separate bit.
-
-At this pose the water-and-sky build and the culling fix were compared in
-four alternating OpenGL Release pairs per terrain path, each with a
-120-frame sample. With ambient creatures removed from the timed scene,
-the largest median paired increase was 0.08 ms CPU and 0.03 ms GPU. A
-separate CPU terrain replay pinned the exact camera and suppressed
-particles. Its median paired frame interval moved by -0.04 ms, while
-the CPU 95th-percentile difference varied from -0.65 to +1.00 ms.
+To inspect OpenGL water pocket fog, sky horizon fade, and instanced scenery
+face culling in stock Fern Basin (`AREA1`), look north from Survey Ravine at
+`(492.5, 661.5)` and Glassfern Sink at `(783.5, 770.5)` (tile coordinates), and
+walk across the wisp boundary near `(182, 760.5)` and the `Fog[11]`/`Fog[10]`
+boundary near `(196, 721.5)`. Clear bit 7 of `gpufeatures` (for example `127`)
+if you want to compare the CPU terrain path against GPU terrain.
 
 ## Tests
 

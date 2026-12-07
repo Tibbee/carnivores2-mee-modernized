@@ -118,5 +118,6 @@ live during editing.
 thresholds, crawl speed, prone eye height, and the two prone transition times.
 Use **F8** to try a change and **D** to dump the current `playertable` values
 to the log, then copy the lines you want into the hunt's `playertable` block in
-`HUNTDAT/_RES.TXT`. Sprint and prone previews apply in hunts using
-`movement_mode modern`.
+`HUNTDAT/_RES.TXT` (see [modding hunter settings](MODDING-PLAYER.md) for
+every supported key and valid range). Sprint and prone previews apply in hunts
+using `movement_mode modern`.

@@ -1,19 +1,17 @@
 # Character definitions and the dynamic roster
 
-> First present in the v1.1.9.2 Beta tag; the Beta Hotfix tag doubles the
-> Release/Shipping metadata budget from 64 to 128 MiB. This guide distinguishes
-> the two tagged-source limits; ZIP contents were not independently inspected.
+Dynamic roster storage shipped in `v1.1.9.2-modernized-beta`, and
+`v1.1.9.2-modernized-beta-hotfix` doubled the Release/Shipping metadata budget
+from 64 to **128 MiB**. On x86 Release/Shipping this admits **3,667
+definitions** (128 MiB divided by 2 x 18,300 bytes per definition, rounded down;
+the 3,668th is rejected, and x86 Debug admits 3,616 because its metadata is
+larger).
 
 The engine now sizes its character-definition storage to the entries read from
 `HUNTDAT/_RES.TXT`, rather than using a fixed 128-element array. This is not a
 replacement limit of 256 or 512; regression tests include 513 definitions.
 
-The v1.1.9.2 beta hotfix doubles the original beta's 64 MiB metadata budget to
-**128 MiB**. On x86 Release/Shipping this admits **3,667 definitions**
-(128 MiB divided by 2 x 18,300 bytes per definition, rounded down).
-The 3,668th is rejected; x86 Debug admits 3,616 because its metadata is larger.
-The original v1.1.9.2 beta retains its 1,833-definition budget ceiling.
-This is a metadata limit, not a
+This is a metadata limit, not a promise that every definition can spawn in one
 promise that every definition can spawn in one hunt: the independent 1,024-entry
 pack-type table, 16 MiB `_RES.TXT` input budget, 256 live-character slots, 128
 AI families, 128 trophy display slots and the menu's 32-bit launch flags still

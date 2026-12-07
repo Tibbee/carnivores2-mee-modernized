@@ -173,7 +173,10 @@ v_soft.ren               software engine
 shaders/                 GLSL
 OpenAL32.dll, alsoft.ini audio
 config.cfg               clean defaults
-THIRD-PARTY-LICENSES/    licence texts
+LICENSE, NOTICE.md       licence and attribution notices
+THIRD-PARTY-LICENSES/    third-party licence texts
+CHANGELOG.md             release history
+README.txt               end-user quick instructions
 RELEASE-NOTES.md         your -ReleaseNotesPath file
 ```
 
@@ -308,10 +311,11 @@ reported 86.0% lines (21,603/25,128) across the debug tests.
 
 ## Third-party build dependencies
 
-Vendored under `deps/`: `glad` (OpenGL 3.3 loader) and the Khronos
-`khrplatform.h`. googletest is downloaded by `FetchContent` on first configure,
-so that step needs network access. `OpenAL32.dll` is loaded by name at runtime
-and isn't a build input.
+Vendored under `deps/`: `glad` (OpenGL 3.3 loader), Khronos `khrplatform.h`,
+and `Dear ImGui` (`deps/imgui/`, MIT, used for the OpenGL live workbench).
+googletest is downloaded by `FetchContent` on first configure, so that step
+needs network access. `OpenAL32.dll` is loaded by name at runtime and isn't a
+build input.
 
 `deps/Glide2/` is gitignored and nothing in the build refers to it any more. The
 Glide backend was removed, and it only ever mattered for building the base

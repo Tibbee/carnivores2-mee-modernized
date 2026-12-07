@@ -19,33 +19,29 @@ Standalone launcher / menu executable for **Carnivores 2 Modder's Engine**, repl
 2. Make sure the chosen renderer `.ren` is either on PATH or in the same folder.
 3. Run `Carnivores2Menu.exe`.
 
-## Feature checklist
+## Implemented features
 
-This checklist records a comparison against `carnivores_menu_mee`; that
-reference and its full inventory are not tracked here. It is not a current
-parity or completeness claim. The `Since` entries identify implementation
-history, not verification of current behavior.
-
-| Feature | Status | Since |
-|---------|--------|-------|
-| `_RES.TXT` C2ME block skipping (`overwrite{}`, etc.) | ✅ | `5a84f62` |
-| Audio feedback (ambient, hover, click) | ✅ | `5e4d647` + follow-ups |
-| Save-on-quit | ✅ | `5acc0e8` |
-| `.c2map` custom map discovery | ✅ | `fe42409` |
-| Accessory score multipliers (`accessories {}` in `_MENU.TXT`) | ✅ | `6b9c421` |
-| FOV slider in video options | ✅ | `c37ed16` |
-| `config.cfg` for extended settings | ✅ | `cc8c637` |
-| TrophyLoad/TrophySave bool overflow fix | ✅ | `b958205` |
-| Resolution index remapping (StartLegacy compat) | ✅ | `b958205` |
-| Renderer persistence across launches | ✅ | `f2953ff` |
-| TGA slider art | ❌ | (gap in that comparison record) |
+| Feature | Status | Notes |
+|---|---|---|
+| `_RES.TXT` C2ME block skipping (`overwrite{}`, etc.) | ✅ | Also parses `playertable` compatibility safely |
+| Audio feedback (ambient, hover, click) | ✅ | OpenAL Soft or DirectSound |
+| Save-on-quit & `wep=0` unarmed sessions | ✅ | Trophy room and observer mode launch with `wep=0` |
+| `.c2map` custom map discovery | ✅ | |
+| Custom shop rows (`accessories{}`, `accessory_icons{}`, `accessory_descriptions{}`, `accessory_prices{}`) | ✅ | See [MODDING-SHOP.md](../docs/MODDING-SHOP.md) |
+| Classic / Modern movement keybindings UI | ✅ | Adapts Walk/Prone/Sprint bindings to `movement_mode` |
+| FOV slider and display mode options | ✅ | Stored in `config.cfg` |
+| Last-hunt setup persistence (`hunt_*` in `config.cfg`) | ✅ | Restores area, dinos, weapons, utilities, time |
+| TrophyLoad/TrophySave bool overflow fix | ✅ | |
+| Resolution index remapping (`StartLegacy` compat) | ✅ | |
+| Renderer persistence across launches | ✅ | |
+| TGA slider art | ❌ | Not used |
 
 ## Known compatibility notes
 
-- The bundled `Menu/ScriptParse.cpp` parser handles vanilla Carnivores 2 `_RES.TXT` and all C2ME-era `_MENU.TXT` extensions (`overwrite{…}` blocks inside `characters`, `accessories{}`, `prices{}`). C2ME-specific sub-blocks in `characters` (`spawninfo`, `spawngroup`, `killtype`, `tropinfo`, `deathtype`, `idlegroup`, `packinfo`, `packgroup`, `waterIgroup`) are skipped via `SkipNestedBlock()`.
-- Audio selection is trimmed to the two supported backends: DirectSound and OpenAL Soft.
-- Menu audio feedback is enabled via OpenAL Soft: ambient music on main menu, hover and click sounds.
-- `config.cfg` (text-based, in working directory) stores FOV and other extended settings not in the legacy binary trophy format. Written on change, read at menu startup.
+- `Menu/ScriptParse.cpp` handles vanilla Carnivores 2 `_RES.TXT` and MEE `_MENU.TXT` extensions (`overwrite{}`, `accessories{}`, `accessory_icons{}`, `accessory_descriptions{}`, `accessory_prices{}`, `prices{}`), and skips C2ME character sub-blocks cleanly.
+- Audio selection covers the two supported backends: DirectSound and OpenAL Soft (ambient menu music, hover, and click sounds).
+- `config.cfg` stores extended settings (FOV, display mode, FPS limit, `movement_mode`, last-hunt selections, and renderer choice) not present in the legacy binary trophy format.
+- Trophy room and observer mode intentionally launch unarmed (`wep=0`).
 
 ## Targets / outputs
 
