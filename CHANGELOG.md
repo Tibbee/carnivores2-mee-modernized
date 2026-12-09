@@ -50,8 +50,8 @@ OpenGL menu shell or unreleased MEE 1.2 changes). See
 
 ### Movement, AI senses, and workbench
 
-- Added Classic and Modern hunter movement modes and exposed
-  optional hunter settings to mod scripts.
+- Added Classic and Modern hunter movement modes and exposed optional hunter
+  settings to mod scripts via `playertable` (idea inspired by LastFlareZ).
 - The F10 workbench can tune movement parameters live and save shader values
   to `config.cfg`.
 - Added optional experimental dinosaur sight, directional rear

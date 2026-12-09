@@ -90,3 +90,6 @@ At the closing `}`, the parser verifies two pairs:
 
 If either constraint fails, `lenient` mode reverts the pair to its previous
 valid values and logs a diagnostic; `load_mode strict` halts loading.
+
+The idea of exposing hunter settings through an optional `playertable` block in
+`_RES.TXT` was inspired by LastFlareZ.
