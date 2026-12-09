@@ -14,7 +14,7 @@ Windows executable resources use major.minor.patch.build (v1.1.9.3 beta:
 ModDB releases. Current local `main` may include work beyond the latest tag.
 Copy-paste release summaries are in `release-notes/`.
 
-## [v1.1.9.3-modernized-beta] - 2026-12-07
+## [v1.1.9.3-modernized-beta] - 2026-12-09
 
 Beta pre-release building on `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`).
 Ships the classic GDI `Carnivores2Menu.exe` from `main` (without the

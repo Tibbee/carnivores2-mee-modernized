@@ -12,7 +12,7 @@ The engine now sizes its character-definition storage to the entries read from
 replacement limit of 256 or 512; regression tests include 513 definitions.
 
 This is a metadata limit, not a promise that every definition can spawn in one
-promise that every definition can spawn in one hunt: the independent 1,024-entry
+hunt: the independent 1,024-entry
 pack-type table, 16 MiB `_RES.TXT` input budget, 256 live-character slots, 128
 AI families, 128 trophy display slots and the menu's 32-bit launch flags still
 apply. A roster where every definition generates a pack can therefore hit the
