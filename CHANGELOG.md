@@ -9,75 +9,78 @@ Release summaries for copying into downloads live in `release-notes/`.
 ## [v1.1.9.3-modernized-beta] - 2026-12-09
 
 This release brings a major OpenGL performance jump, moving terrain and water
-rendering onto the GPU (`b182ced`), removing synchronous sun occlusion stalls
-(`2055f54`), and opening up the OpenGL view radius from 230 to 384 cells. It
-also adds Modern sprint and prone movement alongside Classic controls,
-tunable phosphor night vision, terrain-projected character shadows, optional
-sight and hearing overhauls for dinosaurs, direct `config.cfg` saving from the
-F10 workbench, and Large Address Aware on-demand memory commits so heavy mods
-have twice the virtual address headroom on 64-bit Windows.
+rendering onto the GPU, removing synchronous sun occlusion stalls, and
+opening up the OpenGL view radius from 230 to 384 cells. It also adds Modern
+sprint and prone movement alongside Classic controls, tunable phosphor night
+vision, terrain-projected character shadows, optional sight and hearing overhauls
+for dinosaurs, direct `config.cfg` saving from the F10 workbench, and Large
+Address Aware on-demand memory commits so heavy mods have twice the virtual
+address headroom on 64-bit Windows.
 
-Beta pre-release built on `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`). Ships
+Beta pre-release built on `v1.1.9.2-modernized-beta-hotfix`. Ships
 the classic GDI `Carnivores2Menu.exe` from `main` (without the experimental
 OpenGL menu shell or unreleased MEE 1.2 changes). See
 [`release-notes/v1.1.9.3-modernized-beta.md`](release-notes/v1.1.9.3-modernized-beta.md).
 
 ### Renderer and shaders
 
-- Terrain and water now render in GPU vertex and geometry passes (`b182ced`),
+- Terrain and water now render in GPU vertex and geometry passes,
   cutting per-frame CPU terrain preparation and raising the maximum OpenGL
   render radius from 230 to 384 cells (`gpufeatures` bit 128 lets you switch
   back to the 230-cell CPU path). Water-wave phase precision stays consistent
-  under Release optimization (`0f5bae2`).
-- Sun occlusion queries run asynchronously (`2055f54`) instead of reading back
+  under Release optimization.
+- Sun occlusion queries run asynchronously instead of reading back
   depth mid-frame and stalling the pipeline.
-- Creature and object silhouette shadows project onto terrain relief (`f8209f3`,
-  `3f471f9`) without overlapping double-darkening.
-- Night vision now runs a tunable phosphor pass (`49f91e2`).
+- Creature and object silhouette shadows project onto terrain relief without overlapping double-darkening.
+- Night vision now runs a tunable phosphor pass.
 - Pocket fog applies to water surfaces and submerged terrain, sky/horizon fade
-  is smoothed, and legacy instanced scenery face visibility is restored
-  (`9ce88f4`).
+  is smoothed, and legacy instanced scenery face visibility is restored.
 - Viewmodel camera fog stays bounded below nearby world geometry, and 2D/NDC
-  overlays clear stale fog and tint uniforms (`80d97ab`).
+  overlays clear stale fog and tint uniforms.
 
 ### Memory and stability
 
 - Memory arena pages commit on demand in 1 MiB chunks with a 16 MiB warm reset
   floor, lower 4 MiB initial heap commit, and Large Address Aware (LAA) enabled
-  for double the x86 virtual address headroom on 64-bit Windows (`960ce04`).
+  for double the x86 virtual address headroom on 64-bit Windows.
   Heavy mods that overflow the arena fall back cleanly to heap allocation
-  instead of halting (`cccf338`).
-- Model RAII lifetimes and `MEM_DEBUG` diagnostics were hardened (`3a20d4a`),
-  and GPU, menu, and Win32 handle leaks across sessions were plugged (`dab967e`).
+  instead of halting.
+- Model RAII lifetimes and `MEM_DEBUG` diagnostics were hardened,
+  and GPU, menu, and Win32 handle leaks across sessions were plugged.
 
 ### Movement, AI senses, and workbench
 
-- Added Classic and Modern hunter movement modes (`3d6a9bf`) and exposed
-  optional hunter settings to mod scripts (`f9bb317`).
+- Added Classic and Modern hunter movement modes and exposed
+  optional hunter settings to mod scripts.
 - The F10 workbench can tune movement parameters live and save shader values
-  to `config.cfg` (`45b9fcc`).
-- Added optional experimental dinosaur sight (`08ee253`), directional rear
-  blind spots (`e1796ad`), and hunter-movement hearing (`d0f75e5`).
+  to `config.cfg`.
+- Added optional experimental dinosaur sight, directional rear
+  blind spots, and hunter-movement hearing.
 
 ### Gameplay and session fixes
 
-- Cleaned up session classification (`6ff1aa1`) and Survival detection
-  (`c7c708f`).
-- Retry statistics now persist across retries while excluding the trophy room
-  (`00c92ed`), Survival spawn halts name the failing area (`e93757b`), and
-  observer sessions stay weapon-free (`968eb30`).
-- Saved weapon indices are validated on trophy load (`dcd05db`) and ship
-  spawn points stay inside map bounds (`bb4953f`).
+- Cleaned up session classification and Survival detection.
+- Retry statistics now persist across retries while excluding the trophy room,
+  Survival spawn halts name the failing area, and observer sessions stay
+  weapon-free.
+- Saved weapon indices are validated on trophy load and ship
+  spawn points stay inside map bounds.
 
 ### Licensing
 
-- Modernization source code switched from MIT to **MPL-2.0** (`1a82127`).
-  Earlier releases through `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`) remain
+- Modernization source code switched from MIT to **MPL-2.0**.
+  Earlier releases through `v1.1.9.2-modernized-beta-hotfix` remain
   MIT; Action Forms and upstream MEE exclusions are unchanged.
 
 ## [v1.1.9.2-modernized-beta-hotfix] - 2026-11-14
 
-**Beta hotfix** for v1.1.9.2. Update the menu and both renderer binaries,
+This hotfix doubles the dynamic character roster metadata limit so large mods
+can load up to 3,667 definitions on x86 Release, preserves legacy spawn math for
+reversed region bounds like Area 7's Poacher Trap, stops stale ambient audio
+from surviving level reloads, and fixes empty-weapon startup in the Trophy Room
+and Observer mode.
+
+**Beta hotfix** for `v1.1.9.2`. Update the menu and both renderer binaries,
 including `v_soft.ren`. See
 [`release-notes/v1.1.9.2-modernized-beta-hotfix.md`](release-notes/v1.1.9.2-modernized-beta-hotfix.md).
 
@@ -97,12 +100,17 @@ including `v_soft.ren`. See
 
 ## [v1.1.9.2-modernized-beta] - 2026-11-09
 
-**Beta pre-release.** Changes since `v1.1.9.1-modernized` (`81fe90b`). The
-automated five-preset build and CTest matrix, warning gate and release-flag
-checks pass. Owner acceptance and broad mod validation are still partial. See
+This release introduces the native F10 modder workbench in OpenGL with safe
+`config.cfg` saving, dynamic character rosters past the 128-entry limit, custom
+shop prices/icons/descriptions in `_MENU.TXT`, Moonlit night lighting with a
+working flashlight accessory, fixed water footsteps on bridges and after long
+Windows uptimes, optional oriented/sloped object collision, and matching sky
+and water fixes for the Software renderer.
+
+**Beta pre-release** built on `v1.1.9.1-modernized`. See
 [`release-notes/v1.1.9.2-modernized-beta.md`](release-notes/v1.1.9.2-modernized-beta.md)
-for the user-facing notes and known limits. The v1.1.9.1 items at the end of
-this entry are kept for context, not announced as new beta features.
+for user notes and known beta limits. The v1.1.9.1 items at the end are kept for
+context.
 
 ### Water sounds and footsteps
 
@@ -110,19 +118,18 @@ Dry decks and objects above water now use land footsteps. The old `ONWATER`
 test only checked whether the tile was flooded, so walking on a bridge,
 causeway or other object above a river played the water footstep set and
 spawned ripple circles on the water surface below. The check now also requires
-the player's feet to be at or below the water surface (`678352a`). Wading in
+the player's feet to be at or below the water surface. Wading in
 shallow water and surface swimming keep their water footsteps.
 
 Dry-land footsteps no longer become water splashes after long uptime. After
 roughly 24.9 days of Windows uptime, `timeGetTime()` becomes negative and
 `RealTime % 3` indexed before the dry-step array, selecting loaded water impact
 samples on dry terrain. Landing, dry and wet footsteps now use one unsigned,
-bounded sample index (`1593709`).
+bounded sample index.
 
 Level reloads cannot return the previous level's cached sound. OpenAL buffers
 are keyed by sample pointer, length and a resource generation, and retired
-buffers are swept only after their voices and ambient sources release them
-(`308ac66`). That removes another route to wrong water or ambient audio after
+buffers are swept only after their voices and ambient sources release them. That removes another route to wrong water or ambient audio after
 leaving and re-entering a level.
 
 ### Workbench
@@ -140,18 +147,17 @@ GL panel and keeps the same thirteen Fog, Waves and Sun controls.
 - The collision inspector shows a bounded nearby-placement list, copied loaded
   `ofBOUND` slots, selected and resolved floor/ceiling contributions, and a
   default-off X-ray of the actual oriented geometry. A selection now lasts for
-  the object's lifetime instead of four cells around the player (`b1c1b4b`).
+  the object's lifetime instead of four cells around the player.
 - A review step can write changed, recognized keys to `config.cfg`. The merge
   preserves comments and line endings, updates only the value token, keeps a
   numbered `.before-workbench.bak` snapshot and replaces the file atomically.
-  A refused save leaves the original file untouched (`2297a41`, `329eaba`,
-  `c80702d`, `6a17733`, `0f336db`, `9b4e04d`).
+  A refused save leaves the original file untouched.
 - The panel labels each field's persistence and can emit a pasteable dump of
-  the registry and recognized keys (`0b27fae`, `14d9d3a`).
+  the registry and recognized keys.
 - F8 hands input to and from the hunt. Escape returns from Test to the UI.
   Opening the panel does not pause the simulation.
 - The software renderer now draws its legacy F10 panel instead of accepting
-  keys with nothing on screen (`c2dcbcc`). The native Dear ImGui workbench is
+  keys with nothing on screen. The native Dear ImGui workbench is
   still OpenGL-only.
 
 The performance tooling moved into `tools/perf`. It covers isolated scripted
@@ -162,7 +168,7 @@ captures, strict bracketed reports and the CSV statistics helper. See
 
 Character definitions are no longer limited to a fixed 128-entry array.
 Storage is sized from the `characters` entries in `_RES.TXT`; model records are
-frozen before placement so live character pointers stay valid (`30b4ef3`).
+frozen before placement so live character pointers stay valid.
 
 Spawn links and trophy-group membership grow as needed. Live-character,
 AI-family, trophy-display, pack-member and per-definition spawn-info limits
@@ -185,49 +191,45 @@ See `docs/MODDING-ROSTER.md` for authoring and capacity details.
 
 The shop supports named prices and icon/text redirects for existing equipment
 rows, plus a read-only shop checker. Legacy positional prices still work.
-Dynamic shop rows are not implemented (`d86068e`, `037f137`, `85c654f`,
-`147f156`, `7864e32`).
+Dynamic shop rows are not implemented.
 
 Moonlit night lighting has coordinated sky and fog grading, a Classic fallback,
-and independent moon-disc RGB and halo-strength controls (`c3690ed`,
-`ec9c6a6`, `bd92e19`). The flashlight restores brightness and color inside its
+and independent moon-disc RGB and halo-strength controls. The flashlight restores brightness and color inside its
 beam; night vision wins when both are active. The flashlight is a seventh
 hunt-screen item with its own price fallback and configurable key, cone and
-range (`543048e`, `7330249`, `108ba44`).
+range.
 
 ### Software renderer
 
-- Sky modes 0 and 1 are implemented in software (`4785059`). The renderers use
+- Sky modes 0 and 1 are implemented in software. The renderers use
   separate keys, `sky_mode` for OpenGL and `sky_mode_soft` for software, so the
-  shipped defaults no longer force one renderer onto the other's sky
-  (`8619c8e`, `2b987a2`).
+  shipped defaults no longer force one renderer onto the other's sky.
 - The legacy software sky keeps its original time-scrolled texture phase and
   unwrapped scanline step. The mode refactor had dropped `SKYDTime` and applied
   the level-plane step clamp to legacy mode, which froze and darkened the
   canopy into hard horizontal bands. Legacy mode is the original 1998 path
   again; mode 1 still uses the bounded level-plane step.
 - Water tiles no longer backface-reject one half of a non-planar wave quad,
-  which showed terrain through a diagonal tear (`e1c5804`).
+  which showed terrain through a diagonal tear.
 - A hardware reload now recreates the software renderer instead of leaving a
-  black 3D scene (`f7f7d70`).
+  black 3D scene.
 
 ### Collision and terrain
 
 - `boundbox_fit 0` keeps legacy axis-aligned boxes and remains the default.
   `boundbox_fit 1` enables oriented fitting at any baked angle. The former
-  value `2` is no longer accepted (`c909700`, `4a4a032`, `6f525e8`).
+  value `2` is no longer accepted.
 - `boundbox_slope 1` fits the underside independently from the top, so wall
   head-clearance and ceiling queries follow the accepted lower plane instead
-  of filling the space beneath a slab down to its lowest vertex (`754fb00`,
-  `598924f`).
+  of filling the space beneath a slab down to its lowest vertex.
 - `terrain_mip_level` controls the GL terrain mip cap. The default keeps the
   stock 128+64 behaviour; higher values expose the full chain.
 - `water_wave_fade_rings` ramps wave amplitude to zero instead of using the
-  legacy hard cutoff. `0` reproduces the old gate exactly (`80cb01a`).
+  legacy hard cutoff. `0` reproduces the old gate exactly.
 - The software water path honours its mip level again, and the shared
   camera-distance divide is guarded against a zero-distance tile.
 - Terrain precache read footprints and cached wave expressions are covered by
-  tests (`0d8027c`, `f666072`, `c9c94f7`).
+  tests.
 
 ### Audio
 
@@ -237,44 +239,39 @@ range (`543048e`, `7330249`, `108ba44`).
 - Failed OpenAL uploads and setup roll back instead of claiming success.
   Optional EFX uses the device-scoped capability and complete entry-point
   checks. Listener pitch follows aiming. Shutdown joins the worker before
-  teardown, and OpenAL skips unused terrain geometry (`66e5f9e`).
+  teardown, and OpenAL skips unused terrain geometry.
 - The game and menu share bounded RIFF parsing. PCM8/16 mono/stereo is
   normalized to mono16/22050, and all 73 deployed WAVs remain bit-exact.
   Unsupported, compressed or malformed WAVs fail cleanly, and a failed
   replacement keeps the existing samples.
-- Saved OpenAL driver values 4 and 5 keep their legacy mapping (`fefc4b3`).
+- Saved OpenAL driver values 4 and 5 keep their legacy mapping.
 
 ### Safety and correctness
 
 - The hunter-death body append is guarded at live-character capacity. Callers
   receive the appended body, and a body-independent camera fallback prevents
-  indexing past `Characters[]` or following a removed demo target (`9b25ba4`).
+  indexing past `Characters[]` or following a removed demo target.
 - The trophy pickup queue is bounded at its real capacity. A full queue drops
   the extra pickup request and its acknowledgement sound while still recording
-  the trophy (`922c1b8`).
+  the trophy.
 - Pack, killer and demo pointers are rebuilt after a character is removed.
-  Stale pickup entries are dropped, and leader follow uses a bounded accessor
-  (`eb1621c`).
+  Stale pickup entries are dropped, and leader follow uses a bounded accessor.
 - Bullets, particles, blood trails and ambient sounds use `memmove` and active
-  counts for compaction instead of overlapping `memcpy` and fixed over-copies
-  (`4235183`).
+  counts for compaction instead of overlapping `memcpy` and fixed over-copies.
 - Empty or oversized spawn-region lists fall back to the default map region.
   Zero or over-capacity idle-group counts are rejected before indexing their
-  animation arrays (`06e0e10`).
+  animation arrays.
 - The MSVC `/analyze` pass fixed the caps-lock HUD gate, weapon morph phase,
   fish range defaults, trophy-save reads, the empty weapon selection and
-  remaining Win32 result checks (`9448c8d`, `ef4a525`, `f531b76`, `0b1a59a`,
-  `8ffd6e3`, `50a2744`, `3a13ca9`, `37665d2`, `ecdf39f`).
+  remaining Win32 result checks.
 - Trophy exhibits no longer take bullet damage, rewrite their exhibit state or
-  award score. The trophy room follows the profile view-distance setting
-  (`20f8bbb`, `d26fbf4`).
+  award score. The trophy room follows the profile view-distance setting.
 - Weapon viewmodel fog is applied once, which removes the pocket-fog specular
-  seam (`db58700`).
-- The exit countdown and survival note no longer draw on top of each other
-  (`54ecb4e`).
-- Two-digit trophy names work at profile 10+ (`fb2061a`). Engine TGA validation
-  is strict about the 16-bit format (`cec1877`). Menu config keys are
-  case-insensitive (`37cabec`). F10 PgDn steps backwards (`433fa7f`).
+  seam.
+- The exit countdown and survival note no longer draw on top of each other.
+- Two-digit trophy names work at profile 10+. Engine TGA validation
+  is strict about the 16-bit format. Menu config keys are
+  case-insensitive. F10 PgDn steps backwards.
 
 ### Menu, loaders and data
 
@@ -286,33 +283,29 @@ range (`543048e`, `7330249`, `108ba44`).
   every halt path. The empty weapon selection halts instead of reading
   `WeapInfo[-1]`.
 - `config.cfg` gains missing supported defaults without replacing existing
-  bytes or values. The engine and package defaults share one owner
-  (`ca4e674`, `17ac7df`, `20fd3a1`).
+  bytes or values. The engine and package defaults share one owner.
 
 ### Build, tests and tooling
 
 - `ScriptParser.cpp` split into a driver plus Common, Tables, Spawn and
   Character translation units. The parser contract suite grew from 20 to 34
-  cases before the extraction (`12bfc54`, `4a14a03`, `cec0a86`, `ab05c53`,
-  `dd4b438`).
+  cases before the extraction.
 - The menu was split into `MenuInput.cpp`, `MenuDraw.cpp`, `ConfigIO.cpp`,
-  script parsing, asset loading and profile IO units (`530c939`, `99574ea`,
-  `b8c4f82`, `20c5381`, `426d6e4`, `9cc6bd8`).
+  script parsing, asset loading and profile IO units.
 - Dead functions, stale comments and unused globals were removed. The test
   suite was consolidated from 686 to 487 cases while keeping every contract
-  assertion (`d7c95a7`, `d74dfd2`, `af72cb2`, `429a0e5`).
+  assertion.
 - Per-preset MSVC warning baselines, OpenCppCoverage reporting and scoped LTO
-  are in the CI/build path (`e381dfb`, `9b5c420`, `163e621`, `7c40f6b`).
+  are in the CI/build path.
 - CMake exports `C2_BUILD_TESTS` so release legs can skip test targets.
 
 ### Performance
 
 - Identical full UBO uploads are skipped, and unchanged draw uniforms are
-  cached per GL program (`e81bd86`, `f59676b`).
+  cached per GL program.
 - Sun occlusion sampling moved to frame start, before the depth clear. The
-  measured area4_spawn run dropped frame CPU from 20.27 ms to 18.61 ms
-  (`450ec73`).
-- The terrain precache sweep is bounded to its read set (`c9c94f7`).
+  measured area4_spawn run dropped frame CPU from 20.27 ms to 18.61 ms.
+- The terrain precache sweep is bounded to its read set.
 
 ### Retained from v1.1.9.1
 
@@ -320,38 +313,31 @@ The v1.1.9.1 line already covered the lenient and strict script load policy,
 the awareness resolver and timer ownership, the main pack and flee fixes, the
 fish wander radius, trophy-room view distance, bullet-inert trophy exhibits and
 weapon fog. It also added per-species `agressMulti` and the optional
-`ai_logging` trace. Those changes remain in this build. See the v1.1.9.1
-package notes and the workspace sibling
-`../CarnivoresDoc/architecture/creature-awareness.md` for the detailed behavior.
+`ai_logging` trace. Those changes remain in this build.
 
 ## [v1.1.9-modernized] - 2026-09-20
 
-ModDB label: V6. Changes since the published v1.1.8-modernized release
-(`362eecd`). The published tag is `8ff8b70`; the refreshed v1.1.9 archive
-also contains the post-tag fixes through `9db51ec`. Those fixes are **not**
-part of the tag. No separate `release-notes/v1.1.9-modernized.md` is tracked
-at that tag or in this checkout; this section is the available in-repository
-summary.
+This release fixes menu-launched hunts and expands mod `_RES.TXT` compatibility
+(longer asset paths, strict scalar parsing, nested pack blocks, and Survival
+defaults), replaces infinite live-coordinate creature tracking on distant shots
+and calls with finite awareness states, adds world-level and dome sky modes,
+fixes trophy-room map/plaque bugs and oversized creature culling, and rolls in
+post-tag T-Rex pursuit and script-parser hotfixes.
 
-### Summary
-- Fix menu-launched hunts, improve mod compatibility and data validation,
-  correct trophy-room and rendering issues, introduce finite creature
-  awareness, and add configurable sky mapping.
+ModDB label: V6. Changes since `v1.1.8-modernized`, including post-tag hotfixes.
 
-### Hotfixed (after the tag; through `9db51ec`)
+### Hotfixed after release
 - Scale heard-shot and direct-hit reactions by authored aggression, restore
   the recent-damage range bypass, and search near the remembered event rather
-  than running past it (`622e50b`, `c0e7299`, `927aa03`).
+  than running past it.
 - Accept legacy numeric prefixes, C-style suffixes, and trailing tokens in
-  `_RES.TXT` without accepting non-numeric or unsafe values (`de84813`).
+  `_RES.TXT` without accepting non-numeric or unsafe values.
 - Correct hunt-submenu dinosaur pictures and descriptions for list entries
-  sharing an AI slot (`9db51ec`).
+  sharing an AI slot.
 - Accept zero-weight pack leaders and disabled/empty spawn data used by mods
-  without accepting negative or non-finite weights (`91421cb`, `ea8ded5`,
-  `91fe861`).
+  without accepting negative or non-finite weights.
 - Restore T-Rex shot/hit pursuit and sight/scent promotion, immediate charge
-  on hit, and avoid repeated alert-animation resets (`ea8ded5`, `946b6b7`,
-  `5fb1e23`, `ac1ad1e`, `30c01ad`).
+  on hit, and avoid repeated alert-animation resets.
 
 ### Fixed
 - Disable the hunting map in the trophy room. Map availability now follows
@@ -446,7 +432,7 @@ summary.
   display-mode appends then overwrote that prefix from position 0 while
   `.str()` kept the old length; the surviving tail replaced the project
   argument, so every menu-launched hunt halted with "Error opening resource
-  file .rsc" regardless of the mod. The base arguments are now written into
+  file.rsc" regardless of the mod. The base arguments are now written into
   an empty stream through `MakeLaunchParamStream()`, with a regression test
   for the append contract.
 - Keep a mod character file's explicit `BLANK` animation placeholder from
@@ -508,7 +494,13 @@ summary.
 
 ## [v1.1.8-modernized]
 
-ModDB label: V5. Changes since the published v1.1.7-modernized release.
+This release fixes cross-pocket fog saturation, restores weapon specular and
+env-map reflections, scales HUD text cleanly at high resolutions, stops cave
+roofs from being culled away, fixes slot-six `external`/`area6` launches, adds
+hunt-menu accessory prices, moves animated map scenery onto GPU instancing,
+and adds double-click profile selection in the launcher.
+
+ModDB label: V5. Changes since `v1.1.7-modernized`.
 
 ### Fixed
 - Keep camera pocket-fog depth restricted to the camera's own pocket. A
@@ -598,7 +590,12 @@ ModDB label: V5. Changes since the published v1.1.7-modernized release.
 
 ## [v1.1.7-modernized]
 
-ModDB label: V4. Changes since the published v1.1.6-modernized release.
+This release keeps Trophy Room kills mounted cleanly as static exhibits with
+working plaques and exit banners, fixes side-aware `Left Shift` sprint and
+NUL-padded `config.cfg` reads, draws held weapons in a near depth slice without
+breaking red-dot sights, and keeps menu ambient music playing across submenus.
+
+ModDB label: V4. Changes since `v1.1.6-modernized`.
 
 ### Fixed
 - Mount trophy-room kills as static exhibits instead of live animals; the
@@ -630,7 +627,12 @@ ModDB label: V4. Changes since the published v1.1.6-modernized release.
 
 ## [v1.1.6-modernized]
 
-ModDB label: V3. Changes since the published v1.1.5-modernized release.
+This release remembers your last hunt setup between sessions, adds configurable
+OpenAL EFX reverb presets (`envN_*`) and the F10 Sun tab, fixes camera-pocket
+fog blowout and scope/map transitions, and preserves comments and custom keys
+when the menu saves `config.cfg`.
+
+ModDB label: V3. Changes since `v1.1.5-modernized`.
 
 ### Fixed
 - Retain camera-pocket fog on clear-cell terrain, characters, and shadows with the appropriate pocket colour.
@@ -659,6 +661,12 @@ ModDB label: V3. Changes since the published v1.1.5-modernized release.
 
 ## [v1.1.5-modernized] - 2026-09-05
 
+This release adds optional `breathaim = TRUE` focus to non-scoped rifles and
+persistent windowed/fullscreen/borderless display modes, fixes wide-FOV
+terrain/water culling and arrow/projectile edge cases, improves submerged
+scenery and upright sprites, and lets Observer mode start without a weapon
+loadout.
+
 ModDB label: V2. Summary of the published release.
 
 ### Fixed
@@ -679,9 +687,11 @@ ModDB label: V2. Summary of the published release.
 
 ## [v1.1.4-modernized] - 2026-09-04
 
-Initial public release of the modernization. Built on the community
-Carnivores 2 Modder's Engine v1.11 - huge credit to Ornithomimid1. This is a modernization of the engine source; it does **not**
-include any original game assets.
+Initial public release of the modernization, built on Carnivores 2 Modder's
+Engine v1.11 (credits to Ornithomimid1). Replaces Glide/Direct3D wrappers with
+native OpenGL 3.3 and OpenAL audio, replaces Windows registry settings with
+`config.cfg`, and adds the standalone settings menu. No original game assets
+are included.
 
 ### Added
 - Native OpenGL 3.3 renderer (hardware terrain, models, sky, HUD/minimap, projected character shadows)
