@@ -1,69 +1,63 @@
-# Config default completion
+# Config default completion (`c2_config_defaults.py`)
 
-`c2_config_defaults.py` makes supported config controls discoverable without
-resetting owner settings. Requires Python 3.10 or later. The VS Code deployment
-script calls it automatically after building and before copying binaries, and
-the release packaging script uses it to emit the packaged `config.cfg`.
-It refuses deployment while the game/menu is running; it never stops them.
+`tools/c2_config_defaults.py` checks or appends newly added `config.cfg`
+options with their default values so older configs gain newer engine keys
+without losing your existing settings, comments, or layout. Requires Python
+3.10 or later.
+
+Both `.vscode/copy_build.ps1` (during local deployment) and
+`tools/release/make-c2-package.ps1` (when building the release ZIP's clean
+default `config.cfg`) run this helper automatically. When deploying, it refuses
+to touch a running game or menu rather than killing processes.
 
 ```powershell
-# Inspect only; also checks source/template coverage.
+# Dry-run: check coverage and show what keys would be added
 python tools/c2_config_defaults.py E:/Games/CarnivoresLegacy/config.cfg
 
-# Append missing defaults and create a non-overwriting backup.
+# Back up the file and append missing defaults
 python tools/c2_config_defaults.py E:/Games/CarnivoresLegacy/config.cfg --apply
 
-# Source parity/coverage gate only.
+# Source check only: verify readers, reverb presets, and write buffer agree
 python tools/c2_config_defaults.py --check
 ```
 
-Defaults are extracted from `EngineInit.cpp::CreateDefaultConfig`, using the
-compiled FOV/object-detail constants and GPU feature mask. Checks cover the
-current engine and menu config readers, all effective reverb presets and the
-first-run buffer capacity. A future key must be added to the template before
-the source gate passes. The check intentionally scopes the menu config parser,
-not its unrelated resource-script parsers.
+The tool extracts its defaults directly from `CreateDefaultConfig()` in
+`Hunt/Game/ConfigFile.cpp` alongside the compiled FOV, object-detail, and
+`gpufeatures` constants. Running `--check` verifies that every key parsed by
+the engine, the menu config reader, and the F10 workbench save list is accounted
+for in the template (alongside all eight active EFX reverb banks) and still fits
+inside the engine's first-run write buffer.
 
-## Preservation rules
+## How existing configs are preserved
 
-- Existing content is kept byte-for-byte; new lines append at the end.
-- Present keys are never replaced, including custom values, unknown keys,
-  duplicates and invalid values. This is not a sanitizer or repair tool.
-- Comments, BOM, existing line endings and non-ASCII bytes are preserved.
-- Repeated completion is idempotent.
-- A missing file is created using the full engine template.
-- Before modifying an existing file, save `config.cfg.before-defaults.bak`.
-  If it exists, use `.before-defaults.1.bak`, `.2.bak`, etc.; never overwrite it.
-- Oversized, UTF-16 and NUL-containing files are rejected without modification.
-- Conditional `resolution` and `hunt_*` entries remain commented examples when
-  missing: enabling them would override profile/current-menu selections.
-- Reverb `env0..6` and `env8` expose decay, decayhf, diffusion and reverb with
-  their exact compiled defaults. Environment 7 is a deliberate no-op, so no
-  misleading effective controls are added for it.
-- Obsolete `night_lighting` is not added. Existing obsolete keys are preserved.
-- `night_moon_glow_strength` is supported and is added at default 100 if missing,
-  without changing an existing custom glow value.
-- The F10 shader settings have their own config keys, including
-  `sun_glare`, `sun_disc_opacity`, and the three `flashlight_tint_*` channels.
+- Everything already in your `config.cfg` stays untouched byte for byte
+  (comments, BOM, line endings, custom values, unknown keys, duplicate lines);
+  new keys are only appended at the end.
+- Keys that are already present are never overwritten, even if they hold custom
+  or invalid values. Running `--apply` twice makes no extra changes.
+- Before modifying an existing file, the script saves a numbered backup
+  (`config.cfg.before-defaults.bak`, `.1.bak`, `.2.bak`, and so on) and refuses
+  oversized, UTF-16, or NUL-padded configs without editing them. If `config.cfg`
+  does not exist yet, it writes the full first-run template.
+- Menu-managed keys (`resolution`, `hunt_area`, `hunt_dinos`, `hunt_weapons`,
+  `hunt_utils`, `hunt_time`) are appended only as commented `#key value` examples
+  so they never override your profile's saved resolution or menu picks.
+- All 32 EFX reverb keys (`env0_*` through `env6_*`, plus `env8_*`) are emitted
+  with their compiled defaults. Bank `7` is intentionally a dry no-op, so no keys
+  are added for it. Obsolete `night_lighting` is never added, though an existing
+  one in your file is left alone.
 
-This deployment convenience does not automatically migrate a config on ordinary
-game/menu startup. The engine first-run template and release package include
-the complete defaults. The menu's independent first-run writer can still create
-its own smaller set; running the deployment/completion tool fills missing keys.
+Note that this is a deployment/CLI helper rather than an automatic migration on
+every game launch: the game creates a full template when `config.cfg` is missing,
+and running `--apply` tops up older configs from earlier releases.
 
-## Tests
+## Unit tests
 
 ```powershell
 python tests/test_config_defaults.py -v
-cmake --preset ogl-release-shipping -DC2_BUILD_TESTS=ON
-cmake --build build/ogl-release-shipping
-ctest --test-dir build/ogl-release-shipping --output-on-failure
 ```
 
-`Carnivores2Tests.ConfigDefaults` is registered with CTest only when configured
-with `C2_BUILD_TESTS=ON`; Release presets default that option to `OFF`. Tests cover
-production reader/audio parity, source-key negative control, custom
-values, duplicate keys, byte preservation, conditional examples, idempotence,
-unsupported encodings, first-run creation and backup safety. The build/test
-configuration now requires the Python interpreter. Full package assembly is
-not run by these tests; only template values and PowerShell syntax are checked.
+When building with `-DC2_BUILD_TESTS=ON` (Release presets keep tests off by
+default), `Carnivores2Tests.ConfigDefaults` also runs through CTest and verifies
+source-reader parity, reverb preset matches, backup safety, duplicate-key
+handling, idempotence, and invalid encoding guards.

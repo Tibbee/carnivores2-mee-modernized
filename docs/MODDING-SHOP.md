@@ -1,20 +1,20 @@
 # Customizing the equipment shop
 
-These hooks customize the **seven existing equipment rows**. They do not add
-rows, rename them, or invent engine abilities. Available since
-`v1.1.9.2-modernized-beta`; use a matching `Carnivores2Menu.exe` binary.
+Mods can override prices, icons, and descriptions for the **seven built-in
+equipment rows** in `HUNTDAT/_MENU.TXT`. These hooks customize existing rows;
+they do not add new equipment slots, rename rows, or create new engine
+abilities. (Requires `Carnivores2Menu.exe` from `v1.1.9.2+`.)
 
-Back up `HUNTDAT/_MENU.TXT` before editing. Do not put these blocks in
-`_RES.TXT`: the engine reads that file too, and a menu-only block can cut its
-resource parsing short.
+Back up `HUNTDAT/_MENU.TXT` before making changes, and do **not** put these
+blocks inside `_RES.TXT`: the engine parses `_MENU.TXT` separately, and placing
+menu-only sections in `_RES.TXT` can stop resource loading early.
 
-## Copyable script tail
+## Example `_MENU.TXT` shop tail
 
-Keep the earlier weapons, characters and positional `prices` sections.
-Replace the existing final `accessories` section and its ending dot with this
-tail. Change the example paths to files you actually provide, or remove the
-corresponding override block. Keep your mod's score multipliers if they differ
-from these defaults.
+Keep your existing weapons, characters, and positional `prices` sections at the
+top of `_MENU.TXT`, then replace the closing `accessories` block and final dot
+with a tail like this (pointing paths to files your mod provides, or omitting
+blocks you do not need):
 
 ```text
 accessories
@@ -48,14 +48,16 @@ accessory_prices
 .
 ```
 
-**Braces do not close accessory blocks.** The legacy score reader and each
-new shop block consume through their own dot at **column zero**. The last two
-dots above close the price block and then the file. A new block immediately
-after the stock score block's `}` without a dot is swallowed by that reader.
-Do not put assignments on the section-header line; those are diagnosed, not
-loaded. Section names are lowercase and case-sensitive.
+Be careful with the dots: **braces do not end accessory blocks**. Both the old
+`accessories` score block and each new `accessory_*` block read until a single
+`.` at **column zero**. The two dots at the bottom above close `accessory_prices`
+and then close the file itself. Forgetting the dot after `accessories` causes
+that reader to swallow the next block. Block names (`accessory_icons`,
+`accessory_descriptions`, `accessory_prices`) are lowercase and case-sensitive,
+and assignments must live on lines inside the braces rather than on the header
+line.
 
-## Keys and precedence
+## Supported keys and aliases
 
 | Canonical key | Display-name alias |
 |---|---|
@@ -67,69 +69,61 @@ loaded. Section names are lowercase and case-sensitive.
 | `tranq` | `Tranquilizers` |
 | `flashlight` | `Flashlight` |
 
-Keys ignore case, spaces/tabs, hyphens and underscores. Single-quoted keys work,
-including `'Cover scent'`. Canonical keys win over display-name aliases, then
-legacy command-derived aliases (including `tranq -tranquilizer`). A later
-valid assignment to the same normalized key replaces the earlier one.
-`observe` / `Observer` is accepted **only for descriptions**, not icons/prices.
-The old score-modifier block still uses literal keys; it was not normalized.
+Inside the new `accessory_*` blocks, key matching ignores letter case, spaces,
+tabs, hyphens, and underscores, and allows single quotes such as
+`'Cover scent'`. Canonical keys take priority over display-name aliases and
+legacy command aliases (such as `tranq -tranquilizer`), and later valid lines
+override earlier ones for the same key. `observe` / `Observer` works **only in
+`accessory_descriptions`**, not for prices or icons. The older `accessories`
+score-multiplier block still uses literal key matching.
 
-## Prices are a setup budget
+## Setup budget vs. score multipliers
 
-A named price overrides that row's positional `acces` price, which otherwise
-falls back to its built-in default. Named entries do not consume or shift
-positional slots. Five-line legacy tables retain the original NV/tranquilizer
-fallback; six- and seven-line tables also keep their ordering.
+A price in `accessory_prices` overrides that row's positional `acces` entry (or
+built-in default) without shifting any other slots, so five-, six-, and
+seven-line legacy `acces` tables keep working normally.
 
-Use unquoted whole-number values from 0 through 2147483647. Zero is free;
-negative values, fractions, quoted numbers and out-of-range numbers are
-reported and ignored in lenient mode, rejected in runtime strict mode. `-0`
-is also zero. Selected costs and remaining-budget arithmetic use 64-bit totals;
-restored and launched setups must remain affordable.
+Prices accept unquoted whole integers from `0` through `2147483647` (`0` and
+`-0` mean free). Fractions, negative values, quoted strings, and oversized
+numbers are logged and ignored in `lenient` mode, or rejected in strict mode.
+Selecting equipment **reserves part of your hunt setup budget** rather than
+permanently deducting score from your profile; hunt-end score multipliers in the
+`accessories` block are a separate calculation and stay independent.
 
-**Selecting equipment does not permanently subtract profile score.** Prices
-reserve the current setup's available budget. Hunt-end score multipliers are a
-separate system. These hooks do not change that economy.
+## Icons, text files, and comments
 
-## Art, text and comments
+- **Icons:** supply uncompressed truecolor 16-bit TGA images with no palette and
+  bottom-left origin. Stock equipment panels measure 741x214 and draw at native
+  pixels without scaling (content extending past the 800x600 screen from `(38,
+  73)` clips safely; full-screen menu backgrounds must stay 800x600). If an
+  icon redirect points to a missing or unreadable file, that row shows an empty
+  icon box instead of falling back.
+- **Descriptions:** use plain game-compatible text (ASCII works best) formatted
+  with one line per row, staying under roughly 48 characters per line since there
+  is no word wrapping. Missing redirects fall back to the default `.nfo` or
+  built-in text for night vision and flashlight, while an intentionally empty
+  file leaves the box blank.
+- **Paths and comments:** put game-relative paths in single quotes. Outside
+  quotes in the new blocks, `#`, `;`, and `//` start comments (quoted filenames
+  containing `#` stay intact). Logical lines inside the new blocks cap at 4,096
+  characters.
 
-- Icons: uncompressed truecolor 16-bit TGA, no palette, bottom-left origin.
-  Stock equipment art is 741x214. Pictures are drawn at native size, with no
-  scaling; portions beyond the 800x600 canvas at (38,73) are clipped safely.
-  Full-screen menu backgrounds must be exactly 800x600.
-- Icon redirects replace default art even when missing/invalid; that row then
-  has an empty icon box. Missing default icons are optional.
-- Descriptions: plain game-compatible text, ideally ASCII, one panel line per
-  file line, about 48 characters or fewer. No automatic wrapping. Missing or
-  unreadable redirects fall back to the normal `.nfo`, then built-in text for
-  night vision/flashlight. Other rows may remain blank. An empty readable file
-  intentionally supplies a blank description.
-- Use single-quoted game-relative paths. `#`, `;` and `//` begin comments
-  outside quotes in the new blocks and top-level dispatch; quoted filenames
-  containing `#` are preserved. The legacy score block keeps its old grammar.
-- New-block and top-level logical lines may contain at most 4096 characters;
-  longer lines are consumed whole and reported/ignored, or rejected strictly.
-  This does not expand the older character/weapon/score field readers' limits.
+Runtime missing-artwork warnings stay nonfatal even under `load_mode strict`,
+which guards numeric script errors rather than optional menu artwork.
 
-Runtime asset diagnostics are nonfatal even under `load_mode strict`. That
-mode rejects bad numeric script values, not missing shop artwork.
+## Validate before shipping
 
-## Validate before distributing
-
-From the source repository:
+From the engine repository root, run the read-only asset checker against a test
+install of your mod:
 
 ```powershell
 pwsh tools/check_mod_assets.ps1 -GameDir 'C:/Games/MyMod'
 pwsh tools/check_mod_assets.ps1 -GameDir 'C:/Games/MyMod' -Strict
 ```
 
-The checker changes no files. Errors return exit 1; `-Strict` also fails on
-warnings. It checks effective redirects, prices, supported targets, TGA
-payload/origin/dimensions, text length, malformed headers and block placement.
-Shadowed aliases are notes rather than false missing-asset failures. Clipping
-and unusual sizes are warnings about appearance, not a claim that art scales.
-The checker does not run a hunt or certify unrelated `_RES.TXT` content; use
-`check_huntdat.ps1` for map/model path validation too.
-
-Test a mod in a backed-up or disposable installation before release. Launching
-the real menu/game can update config and trophy files, unlike these checkers.
+It modifies no files and checks your prices, block placement, target names, TGA
+pixel format/origin/size, and line lengths in description files (`-Strict` fails
+on warnings as well as errors). Pair it with `tools/check_huntdat.ps1` to
+check `.map`/`.rsc` pairs and model paths, then test in a backed-up or
+disposable game folder so test runs do not overwrite your personal saves or
+`config.cfg`.

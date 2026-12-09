@@ -1,123 +1,132 @@
 # Live modder workbench (OpenGL)
 
-OpenGL only (`F10`). Includes live tuning tabs for Fog, Waves, Water, Sun,
-Night/Night Vision, Beam, Audio, Collision, and Gameplay, plus safe `config.cfg`
-saving. Software builds keep the legacy three-tab F10 text panel.
+Press `F10` in the OpenGL renderer to open a floating tuning window inside the
+running hunt. It provides nine tabs covering Fog, Waves, Water, Sun,
+Night / Night Vision, Beam, Audio, Collision, and Gameplay, and lets you write
+changed config settings directly to `config.cfg`. Software builds keep the
+older three-tab text overlay instead.
 
-## Quick start
+## Using the workbench
 
-- **F10:** open/close the compact floating inspector.
-- **UI mode:** mouse and keyboard belong to the tool, including outside its panel.
-- **F8:** switch to Test scene for normal movement/look; F8 or Escape returns to UI.
-- Choose Fog, Waves, Water, Sun, Night, Beam, Audio, Collision or Gameplay. Drag a slider, or type an
-  exact number and press Enter. Rejected text never replaces the previous valid runtime value.
-- Reset restores the captured loaded value. Compare loaded previews the baseline
-  without deleting edits; Return to edited restores them. One drag is one undo.
-- Undo/Redo buttons or Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z when no widget is active.
-  A focused text box keeps its own text-editing undo.
-- Help shows actual parameter keys, bounds, units and effects; Changes lists edits.
-- Dump runtime to log or D (when no widget is active) keeps the legacy dump workflow.
-- UI scale changes readability; the window can move/collapse and scroll.
+Stand somewhere safe before pressing `F10`. Opening the workbench does not pause
+the simulation, so dinosaurs, water, recoil, and underwater damage keep running
+while you tune.
 
-**The hunt is not paused.** Creatures, water, physics, recoil and underwater damage
-continue. Edit in a safe scene. Test mode does not automatically unpause a hunt.
-Scope/map/pause remain game states, not workbench modes. Escape in UI ends an
-active interaction/focus first, otherwise closes the panel.
+While the panel is open, mouse and keyboard input goes to the workbench UI.
+Press `F8` to switch to Test mode and walk around with your live changes, then
+press `F8` or `Esc` to return input to the panel. Pressing `Esc` in UI mode
+clears an active text edit first, or closes the workbench if nothing is focused.
+Switching focus back to the game requires releasing any keys or mouse buttons
+before they trigger gameplay actions again, and losing window focus drops an
+open Test session back to UI mode.
 
-Held keys/buttons must be released before they can become fresh gameplay actions
-following ownership changes. Focus loss returns an open Test session to UI;
-closing and renderer recreation retain applied edits. Hunt restart restores
-the configured shader values and the gameplay values loaded from `_RES.TXT`,
-then starts a new baseline and history.
-Invalid diagnostic state cannot prevent these ordinary legacy hunt resets.
-Atmosphere previews return to their captured configured values when the snapshot
-is still owned; new external/config values are not overwritten during restart.
+Drag any slider, or click a field to type an exact number and press `Enter`. If
+you enter something invalid, the field keeps its previous working value. Across
+the sliders and buttons:
 
-## Night, beam and scene context
+- **Reset** puts a parameter back to the value loaded at hunt start, and
+  **Compare loaded** lets you toggle between that starting baseline and your
+  unsaved edits without throwing them away.
+- **Ctrl+Z** and **Ctrl+Y** (or **Ctrl+Shift+Z**) undo and redo edits when no
+  text box has focus, treating each slider drag as a single step. Focused text
+  inputs keep standard text undo.
+- **Help** shows exact parameter keys, bounds, units, and what each setting
+  does, while **Changes** lists everything you modified in the current session.
+- **D** (when no input box is focused) writes the active shader settings and
+  `playertable` lines to the log, matching the older workflow.
 
-Night adds world brightness/desaturation, sky brightness, moon RGB brightness,
-halo strength, and nine night-vision presentation controls: luminance gain,
-shadow lift, halation, grain, vignette, scanlines, and a phosphor tint colour
-picker. The world/sky rows apply
-during night hunts; the NV rows only change the screen while night vision is
-toggled on. All of them apply live and save under their `night_*` loader keys.
-Beam adds intensity, reach and ordered cone angles,
-plus a linear-RGB tint picker (Ctrl-click a channel for exact entry).
+Your live edits stay active if you close and reopen the panel or recreate the
+renderer window. Starting a fresh hunt resets shader and `playertable` values
+back to what is on disk and starts a clean undo history.
 
-Integer settings reject fractions, rather than silently rounding. Inner cone
-must stay at least one degree below outer; sliders respect the pair and exact
-entry rejects invalid pairs. Tint edits/reset/compare/history cover RGB together.
-Beam preview requires purchased equipment, switch on and a living hunter; the
-workbench never grants equipment. No obsolete Classic/Moonlit selector is added.
+## Night, beam, water, and scene context
 
-Water exposes the two existing config-backed water settings:
-`water_wave_fade_rings` (distance over which the wave displacement fades to
-zero before the legacy cutoff; 0 restores the hard cutoff) and `water_mipmap`
-(software renderer only; 1 uses the distance mip chain, 0 keeps legacy
-full-resolution water). Both are integer settings and both save through the
-workbench review; `water_mipmap` has no visible effect under OpenGL.
+The **Night** tab covers Moonlit world brightness, night desaturation, sky
+brightness, moon-disc RGB brightness, moon halo strength, and all nine controls
+for the fullscreen night-vision phosphor pass: luminance gain, shadow lift,
+bloom, grain, vignette, scanlines, and an RGB **Phosphor tint** colour picker.
+The Moonlit sliders only affect night hunts, and the night-vision controls only
+show up while night vision is toggled on. All of them update immediately and
+save under their `night_*` keys in `config.cfg`.
 
-Expand Scene context for read-only project/time/renderer, underwater/pocket-fog,
-requested audio environment and equipment state. Environment is the control-state
-request, not confirmation from the audio backend. Booleans/time are not editable.
+The **Beam** tab adjusts flashlight intensity, range, inner and outer cone
+angles, and a linear-RGB tint picker (`Ctrl`-click a colour channel to type an
+exact value). Integer settings reject fractional input rather than rounding
+behind your back, and sliders keep the inner cone at least one degree smaller
+than the outer cone. To preview beam changes, start the hunt with the
+Flashlight selected and switched on while alive; the workbench never grants
+equipment.
 
-## Audio / Environment
+The **Water** tab exposes `water_wave_fade_rings` (how many outer rings smoothly
+fade wave height to zero before the cutoff, with `0` restoring the hard edge)
+and `water_mipmap` (used only by the Software renderer; it has no visible effect
+in OpenGL). Both are whole integers and save through the review panel.
 
-Audio shows a read-only live scene/backend status card separate from the
-**PRESET EDITOR / manual selection** section. The preset selector never follows
-scene changes automatically; use **Edit scene-requested preset** to jump to the
-active bank. That changes only the editor target, not the gameplay environment.
-Backend request, application, and capability states are shown separately from
-Scene context.
+You can also expand **Scene context** to see read-only status for the loaded
+area, time of day, renderer, underwater/pocket-fog state, requested audio
+environment, and active equipment. That environment line shows what the game
+is currently requesting, not confirmation from the audio driver.
 
-Select a bank to edit decay, HF decay ratio, diffusion, and integer late-reverb
-mB. Bank 7 is dry and read-only, and inactive or unsupported audio backends
-disable tuning. Reset, undo/redo history, and comparison use the loaded config
-values, and edits to the active bank refresh EFX without restarting looping
-sounds. Expand **Voices / ambient** for live playback validity, configured gain,
-relative/world position, listener distance, and fade (gain here is not final
-audible volume). Config changes write only when confirmed through the save
-review panel below.
+## Audio and reverb presets
+
+The **Audio** tab separates its read-only live driver/scene card from the
+preset editor below it. Changing areas or diving underwater does not yank the
+editor away from the bank you are currently adjusting; click **Edit
+scene-requested preset** when you want to jump to whichever bank the hunter is
+in right now.
+
+Pick any active bank (`0` through `6`, or `8` for underwater) to tune decay time,
+high-frequency decay ratio, diffusion, and late-reverb level in mB. Bank `7` is
+intentionally dry and read-only, and controls disable cleanly if OpenAL EFX is
+unavailable. Edits to whichever bank is currently playing update EFX live
+without restarting looping sounds. Expanding **Voices / ambient** shows live
+playback validity, configured gain, world position, distance from the listener,
+and fade state (note that voice gain here is the source weight, not final speaker
+volume).
 
 ## Collision inspection
 
-Select a nearby placement from the clamped 9 x 9 list (maximum 81 candidates).
-Placements validate the actual loaded model slot, not `OCount` (which is scratch
-state for internal records of the last loaded model). The inspector copies up to
-eight actual loaded ofBOUND slots and displays IDs,
-flags, placement/rotation, extents and independent plane gradients. Legacy circle/
-square policies are labelled without invented fitted boxes. Nothing is refitted.
-Selected eligible planes are separate from resolved neighborhood floor/ceiling
-queries; map-edge/reload-unsafe queries are unavailable. Ceiling includes the
-engine terrain +20480 fallback, not proof of a physical roof.
+The **Collision** tab lets you inspect static object bounds around the hunter by
+picking from nearby placements in a clamped 9x9 cell neighborhood (up to 81
+candidates). It reads up to eight loaded `ofBOUND` slots per object and shows
+their slot IDs, flags, world rotation and extents, and independent top/bottom
+plane gradients. Legacy circle and square bounds are shown as-is without
+inventing fitted boxes.
 
-Selected X-ray is default-off: green footprint at object origin, gold top, blue
-underside, grey connecting edges. Optional magenta is the collision wall +2 margin.
-Loaded padding is already present; no second +72 is added. Projection follows the
-existing camera and clips near plane/viewport. It is explicitly not depth-tested.
-F8 Test may retain the overlay; stale session/cell/object/nearby selection clears.
-Closed/collapsed skips scans/projection. No physics, picking, pause or map writes.
+Selected object planes are displayed alongside the resolved floor and ceiling
+queries at your feet (note that a high ceiling readout can come from the
+engine's terrain `+20480` fallback rather than a physical roof above you). Near
+map edges or during reloads, neighborhood queries pause cleanly.
 
-## Saving to config.cfg
+If you turn on the optional **Selected X-ray** overlay, the renderer draws a
+non-depth-tested wireframe over the scene: green for the footprint at object
+origin, gold for the top plane, blue for the underside, grey for connecting
+edges, and optional magenta for the `+2` collision wall margin. The X-ray skips
+all scans and drawing whenever the workbench is closed or collapsed, and never
+modifies physics or map files.
 
-The **Save to config.cfg** section can persist Fog, Waves, Sun, Night, Beam
-including RGB tint, Audio, and Water settings. For example, setting **Sun
-glare** to zero saves `sun_glare 0` and disables the fullscreen daytime wash
-on later launches. **Review changes** shows the resolved path and the old
-and new values. Use **Save to config.cfg** and **Confirm write** to save.
-The writer only changes the edited keys' value tokens. Comments, unknown keys,
-duplicate earlier lines and every terminator survive byte for byte. A numbered
-`config.cfg.before-workbench.bak` snapshot is kept beside the file, and a
-refused save leaves the original untouched and no litter behind. The values
-take effect from disk on the **next launch**. Shader sliders already apply
-live during editing.
+## Saving to `config.cfg`
+
+When you are ready to keep your Fog, Waves, Sun, Night, Beam (including RGB
+tint), Audio, or Water adjustments, expand **Review changes** to inspect the
+resolved config path alongside every old and new value, then click **Save to
+config.cfg** and **Confirm write**.
+
+The writer updates only the value tokens for the keys you changed. Everything
+else in `config.cfg` (comments, formatting, line endings, unknown keys, even
+duplicate lines) stays intact byte for byte. Before writing, it saves a
+numbered `config.cfg.before-workbench.bak` snapshot next to the file, and a
+cancelled or failed save leaves the original untouched. Your shader and audio
+sliders already run live while tuning; saving writes them so they load again on
+the next launch.
 
 ## Gameplay preview
 
-**Gameplay** exposes sprint speed and acceleration, stamina rates and
-thresholds, crawl speed, prone eye height, and the two prone transition times.
-Use **F8** to try a change and **D** to dump the current `playertable` values
-to the log, then copy the lines you want into the hunt's `playertable` block in
-`HUNTDAT/_RES.TXT` (see [modding hunter settings](MODDING-PLAYER.md) for
-every supported key and valid range). Sprint and prone previews apply in hunts
-using `movement_mode modern`.
+The **Gameplay** tab lets you test Modern movement tuning on the fly, including
+sprint speed and acceleration, stamina drain and recovery rates, delay and
+exhaustion thresholds, prone crawl speed, prone camera eye height, and lowering
+or rising times. Sprint and prone changes take effect when `movement_mode` is
+set to `modern`. Press `F8` to try how the new values feel, then press `D` in
+the editor to dump ready-to-copy `playertable` lines into the log so you can
+paste them into your mod's `HUNTDAT/_RES.TXT` (see
+[modding hunter settings](MODDING-PLAYER.md)).

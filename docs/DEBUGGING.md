@@ -245,7 +245,7 @@ tune and save from the OpenGL F10 Audio tab, OpenAL EFX required).
 `config.cfg` is generated only when missing, so older configs keep using
 compiled defaults for newer keys until added. To inspect effective settings,
 check the startup `Config effective:` lines in `render.log` against the defaults
-here and `CreateDefaultConfig()` in `Hunt/Game/EngineInit.cpp`.
+here and `CreateDefaultConfig()` in `Hunt/Game/ConfigFile.cpp`.
 
 ## Performance
 

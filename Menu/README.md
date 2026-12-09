@@ -1,59 +1,49 @@
-# Carnivores 2 Menu
+# Carnivores 2 Menu (`Carnivores2Menu.exe`)
 
-Standalone launcher / menu executable for **Carnivores 2 Modder's Engine**, replacing `StartLegacy.exe`.
+Standalone 32-bit Windows GDI launcher for **Carnivores 2 Modder's Engine**,
+replacing `StartLegacy.exe`. Derived from
+[Carn2-Menu](https://github.com/carnivores-cpe/Carn2-Menu).
 
-**_Derived from [C2MenuAttempt](https://github.com/carnivores-cpe/Carn2-Menu)._**
+## Running it
 
----
+Put `Carnivores2Menu.exe` in your game folder next to `HUNTDAT/` and the
+engine binaries (`v_gl.ren` and `v_soft.ren`), then launch `Carnivores2Menu.exe`.
 
-## What this is
+## What it handles
 
-- A **Windows GDI** application
-- Reads game data from `HUNTDAT/`
-- Saves / loads **trophy profiles** (`trophy00.sav`, …)
-- Launches the appropriate renderer exe (`.ren`) with command-line params
+- **Profiles and trophy saves:** loads and saves `trophy*.sav` and `.sab`
+  profiles (fixing legacy boolean overflows on load and save, and working cleanly
+  at double-digit profile slots `10+`), including double-click profile login.
+- **Mod scripts and map discovery:** reads vanilla and MEE `_RES.TXT` and
+  `_MENU.TXT` scripts (skipping C2ME sub-blocks and `playertable` cleanly),
+  discovers `.c2map` descriptors in `HUNTDAT/AREAS`, and supports named
+  equipment shop overrides via `accessories`, `accessory_icons`,
+  `accessory_descriptions`, and `accessory_prices` (see
+  [customizing the equipment shop](../docs/MODDING-SHOP.md)).
+- **Video, bindings, and `config.cfg`:** stores FOV, display mode, FPS limit,
+  active `movement_mode` (hiding or showing Walk/Prone/Sprint bindings to match),
+  chosen renderer (`v_gl.ren` or `v_soft.ren`), and last-launched hunt options
+  (`hunt_*`) in `config.cfg`, mapping legacy resolution indices while preserving
+  comments and keys it does not own.
+- **Audio feedback:** plays menu hover, click, and background music via OpenAL
+  Soft or DirectSound, keeping music running across submenus and silencing it when
+  launching a hunt or the Trophy Room.
+- **Unarmed launches and validation:** launches Trophy Room and Observer
+  sessions cleanly with `wep=0`, checks that area and Trophy Room `.map`/`.rsc`
+  pairs exist before starting, and logs launcher activity to `menu.log`.
 
-## How to run
+Note that TGA slider art is unused in this GDI menu, and custom `config.cfg`
+values sit alongside (rather than inside) the legacy binary trophy save format.
 
-1. Copy the menu exe beside your `HUNTDAT/` folder.
-2. Make sure the chosen renderer `.ren` is either on PATH or in the same folder.
-3. Run `Carnivores2Menu.exe`.
+## Building from source
 
-## Implemented features
+`Carnivores2Menu.exe` is built as a 32-bit (`Win32`) executable by the
+`Carnivores2Menu` CMake target (or included automatically in
+`ogl-release-shipping`):
 
-| Feature | Status | Notes |
-|---|---|---|
-| `_RES.TXT` C2ME block skipping (`overwrite{}`, etc.) | ✅ | Also parses `playertable` compatibility safely |
-| Audio feedback (ambient, hover, click) | ✅ | OpenAL Soft or DirectSound |
-| Save-on-quit & `wep=0` unarmed sessions | ✅ | Trophy room and observer mode launch with `wep=0` |
-| `.c2map` custom map discovery | ✅ | |
-| Custom shop rows (`accessories{}`, `accessory_icons{}`, `accessory_descriptions{}`, `accessory_prices{}`) | ✅ | See [MODDING-SHOP.md](../docs/MODDING-SHOP.md) |
-| Classic / Modern movement keybindings UI | ✅ | Adapts Walk/Prone/Sprint bindings to `movement_mode` |
-| FOV slider and display mode options | ✅ | Stored in `config.cfg` |
-| Last-hunt setup persistence (`hunt_*` in `config.cfg`) | ✅ | Restores area, dinos, weapons, utilities, time |
-| TrophyLoad/TrophySave bool overflow fix | ✅ | |
-| Resolution index remapping (`StartLegacy` compat) | ✅ | |
-| Renderer persistence across launches | ✅ | |
-| TGA slider art | ❌ | Not used |
+```powershell
+cmake --build --preset menu-release
+```
 
-## Known compatibility notes
-
-- `Menu/ScriptParse.cpp` handles vanilla Carnivores 2 `_RES.TXT` and MEE `_MENU.TXT` extensions (`overwrite{}`, `accessories{}`, `accessory_icons{}`, `accessory_descriptions{}`, `accessory_prices{}`, `prices{}`), and skips C2ME character sub-blocks cleanly.
-- Audio selection covers the two supported backends: DirectSound and OpenAL Soft (ambient menu music, hover, and click sounds).
-- `config.cfg` stores extended settings (FOV, display mode, FPS limit, `movement_mode`, last-hunt selections, and renderer choice) not present in the legacy binary trophy format.
-- Trophy room and observer mode intentionally launch unarmed (`wep=0`).
-
-## Targets / outputs
-
-- Executable name: `Carnivores2Menu.exe`
-- Produced by the `Carnivores2Menu` cmake target via the `menu-release` preset
-- 32-bit (`Win32`) only
-- Fastest build: `cmake --build --preset menu-release`
-
----
-
-## See also
-
-- **../CHANGELOG.md** - user-facing release history
-
-The menu was originally adapted from `C2MenuAttempt/` (a community effort, gitignored and not part of the tracked source). The current `Menu/` directory is the live implementation.
+See [../CHANGELOG.md](../CHANGELOG.md) for version history and
+[../docs/BUILDING.md](../docs/BUILDING.md) for x86 build setup.
