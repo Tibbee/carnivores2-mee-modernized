@@ -4,32 +4,35 @@ Notable changes to Carnivores 2 - Modder's Engine v1.11 (Modernized)
 are listed here.
 Based on [Keep a Changelog](https://keepachangelog.com/).
 
-Upstream Modder's Engine v1.11 is the base, not the modernization release
-number. ModDB V1 through V6 correspond to GitHub v1.1.4-modernized
-through v1.1.9-modernized.
-Windows executable resources use major.minor.patch.build (v1.1.9.3 beta:
-1.1.9.3). The v1.1.9.1 source tag (`81fe90b`) was followed by the
-`v1.1.9.2-modernized-beta`, `v1.1.9.2-modernized-beta-hotfix`, and
-`v1.1.9.3-modernized-beta` tags. These beta tags are beta pre-releases, not
-ModDB releases. Current local `main` may include work beyond the latest tag.
-Copy-paste release summaries are in `release-notes/`.
+Release summaries for copying into downloads live in `release-notes/`.
 
 ## [v1.1.9.3-modernized-beta] - 2026-12-09
 
-Beta pre-release building on `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`).
-Ships the classic GDI `Carnivores2Menu.exe` from `main` (without the
-experimental OpenGL menu shell or unreleased MEE 1.2 changes). See
+This release brings a major OpenGL performance jump, moving terrain and water
+rendering onto the GPU (`b182ced`), removing synchronous sun occlusion stalls
+(`2055f54`), and opening up the OpenGL view radius from 230 to 384 cells. It
+also adds Modern sprint and prone movement alongside Classic controls,
+tunable phosphor night vision, terrain-projected character shadows, optional
+sight and hearing overhauls for dinosaurs, direct `config.cfg` saving from the
+F10 workbench, and Large Address Aware on-demand memory commits so heavy mods
+have twice the virtual address headroom on 64-bit Windows.
+
+Beta pre-release built on `v1.1.9.2-modernized-beta-hotfix` (`3aa9fc8`). Ships
+the classic GDI `Carnivores2Menu.exe` from `main` (without the experimental
+OpenGL menu shell or unreleased MEE 1.2 changes). See
 [`release-notes/v1.1.9.3-modernized-beta.md`](release-notes/v1.1.9.3-modernized-beta.md).
 
 ### Renderer and shaders
 
-- Terrain and water now render through GPU vertex and geometry passes
-  (`b182ced`), with water-wave phase precision preserved under Release
-  optimization (`0f5bae2`).
-- Sun occlusion queries sample asynchronously instead of stalling the frame
-  (`2055f54`).
+- Terrain and water now render in GPU vertex and geometry passes (`b182ced`),
+  cutting per-frame CPU terrain preparation and raising the maximum OpenGL
+  render radius from 230 to 384 cells (`gpufeatures` bit 128 lets you switch
+  back to the 230-cell CPU path). Water-wave phase precision stays consistent
+  under Release optimization (`0f5bae2`).
+- Sun occlusion queries run asynchronously (`2055f54`) instead of reading back
+  depth mid-frame and stalling the pipeline.
 - Creature and object silhouette shadows project onto terrain relief (`f8209f3`,
-  `3f471f9`).
+  `3f471f9`) without overlapping double-darkening.
 - Night vision now runs a tunable phosphor pass (`49f91e2`).
 - Pocket fog applies to water surfaces and submerged terrain, sky/horizon fade
   is smoothed, and legacy instanced scenery face visibility is restored
@@ -39,8 +42,11 @@ experimental OpenGL menu shell or unreleased MEE 1.2 changes). See
 
 ### Memory and stability
 
-- Memory arena pages commit on demand with Large Address Aware (LAA) enabled
-  (`960ce04`) and fall back to heap allocation on overflow (`cccf338`).
+- Memory arena pages commit on demand in 1 MiB chunks with a 16 MiB warm reset
+  floor, lower 4 MiB initial heap commit, and Large Address Aware (LAA) enabled
+  for double the x86 virtual address headroom on 64-bit Windows (`960ce04`).
+  Heavy mods that overflow the arena fall back cleanly to heap allocation
+  instead of halting (`cccf338`).
 - Model RAII lifetimes and `MEM_DEBUG` diagnostics were hardened (`3a20d4a`),
   and GPU, menu, and Win32 handle leaks across sessions were plugged (`dab967e`).
 
